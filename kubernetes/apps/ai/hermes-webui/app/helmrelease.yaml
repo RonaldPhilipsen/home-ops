@@ -71,7 +71,7 @@ spec:
           app-seed:
             image:
               repository: ghcr.io/nesquena/hermes-webui
-              tag: 0.52.761@sha256:6f987433219326568cb9e58fcdb9280b6d32e525679fe853faa463687b8ca0d5
+              tag: 0.52.763@sha256:37fae984f80f5c6aa04349c1a16df0cf14930dca9781763a6e13c598cf40b5b6
             command: ["sh", "-c"]
             args:
               - cd /apptoo && cp -a $(ls -A) /app/
@@ -90,7 +90,7 @@ spec:
           app:
             image:
               repository: ghcr.io/nesquena/hermes-webui
-              tag: 0.52.761@sha256:6f987433219326568cb9e58fcdb9280b6d32e525679fe853faa463687b8ca0d5
+              tag: 0.52.763@sha256:37fae984f80f5c6aa04349c1a16df0cf14930dca9781763a6e13c598cf40b5b6
             env:
               TZ: Europe/Amsterdam
               # loopback only: oauth2-proxy in this pod is the only client,
