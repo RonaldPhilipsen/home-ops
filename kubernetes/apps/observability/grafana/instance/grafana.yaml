@@ -92,14 +92,11 @@ spec:
               persistentVolumeClaim:
                 claimName: grafana-pvc
   httpRoute:
-    metadata:
-      labels:
-        expose: public
     spec:
       hostnames:
         - grafana.rphilipsen.nl
       parentRefs:
-        - name: external
+        - name: internal
           namespace: kube-system
           sectionName: https
       rules:

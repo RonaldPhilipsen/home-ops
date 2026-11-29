@@ -36,11 +36,3 @@ subjects:
   - kind: ServiceAccount
     name: runner
     namespace: actions-runner-system
----
-apiVersion: talos.dev/v1alpha1
-kind: ServiceAccount
-metadata:
-  name: runner
-spec:
-  roles:
-    - os:admin

@@ -13,6 +13,3 @@
 - op: replace
   path: /spec/values/template/spec/serviceAccountName
   value: home-ops-runner
-- op: replace
-  path: /spec/values/template/spec/volumes/0/secret/secretName
-  value: home-ops-runner
