@@ -15,127 +15,219 @@ spec:
         digest: sha256:0e13b145656490310ada364d8eb708e5f4f6384c7deb60d3f5f0fa56950ff63a
       url: oci://ghcr.io/bjw-s-labs/helm/app-template
   values:
+    # Kodi draws on the HDMI output of k8s-neo-beta:
+    #   seatd  - privileged seat manager, hands DRM/input fds to weston
+    #   weston - kiosk compositor on the DRM backend (owns the display)
+    #   kodi   - wayland client, fullscreen in the kiosk shell
+    # The node needs the siderolabs/i915 and siderolabs/intel-hd-audio
+    # Talos extensions for the GPU and HDMI audio drivers.
     controllers:
       kodi:
-        type: statefulset
+        type: deployment
         replicas: 1
-        annotations:
-          reloader.stakater.com/auto: "true"
-        strategy: RollingUpdate
-        rollingUpdate:
-          maxUnavailable: 1
-        containers:
-          pipewire:
-            enabled: true
-            image:
-              repository: ghcr.io/m00nwtchr/pipewire
-              tag: rolling@sha256:a665d64a1ac819dc5ed61cc0d7cde619eb5cb10b3eb844476da223dc0d9ed74b
-            securityContext:
-              runAsUser: 1000
-              runAsGroup: 100
-              allowPrivilegeEscalation: false
-              privileged: false
-
-          weston:
-            enabled: true
-            image:
-              repository: ghcr.io/m00nwtchr/weston
-              tag: rolling@sha256:f4f38f6992c1dc855bd17f1cf913b85343ae3bd4d211618ab62304e0e20c6d09
-            env:
-              - name: WAYLAND_DISPLAY
-                value: wayland-1
-              - name: WESTON_SHELL
-                value: desktop-shell.so
-            args:
-              - --socket=$(WAYLAND_DISPLAY)
-              - --continue-without-input
-            securityContext:
-              runAsUser: 1000
-              runAsGroup: 100
-              allowPrivilegeEscalation: false
-              privileged: false
-          kodi:
-            enabled: true
-            image:
+        strategy: Recreate
+        pod:
+          nodeSelector:
+            kubernetes.io/hostname: k8s-neo-beta
+          securityContext:
+            fsGroup: 103
+            fsGroupChangePolicy: OnRootMismatch
+            supplementalGroups:
+              - 18 # audio: owns /dev/snd/* (Talos udev rule)
+        # Turning on the web server in the GUI or by JSON-RPC opens a
+        # confirmation dialog, so set it in guisettings.xml before start.
+        initContainers:
+          webserver:
+            image: &kodi
               repository: ghcr.io/m00nwtchr/kodi
               tag: rolling@sha256:5ba40afacbfe5bfc57dadac1c71f0bdf9b5519f6ef19b7ff3529b9bb6e378495
+            command:
+              - sh
+              - -c
+              - |
+                set -eu
+                # no brace variables here: Flux postBuild substitutes them
+                d=/data/.kodi/userdata
+                f=$d/guisettings.xml
+                mkdir -p "$d"
+                [ -s "$f" ] || printf '<settings version="2">\n</settings>\n' > "$f"
+                set_() {
+                  sed -i "/<setting id=\"$1\"/d" "$f"
+                  sed -i "s|</settings>|    <setting id=\"$1\">$2</setting>\n</settings>|" "$f"
+                }
+                set_ services.webserver true
+                set_ services.webserverport 8080
+                set_ services.webserverauthentication true
+                set_ services.webserverusername "$WEB_USERNAME"
+                set_ services.webserverpassword "$WEB_PASSWORD"
+                # The official repository.jellyfin.kodi still points at
+                # repo.jellyfin.org/releases/client/kodi/addons.xml (404).
+                # This local repo uses the working py3 index instead.
+                r=/data/.kodi/addons/repository.jellyfin.py3
+                mkdir -p "$r"
+                cat > "$r/addon.xml" <<'EOF'
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <addon id="repository.jellyfin.py3" name="Jellyfin (py3)" version="1.0.0" provider-name="home-ops">
+                  <requires><import addon="xbmc.addon" version="12.0.0"/></requires>
+                  <extension point="xbmc.addon.repository" name="Jellyfin (py3)">
+                    <dir>
+                      <info compressed="false">https://kodi.jellyfin.org/py3/addons.xml</info>
+                      <checksum>https://kodi.jellyfin.org/py3/addons.xml.md5</checksum>
+                      <datadir zip="true">https://kodi.jellyfin.org/py3</datadir>
+                    </dir>
+                  </extension>
+                  <extension point="xbmc.addon.metadata">
+                    <summary>Jellyfin for Kodi, from kodi.jellyfin.org/py3</summary>
+                    <platform>all</platform>
+                  </extension>
+                </addon>
+                EOF
             env:
-              - name: WAYLAND_DISPLAY
-                value: wayland-1
-              - name: PIPEWIRE_REMOTE
-                value: pipewire-0
-              - name: HOME
-                value: /data
+              WEB_USERNAME:
+                valueFrom:
+                  secretKeyRef:
+                    name: kodi-webserver
+                    key: username
+              WEB_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: kodi-webserver
+                    key: password
+            securityContext:
+              runAsUser: 100
+              runAsGroup: 103
+              allowPrivilegeEscalation: false
+        containers:
+          seatd:
+            image: &weston
+              repository: ghcr.io/m00nwtchr/weston
+              tag: rolling@sha256:f4f38f6992c1dc855bd17f1cf913b85343ae3bd4d211618ab62304e0e20c6d09
+            command: ["seatd"]
+            args: ["-u", "app", "-g", "app", "-l", "info"]
+            securityContext:
+              runAsUser: 0
+              runAsGroup: 0
+              privileged: true
+          weston:
+            image: *weston
+            env:
+              SEATD_SOCK: /run/seatd.sock
+              WESTON_BACKEND: drm-backend.so
+              WESTON_SHELL: kiosk-shell.so
+            args:
+              - --socket=wayland-1
+              - --continue-without-input
+              - --idle-time=0
+            # seatd hands weston an open DRM fd, but Mesa (libdrm) also looks
+            # the device up under /dev/dri and falls back to llvmpipe without
+            # it. privileged exposes the host /dev; weston still runs as uid 100.
+            securityContext:
+              runAsUser: 100
+              runAsGroup: 103
+              privileged: true
+          kodi:
+            image: *kodi
+            env:
+              WAYLAND_DISPLAY: wayland-1
+            # wait for weston's socket, else kodi exits once on every start
+            command:
+              - sh
+              - -c
+              - |
+                until [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do sleep 0.5; done
+                exec /entrypoint.sh "$@"
+              - kodi
             args:
               - --standalone
               - --fullscreen
-              - --audio-backend=pipewire
+              - --audio-backend=alsa
               - --logging=console
+            # privileged exposes the host /dev, so kodi can open the GPU
+            # render node (/dev/dri/renderD128) and the HDMI sound card
+            # (/dev/snd) without a device plugin. It still runs as uid 100.
             securityContext:
-              runAsUser: 1000
-              runAsGroup: 100
-              allowPrivilegeEscalation: false
-              privileged: false
-    volumeMounts:
-      - name: runtime
-        mountPath: /tmp/run
-      - name: snd
-        mountPath: /dev/snd
-      - name: cache
-        mountPath: /cache
-      - name: kodi-home
-        mountPath: /data
-      - name: seatd
-        mountPath: /run/seatd.sock
-      - name: system-bus
-        mountPath: /run/dbus/system_bus_socket
+              runAsUser: 100
+              runAsGroup: 103
+              privileged: true
+            resources:
+              requests:
+                cpu: 500m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
     service:
-      main:
+      app:
+        controller: kodi
         ports:
           http:
             port: 8080
-    ingress:
-      main:
-        enabled: false
+    # Home Assistant uses the HTTP JSON-RPC API (Kodi web server, with
+    # authentication). The websocket on 9090 has no authentication, so it
+    # stays inside the pod.
+    route:
+      app:
+        hostnames: ["kodi.rphilipsen.nl"]
+        parentRefs:
+          - name: internal
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 8080
     persistence:
-      config:
-        enabled: true
+      # seatd creates /run/seatd.sock here, weston connects to it
+      seat:
         type: emptyDir
-      cache:
-        enabled: true
-        type: emptyDir
+        advancedMounts:
+          kodi:
+            seatd:
+              - path: /run
+            weston:
+              - path: /run
+      # XDG_RUNTIME_DIR: holds the wayland-1 socket
       runtime:
-        enabled: true
         type: emptyDir
-      kodi-home:
-        enabled: true
+        advancedMounts:
+          kodi:
+            weston:
+              - path: /tmp/run
+            kodi:
+              - path: /tmp/run
+      # udev database, so libinput can find keyboards and remotes
+      udev:
+        type: hostPath
+        hostPath: /run/udev
+        advancedMounts:
+          kodi:
+            weston:
+              - path: /run/udev
+                readOnly: true
+      # A privileged container gets a copy of /dev at start, so input
+      # devices need a live mount. seatd opens the nodes for weston.
+      # libinput learns about new devices from udev netlink events, which
+      # stay in the host network namespace: plug in keyboards and remote
+      # receivers before the pod starts, or restart it afterwards.
+      input:
+        type: hostPath
+        hostPath: /dev/input
+        advancedMounts:
+          kodi:
+            seatd:
+              - path: /dev/input
+            weston:
+              - path: /dev/input
+      data:
+        existingClaim: kodi
+        advancedMounts:
+          kodi:
+            webserver:
+              - path: /data
+            kodi:
+              - path: /data
+      cache:
         type: emptyDir
-      snd:
-        enabled: true
-        type: hostPath
-        hostPath: /dev/snd
-      seatd:
-        enabled: true
-        type: hostPath
-        hostPath: /run/seatd.sock
-      system-bus:
-        enabled: true
-        type: hostPath
-        hostPath: /run/dbus/system_bus_socket
-    securityContext:
-      runAsUser: 1000
-      runAsGroup: 100
-      fsGroup: 100
-      fsGroupChangePolicy: "OnRootMismatch"
-      supplementalGroups:
-        - 17 # audio
-        - 987 # seat
-    podSecurityContext:
-      fsGroup: 100
-      fsGroupChangePolicy: "OnRootMismatch"
-      supplementalGroups:
-        - 17 # audio
-        - 987 # seat
-    nodeSelector:
-      org.democratic-csi.topology/node: k8s-neo-beta
-
+        advancedMounts:
+          kodi:
+            kodi:
+              - path: /cache

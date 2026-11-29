@@ -31,6 +31,16 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+    # Jellyfin via https://jellyfin.rphilipsen.nl: Cilium checks gateway
+    # traffic against the backend pod, so this needs the backend port here
+    # and a matching ingress rule in the jellyfin namespace.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: jellyfin
+      toPorts:
+        - ports:
+            - port: "8920"
+              protocol: TCP
     - toEntities:
         - world
       toPorts:

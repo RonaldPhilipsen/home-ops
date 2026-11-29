@@ -59,6 +59,8 @@ nodes:
             - talos.dashboard.disabled=1
           systemExtensions:
             officialExtensions:
+              - siderolabs/i915
+              - siderolabs/intel-hd-audio
               - siderolabs/intel-ucode
               - siderolabs/iscsi-tools
               - siderolabs/realtek-firmware
@@ -70,10 +72,25 @@ nodes:
           install:
             diskSelector:
               serial: "I258060859"
-            extensions:
-              - image: ghcr.io/rothgar/seatd:sha-10a7153@sha256:3a0a8003e92917dd896709e156e1a51a2060656c7d805264c33b94603b6d47e0
             wipe: false
             grubUseUKICmdline: true
+          # HDMI audio for Kodi (modules from siderolabs/intel-hd-audio).
+          # dsp_driver=1 forces the legacy HDA driver instead of SOF, which
+          # would need DSP firmware that the extension does not ship.
+          kernel:
+            modules:
+              - name: snd_intel_dspcfg
+                parameters:
+                  - dsp_driver=1
+              - name: snd_hda_intel
+              - name: snd_hda_codec_intelhdmi
+              # USB keyboards, mice and remotes for Kodi
+              - name: usbhid
+          # Talos creates /dev/snd/* as root:root 0600. gid 18 is "audio" in
+          # the Kodi image; the pod adds it as a supplemental group.
+          udev:
+            rules:
+              - SUBSYSTEM=="sound", GROUP="18", MODE="0660"
           network:
             interfaces:
               - deviceSelector:
