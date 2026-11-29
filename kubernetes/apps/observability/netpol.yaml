@@ -122,3 +122,32 @@ spec:
         - fields:
             - family: IPv4
               type: EchoRequest
+
+---
+# Grafana must never reach the Kubernetes or Talos API. A Grafana admin can
+# point a datasource at any URL, so an admin login would otherwise become
+# API access. Deny rules win over the namespace-wide allow rules above.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-grafana-control-plane-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app: grafana
+  egressDeny:
+    - toEntities:
+        - kube-apiserver
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "50000"
+              protocol: TCP
+            - port: "50001"
+              protocol: TCP
+    - toCIDR:
+        - 172.16.20.20/32 # control plane VIP

@@ -65,10 +65,6 @@ spec:
             env:
               - name: ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER
                 value: "false"
-              - name: NODE
-                valueFrom:
-                  fieldRef:
-                    fieldPath: status.hostIP
               - name: npm_config_cache
                 value: /tmp/.npm
             securityContext:
@@ -81,18 +77,12 @@ spec:
               capabilities:
                 drop: ["ALL"]
             volumeMounts:
-              - mountPath: /var/run/secrets/talos.dev
-                name: talos
-                readOnly: true
               - mountPath: /tmp
                 name: tmp
         securityContext:
           fsGroup: 1001
           fsGroupChangePolicy: OnRootMismatch
         volumes:
-          - name: talos
-            secret:
-              secretName: runner
           - name: tmp
             emptyDir: {}
 
