@@ -8,6 +8,7 @@ resources:
   - ./tls.yaml
   - ./externalsecret.yaml
   - ./oidc.yaml
+  - ./metrics.yaml
 configMapGenerator:
   - name: conduit-configmap
     files:

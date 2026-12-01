@@ -39,6 +39,12 @@ require_auth_for_profile_requests = true
 trusted_servers = ["codestorm.net", "starstruck.systems", "unredacted.org", "matrix.org"]
 query_trusted_key_servers_first = true
 
+# Metrics
+# Prometheus endpoint /_continuwuity/metrics, scraped by vmagent (metrics.yaml).
+# The bearer token comes from the environment
+# (CONDUWUIT_PROMETHEUS_METRICS_TOKEN).
+allow_prometheus_metrics = true
+
 # Additional config
 [global.well_known]
 client = "https://matrix.rphilipsen.nl"

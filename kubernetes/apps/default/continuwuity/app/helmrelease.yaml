@@ -53,6 +53,9 @@ spec:
             envFrom:
               - secretRef:
                   name: continuwuity
+              # CONDUWUIT_PROMETHEUS_METRICS_TOKEN (metrics.yaml)
+              - secretRef:
+                  name: continuwuity-metrics
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true

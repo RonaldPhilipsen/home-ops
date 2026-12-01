@@ -1,0 +1,78 @@
+---
+# Bearer token for continuwuity's Prometheus endpoint /_continuwuity/metrics,
+# generated in-cluster once (refreshInterval "0"), so it is not in git or
+# 1Password. The endpoint is on the same listener as the public Matrix API, so
+# the token is what keeps the metrics private.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/generators.external-secrets.io/password_v1alpha1.json
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: continuwuity-metrics
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+# continuwuity reads the token from its environment (envFrom in
+# helmrelease.yaml); vmagent reads the same key for the scrape below.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: continuwuity-metrics
+spec:
+  refreshInterval: "0"
+  target:
+    name: continuwuity-metrics
+    template:
+      engineVersion: v2
+      data:
+        CONDUWUIT_PROMETHEUS_METRICS_TOKEN: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: continuwuity-metrics
+---
+# Scrape over HTTPS, verified against the internal CA (serverName: the target
+# is a pod IP).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmservicescrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: continuwuity
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: continuwuity
+      app.kubernetes.io/name: continuwuity
+  endpoints:
+    - port: https
+      scheme: https
+      path: /_continuwuity/metrics
+      bearerTokenSecret:
+        name: continuwuity-metrics
+        key: CONDUWUIT_PROMETHEUS_METRICS_TOKEN
+      tlsConfig:
+        ca:
+          configMap:
+            name: internal-ca
+            key: ca.crt
+        serverName: continuwuity.default.svc.cluster.local
+---
+# The dashboard from the continuwuity repository. It selects its datasource
+# with a variable (type prometheus), so it needs no datasource mapping.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: continuwuity
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  url: https://forgejo.ellis.link/continuwuation/continuwuity/raw/branch/main/docs/public/guides/grafana-dashboard.json
