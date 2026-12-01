@@ -93,8 +93,21 @@ nodes:
               - SUBSYSTEM=="sound", GROUP="18", MODE="0660"
           network:
             interfaces:
-              - deviceSelector:
-                  hardwareAddr: "00:90:27:f3:00:d0"
+              # Active-backup bond over every NIC so the node keeps 172.16.20.5
+              # whichever port has the cable. enp1s0 (Intel igc) is preferred;
+              # the USB r8152 adapter (00:90:27:f3:00:d0) is the last resort,
+              # it dropped ~25% of packets to the NAS and stalled NFS.
+              - interface: bond0
+                bond:
+                  mode: active-backup
+                  miimon: 100
+                  primary: enp1s0
+                  primaryReselect: always
+                  deviceSelectors:
+                    - hardwareAddr: "00:90:27:f5:92:9c" # enp1s0
+                    - hardwareAddr: "00:90:27:f5:91:59" # enp3s0
+                    - hardwareAddr: "00:90:27:f5:91:5a" # enp4s0
+                    - hardwareAddr: "00:90:27:f3:00:d0" # enp0s20f0u4 (USB)
                 dhcp: false
                 addresses:
                   - "172.16.20.5/24"
