@@ -11,8 +11,8 @@ spec:
     spec:
       interval: 15m
       ref:
-        tag: 2.4.4
-        digest: sha256:3b81495b4e841771e05a085b66917ee0396facb7df1b340b2999d49b9fece15b
+        tag: 2.5.0
+        digest: sha256:b3d39ff4dd655120cc66635f83b066a6bab080774b2fd10876609e814e0196c4
       url: oci://ghcr.io/grafana/helm-charts/pyroscope
   maxHistory: 2
   install:
