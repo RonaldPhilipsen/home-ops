@@ -96,7 +96,9 @@ spec:
         # pod node. The pods then see a node IP as the client address.
         externalTrafficPolicy: Cluster
         annotations:
-          lbipam.cilium.io/ips: 172.16.20.53
+          # 172.16.21.53 is the new address. 172.16.20.53 stays until every
+          # DHCP client renewed its lease with the new DNS server.
+          lbipam.cilium.io/ips: 172.16.21.53,172.16.20.53
           external-dns.kubernetes.io/hostname: blocky.rphilipsen.nl
         ports:
           dns-tcp:

@@ -41,7 +41,7 @@ nodes:
                   hardwareAddr: "58:47:ca:7e:bc:c7"
                 dhcp: false
                 addresses:
-                  - "172.16.20.6/24"
+                  - "172.16.20.6/23"
                 routes:
                   - network: "0.0.0.0/0"
                     gateway: "172.16.20.1"
@@ -110,7 +110,7 @@ nodes:
                     - hardwareAddr: "00:90:27:f3:00:d0" # enp0s20f0u4 (USB)
                 dhcp: false
                 addresses:
-                  - "172.16.20.5/24"
+                  - "172.16.20.5/23"
                 routes:
                   - network: "0.0.0.0/0"
                     gateway: "172.16.20.1"

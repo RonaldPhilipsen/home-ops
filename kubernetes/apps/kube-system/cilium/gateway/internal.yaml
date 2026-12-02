@@ -11,6 +11,10 @@ metadata:
 spec:
   gatewayClassName: cilium
   addresses:
+    # 172.16.21.31 is the new address. 172.16.20.31 stays until nothing
+    # uses it (DNS caches, gateway port forwards).
+    - type: IPAddress
+      value: 172.16.21.31
     - type: IPAddress
       value: 172.16.20.31
     # - type: IPAddress
