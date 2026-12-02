@@ -7,10 +7,8 @@ metadata:
 spec:
   allowFirstLastIPs: "No"
   blocks:
-    # Services move to 172.16.21.0/24. The K8s network is 172.16.20.0/23,
-    # and DHCP hands out 172.16.20.x only. Remove the first block when no
-    # service has an address in it.
-    - cidr: "172.16.20.0/24"
+    # The K8s network is 172.16.20.0/23. DHCP hands out 172.16.20.x only,
+    # so a service address cannot collide with a DHCP lease.
     - cidr: "172.16.21.0/24"
 ---
 # yaml-language-server: $schema=https://datreeio.github.io/CRDs-catalog/cilium.io/ciliuml2announcementpolicy_v2alpha1.json
