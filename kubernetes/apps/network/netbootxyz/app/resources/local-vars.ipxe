@@ -20,6 +20,9 @@ iseq ${mac:hexhyp} 00-90-27-f5-92-9c && goto cluster_node ||
 iseq ${mac:hexhyp} 00-90-27-f5-91-59 && goto cluster_node ||
 iseq ${mac:hexhyp} 00-90-27-f5-91-5a && goto cluster_node ||
 iseq ${mac:hexhyp} 00-90-27-f3-00-d0 && goto cluster_node ||
+# k8s-neo-charlie: enp1s0, enp2s0
+iseq ${mac:hexhyp} e8-ff-1e-d3-f8-36 && goto cluster_node ||
+iseq ${mac:hexhyp} e8-ff-1e-d3-f8-37 && goto cluster_node ||
 
 # Any other machine: the Talos menu, with Talos Intel after 10 seconds.
 set talos_timeout 10000

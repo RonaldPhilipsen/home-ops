@@ -117,6 +117,46 @@ nodes:
                   - network: "0.0.0.0/0"
                     gateway: "172.16.20.1"
                 mtu: 1500
+
+  "k8s-neo-charlie":
+    ip: "172.16.20.4"
+    kind: worker
+    installer:
+      schematic:
+        customization:
+          systemExtensions:
+            officialExtensions:
+              - siderolabs/i915
+              - siderolabs/intel-ucode
+              - siderolabs/iscsi-tools
+              - siderolabs/realtek-firmware
+              - siderolabs/util-linux-tools
+          bootloader: sd-boot
+    patches:
+      - machine:
+          install:
+            diskSelector:
+              serial: "S36ENX0J914002"
+            wipe: false
+            grubUseUKICmdline: true
+          network:
+            interfaces:
+              # Active-backup bond over both Realtek NICs so the node keeps
+              # 172.16.20.4 whichever port has the cable.
+              - interface: bond0
+                bond:
+                  mode: active-backup
+                  miimon: 100
+                  deviceSelectors:
+                    - hardwareAddr: "e8:ff:1e:d3:f8:36" # enp1s0
+                    - hardwareAddr: "e8:ff:1e:d3:f8:37" # enp2s0
+                dhcp: false
+                addresses:
+                  - "172.16.20.4/23"
+                routes:
+                  - network: "0.0.0.0/0"
+                    gateway: "172.16.20.1"
+                mtu: 1500
 patches:
   - ./patches/global/machine-files.yaml
   - ./patches/global/machine-kubelet.yaml
