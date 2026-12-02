@@ -31,6 +31,33 @@ spec:
         # single writer on a RWO volume
         strategy: Recreate
         initContainers:
+          # The data volume was first written by UID/GID 1024 with mode 0600.
+          # The app now runs as 2000:2000, the user of the kopiur repository,
+          # so hand over anything that still has another owner. This needs
+          # root; it does nothing once the volume is migrated.
+          data-owner:
+            image:
+              repository: ghcr.io/nesquena/hermes-webui
+              tag: 0.52.763@sha256:37fae984f80f5c6aa04349c1a16df0cf14930dca9781763a6e13c598cf40b5b6
+            command: ["sh", "-c"]
+            args:
+              - >-
+                find /data \( ! -user 2000 -o ! -group 2000 \)
+                -exec chown -h 2000:2000 {} +
+            securityContext:
+              runAsUser: 0
+              runAsNonRoot: false
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+                add: ["CHOWN", "DAC_OVERRIDE"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
           # The WebUI runs Hermes Agent in-process and installs it from its
           # source at startup. Copy that source from the agent image (a
           # release pair with the WebUI: upgrade both together). tools/ is
@@ -93,6 +120,9 @@ spec:
               tag: 0.52.763@sha256:37fae984f80f5c6aa04349c1a16df0cf14930dca9781763a6e13c598cf40b5b6
             env:
               TZ: Europe/Amsterdam
+              # UID 2000 has no passwd entry in the image, so set the home
+              # directory here (an emptyDir, see persistence.home)
+              HOME: /home/hermeswebui
               # loopback only: oauth2-proxy in this pod is the only client,
               # so nobody else can send the trusted identity header
               HERMES_WEBUI_HOST: 127.0.0.1
@@ -101,8 +131,8 @@ spec:
               HERMES_WEBUI_DEFAULT_WORKSPACE: /home/hermeswebui/.hermes/workspace
               # rootless start: the init script skips its root phase when it
               # already runs as the wanted UID/GID
-              WANTED_UID: "1024"
-              WANTED_GID: "1024"
+              WANTED_UID: "2000"
+              WANTED_GID: "2000"
               # Login through oauth2-proxy (Authelia OIDC). The native OIDC
               # login cannot work here: it rejects issuers that resolve to
               # private addresses, and auth.rphilipsen.nl resolves to the
@@ -287,12 +317,13 @@ spec:
                 memory: 128Mi
     defaultPodOptions:
       securityContext:
-        # the image's hermeswebui user; the kopiur mover runs as the same
-        # UID/GID (ks.yaml APP_UID/APP_GID) to read the 0600 credential files
+        # the UID/GID of the kopiur repository and its movers (2000): the
+        # mover must own the repository files and also read the 0600
+        # credential files that Hermes writes
         runAsNonRoot: true
-        runAsUser: 1024
-        runAsGroup: 1024
-        fsGroup: 1024
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
     service:
@@ -323,8 +354,18 @@ spec:
         existingClaim: *app
         advancedMounts:
           hermes-webui:
+            data-owner:
+              - path: /data
             app:
               - path: /home/hermeswebui/.hermes
+      # the home directory in the image belongs to UID 1024; uv and other
+      # tools write under ~/.local
+      home:
+        type: emptyDir
+        advancedMounts:
+          hermes-webui:
+            app:
+              - path: /home/hermeswebui
       # seeded from /apptoo at each start (init container app-seed); on a
       # persistent volume the code would stay old after an image upgrade
       app:
