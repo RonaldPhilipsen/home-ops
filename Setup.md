@@ -238,15 +238,15 @@ talstomize apply --file talos/talstomize.yaml
 
 ### 🌐 Network boot a new machine
 
-The cluster runs [netboot.xyz](https://netboot.xyz) in the `network` namespace on `172.16.20.69`. A new machine can start Talos from the network, without a USB drive.
+The cluster runs [netboot.xyz](https://netboot.xyz) in the `network` namespace on `172.16.21.69`. A new machine can start Talos from the network, without a USB drive.
 
 Two conditions apply. The cluster must be up, so this does not help for the first node of a new cluster. The machine needs internet access, because the Talos kernel comes from the [Talos Linux Image Factory](https://factory.talos.dev).
 
 Do this one time on the gateway:
 
-1. In the Omada controller, open the DHCP configuration of the `172.16.20.0/24` network.
-2. Set the next server to `172.16.20.69`. iPXE reads the server address from this field, not from option 66.
-3. Set the TFTP server (option 66) to `172.16.20.69` also, for firmware that reads only that option.
+1. In the Omada controller, open the DHCP configuration of the K8s network (`172.16.20.0/23`).
+2. Set the next server to `172.16.21.69`. iPXE reads the server address from this field, not from option 66.
+3. Set the TFTP server (option 66) to `172.16.21.69` also, for firmware that reads only that option.
 4. Set the boot file (option 67) to exactly `netboot.xyz.efi`. With a different name or without the next server, the machine loads the public netboot.xyz menu, which has no Talos default.
 
 Do this for each new machine:

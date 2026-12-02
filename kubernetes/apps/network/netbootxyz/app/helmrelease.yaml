@@ -119,7 +119,7 @@ spec:
         # pod node.
         externalTrafficPolicy: Cluster
         annotations:
-          lbipam.cilium.io/ips: 172.16.20.69
+          lbipam.cilium.io/ips: 172.16.21.69
         ports:
           tftp:
             port: 69
