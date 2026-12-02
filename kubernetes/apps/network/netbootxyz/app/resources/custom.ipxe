@@ -1,0 +1,52 @@
+#!ipxe
+# Talos in maintenance mode, from the Talos Image Factory.
+# local-vars.ipxe sets talos_timeout for the automatic default boot.
+# From the stock menu ("Custom URL Menu") there is no timeout.
+
+# The stock talos.ipxe menu uses talos_version, so this name differs.
+# This version must match talosVersion in talos/talstomize.yaml.
+# Renovate ignores this directory, so change both by hand.
+set nbx_talos_version v1.14.1
+set talos_pxe https://pxe.factory.talos.dev/pxe
+
+set space:hex 20:20
+set space ${space:string}
+
+menu Talos ${nbx_talos_version} (maintenance mode)
+item --gap Schematics:
+item intel ${space} Talos Intel
+item amd ${space} Talos AMD
+item generic ${space} Talos generic (no extensions)
+item --gap Other:
+item back ${space} netboot.xyz menu
+isset ${talos_timeout} && goto talos_choose_timeout || goto talos_choose
+
+:talos_choose_timeout
+choose --default intel --timeout ${talos_timeout} talos_entry || exit
+goto talos_${talos_entry}
+
+:talos_choose
+choose --default intel talos_entry || exit
+goto talos_${talos_entry}
+
+:talos_back
+exit
+
+# Schematic: i915, intel-hd-audio, intel-ucode, iscsi-tools,
+# realtek-firmware, thunderbolt, util-linux-tools
+:talos_intel
+chain ${talos_pxe}/7028b34ca451f98a9e9edf16928d349581f123d630a5a01ab1258cac43488ec9/${nbx_talos_version}/metal-amd64 || goto talos_failed
+
+# Schematic: amd-ucode, amdgpu, iscsi-tools, realtek-firmware,
+# thunderbolt, util-linux-tools
+:talos_amd
+chain ${talos_pxe}/c57c006217df8c11ea577e822ec27e38fffe074160bbd54d8b2ce5e86665df1b/${nbx_talos_version}/metal-amd64 || goto talos_failed
+
+# Schematic: no customization
+:talos_generic
+chain ${talos_pxe}/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba/${nbx_talos_version}/metal-amd64 || goto talos_failed
+
+:talos_failed
+echo Talos boot failed. Make sure that this machine has internet access.
+prompt Press any key to continue to the netboot.xyz menu
+exit

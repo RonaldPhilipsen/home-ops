@@ -1,0 +1,33 @@
+#!ipxe
+# netboot.xyz.efi runs this file before the stock menu (menu.ipxe).
+# It makes Talos Intel the default for any machine that is not a cluster node.
+
+# The stock menu shows custom/custom.ipxe as "Custom URL Menu".
+set custom_url tftp://${tftp-server}/custom
+
+# Cluster nodes must boot their disk, not Talos from the network.
+# Addresses come from talos/talstomize.yaml and from
+# "talosctl get links" on the node.
+# iPXE reads ${mac} from its first network card, which is not always the
+# card that booted. List every card of a node.
+# k8s-neo-alpha: enp3s0, enp4s0, enp5s0f0np0, enp5s0f1np1
+iseq ${mac:hexhyp} 58-47-ca-7e-bc-c5 && goto cluster_node ||
+iseq ${mac:hexhyp} 58-47-ca-7e-bc-c6 && goto cluster_node ||
+iseq ${mac:hexhyp} 58-47-ca-7e-bc-c7 && goto cluster_node ||
+iseq ${mac:hexhyp} 58-47-ca-7e-bc-c8 && goto cluster_node ||
+# k8s-neo-beta: enp1s0, enp3s0, enp4s0, USB adapter
+iseq ${mac:hexhyp} 00-90-27-f5-92-9c && goto cluster_node ||
+iseq ${mac:hexhyp} 00-90-27-f5-91-59 && goto cluster_node ||
+iseq ${mac:hexhyp} 00-90-27-f5-91-5a && goto cluster_node ||
+iseq ${mac:hexhyp} 00-90-27-f3-00-d0 && goto cluster_node ||
+
+# Any other machine: the Talos menu, with Talos Intel after 10 seconds.
+set talos_timeout 10000
+chain ${custom_url}/custom.ipxe ||
+clear talos_timeout
+exit
+
+:cluster_node
+# The stock menu boots the local disk after this timeout (milliseconds).
+set boot_timeout 10000
+exit

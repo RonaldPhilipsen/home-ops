@@ -1,0 +1,145 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app netbootxyz
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.3.0
+        digest: sha256:0e13b145656490310ada364d8eb708e5f4f6384c7deb60d3f5f0fa56950ff63a
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    defaultPodOptions:
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      netbootxyz:
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # The TFTP server (dnsmasq --tftp-secure) serves only files that
+          # UID 1000 owns. A ConfigMap mount is owned by root and read-only,
+          # so the menu files are copied into the emptyDir.
+          seed-menus:
+            image: &image
+              repository: ghcr.io/netbootxyz/netbootxyz
+              tag: 0.7.6-nbxyz28@sha256:a3af92f8447d4df33e7d18607c968db792a6b2da0db9c2255ceb7f45e01897bd
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -e
+                mkdir -p /config/menus/custom
+                cp /seed/local-vars.ipxe /config/menus/local-vars.ipxe
+                cp /seed/custom.ipxe /config/menus/custom/custom.ipxe
+            securityContext:
+              runAsUser: 1000
+              runAsGroup: 1000
+              runAsNonRoot: true
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image: *image
+            env:
+              TZ: Europe/Amsterdam
+              # renovate: datasource=github-releases depName=netbootxyz/netboot.xyz
+              MENU_VERSION: "3.0.3"
+              # All TFTP data on port 69. A normal TFTP reply comes from a
+              # random port and does not pass back through the load balancer.
+              TFTPD_OPTS: --tftp-single-port
+            probes:
+              # /healthcheck.sh checks only that TFTP, nginx, and the web app
+              # answer. The start-up downloads the boot files from GitHub and
+              # does not stop on a failed download. The file checks keep the
+              # pod not ready while the boot file or the menu is absent.
+              startup:
+                enabled: true
+                custom: true
+                spec: &probe
+                  exec:
+                    command:
+                      - /bin/sh
+                      - -c
+                      - >-
+                        test "$(stat -c %s /config/menus/netboot.xyz.efi)" -gt 500000 &&
+                        grep -q '^#!ipxe' /config/menus/menu.ipxe &&
+                        /healthcheck.sh
+                  periodSeconds: 5
+                  timeoutSeconds: 15
+                  failureThreshold: 60
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["/healthcheck.sh"]
+                  periodSeconds: 30
+                  timeoutSeconds: 15
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  <<: *probe
+                  periodSeconds: 30
+                  failureThreshold: 3
+            securityContext:
+              # The image starts as root: it creates the user nbxyz, changes
+              # file owners, binds port 69, and then drops to UID 1000.
+              allowPrivilegeEscalation: false
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+    service:
+      tftp:
+        controller: netbootxyz
+        type: LoadBalancer
+        # Cluster, because the L2 announcement node can differ from the
+        # pod node.
+        externalTrafficPolicy: Cluster
+        annotations:
+          lbipam.cilium.io/ips: 172.16.20.69
+        ports:
+          tftp:
+            port: 69
+            protocol: UDP
+    persistence:
+      config:
+        type: emptyDir
+        globalMounts:
+          - path: /config
+      assets:
+        type: emptyDir
+        advancedMounts:
+          netbootxyz:
+            app:
+              - path: /assets
+      seed:
+        type: configMap
+        name: netbootxyz-menus
+        advancedMounts:
+          netbootxyz:
+            seed-menus:
+              - path: /seed
+                readOnly: true

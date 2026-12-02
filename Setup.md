@@ -236,6 +236,36 @@ talstomize build talos --output talos/clusterconfig
 talstomize apply --file talos/talstomize.yaml
 ```
 
+### 🌐 Network boot a new machine
+
+The cluster runs [netboot.xyz](https://netboot.xyz) in the `network` namespace on `172.16.20.69`. A new machine can start Talos from the network, without a USB drive.
+
+Two conditions apply. The cluster must be up, so this does not help for the first node of a new cluster. The machine needs internet access, because the Talos kernel comes from the [Talos Linux Image Factory](https://factory.talos.dev).
+
+Do this one time on the gateway:
+
+1. In the Omada controller, open the DHCP configuration of the `172.16.20.0/24` network.
+2. Set the next server to `172.16.20.69`. iPXE reads the server address from this field, not from option 66.
+3. Set the TFTP server (option 66) to `172.16.20.69` also, for firmware that reads only that option.
+4. Set the boot file (option 67) to exactly `netboot.xyz.efi`. With a different name or without the next server, the machine loads the public netboot.xyz menu, which has no Talos default.
+
+Do this for each new machine:
+
+1. In the firmware setup, select UEFI boot mode and disable Secure Boot.
+2. Select network boot (PXE) from the one-time boot menu.
+3. Wait 10 seconds for `Talos Intel`, or select `Talos AMD`, `Talos generic`, or the netboot.xyz menu.
+4. Talos starts in maintenance mode, the state where a node waits for its machine configuration. Add the node to `talos/talstomize.yaml`.
+5. Build and apply the configuration for the new node only. A node in maintenance mode needs `--insecure`:
+
+    ```sh
+    talstomize build talos --output talos/clusterconfig
+    talstomize apply --file talos/talstomize.yaml --node <node-name> -- --insecure
+    ```
+
+The cluster nodes are an exception. `kubernetes/apps/network/netbootxyz/app/resources/local-vars.ipxe` lists their network card addresses. A listed node gets the netboot.xyz menu and leaves it after 10 seconds. The firmware then continues with the next boot entry, which must be the local disk. The node first prints "Local TFTP failed" and tries the public menu, so the disk boot can take longer. To reinstall a listed node, select `Custom URL Menu` in that menu.
+
+When you add a node, add the address of every network card of the node to `local-vars.ipxe`. When you change `talosVersion` in `talos/talstomize.yaml`, change `nbx_talos_version` in `custom.ipxe` in the same directory.
+
 ### ⬆️ Updating Talos and Kubernetes versions
 
 > [!TIP]

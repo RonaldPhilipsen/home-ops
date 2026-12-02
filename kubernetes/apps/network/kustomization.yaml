@@ -13,3 +13,4 @@ resources:
   - ./omada-cert-sync/ks.yaml
   - ./external-dns-pihole/ks.yaml
   - ./blocky/ks.yaml
+  - ./netbootxyz/ks.yaml
