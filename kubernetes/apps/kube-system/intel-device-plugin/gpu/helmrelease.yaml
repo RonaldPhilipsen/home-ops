@@ -10,8 +10,8 @@ spec:
     spec:
       interval: 5m
       ref:
-        tag: 0.37.2
-        digest: sha256:f960d9b15c8d1b98505a5d41fe6b0f1bb70adeb2779eebe59392486132dc3ae7
+        tag: 0.37.3
+        digest: sha256:26ecbc786959eb0de8f969f09dda1a3fcd2f00e1bb594e3f6953298a1a62cf8f
       url: oci://ghcr.io/intel/helm-charts/intel-device-plugins-gpu
   install:
     remediation:
