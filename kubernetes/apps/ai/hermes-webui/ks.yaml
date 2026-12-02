@@ -29,7 +29,3 @@ spec:
       APP: *app
       NAMESPACE: *namespace
       KOPIUR_CAPACITY: 10Gi
-      # the kopiur mover runs as the app user: Hermes writes its credential
-      # files with mode 0600 (umask 0077)
-      APP_UID: "1024"
-      APP_GID: "1024"
