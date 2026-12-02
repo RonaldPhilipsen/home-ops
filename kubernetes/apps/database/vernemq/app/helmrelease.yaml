@@ -32,19 +32,15 @@ spec:
         pod:
           # The start script reads the pod list from the Kubernetes API for discovery
           automountServiceAccountToken: true
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: ScheduleAnyway
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: vernemq
         annotations:
           secret.reloader.stakater.com/reload: vernemq-secret,vernemq-victron-secret
-        # pod:
-        #   affinity:
-        #     podAntiAffinity:
-        #       requiredDuringSchedulingIgnoredDuringExecution:
-        #         - labelSelector:
-        #             matchExpressions:
-        #               - key: app.kubernetes.io/name
-        #                 operator: In
-        #                 values:
-        #                   - vernemq
-        #           topologyKey: kubernetes.io/hostname
 
         containers:
           app:
