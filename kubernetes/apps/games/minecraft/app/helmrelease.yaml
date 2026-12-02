@@ -125,7 +125,9 @@ spec:
 
     serviceMonitor:
       metrics:
-        enabled: true
+        # off while the server is scaled to 0 (controllers.minecraft.replicas):
+        # a scrape pool without targets fires ScrapePoolHasNoTargets
+        enabled: false
         serviceName: *app
         endpoints:
           - port: metrics
