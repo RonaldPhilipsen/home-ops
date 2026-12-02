@@ -16,6 +16,11 @@ route:
       matchers:
         - alertname = "NodeBondingDegraded"
         - instance = "172.16.20.5:9100"
+    # k8s-neo-charlie bonds both NICs and only one has a cable
+    - receiver: "null"
+      matchers:
+        - alertname = "NodeBondingDegraded"
+        - instance = "172.16.20.4:9100"
 
 inhibit_rules:
   - source_matchers:
