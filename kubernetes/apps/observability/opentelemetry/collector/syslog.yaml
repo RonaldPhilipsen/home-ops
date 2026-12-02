@@ -76,6 +76,12 @@ spec:
           on_error: send
         - type: router
           routes:
+          # RFC5424 mode of the controller and the switches. These two prefixes are specific,
+          # so they go first: a controller audit record can quote "[ACL]" or "dhcp_server" in its JSON.
+          - output: parse_controller_5424
+            expr: 'body matches "^<\\d+>1\\s+\\d{4}-\\d{2}-\\d{2}\\s+\\d{2}:\\d{2}:\\d{2}\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s"'
+          - output: parse_switch_5424
+            expr: 'body matches "^<\\d+>1\\s+\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+\\s"'
           - output: parse_ap_traffic
             expr: 'body matches "AP MAC="'
           - output: parse_gateway_dhcp
@@ -173,6 +179,41 @@ spec:
           type: remove
           field: attributes.switch_timestamp
           output: noop
+        # Controller records in RFC5424 mode: "<PRI>1 YYYY-MM-DD HH:MM:SS Site - - - Message".
+        # The timestamp has a space and no zone, so the strict rfc5424 syslog_parser rejects it.
+        - id: parse_controller_5424
+          type: regex_parser
+          parse_from: body
+          on_error: send
+          regex: '^<\d+>1\s+(?P<controller_timestamp>\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\s+(?P<hostname>\S+)\s+\S+\s+\S+\s+\S+\s+(?P<message>.*)$'
+          timestamp:
+            parse_from: attributes.controller_timestamp
+            layout_type: strptime
+            layout: '%Y-%m-%d %H:%M:%S'
+            location: Europe/Amsterdam
+        - id: remove_controller_timestamp
+          type: remove
+          field: attributes.controller_timestamp
+        # Audit records carry JSON: {"details":{...},"operation":"..."}
+        - id: parse_controller_operation
+          type: regex_parser
+          if: 'attributes.message != nil and attributes.message matches "\"operation\":\""'
+          parse_from: attributes.message
+          on_error: send
+          regex: '"operation":"(?P<operation>[^"]*)"'
+          output: noop
+        # Switch records in RFC5424 mode: "<PRI>1 YYYY-MM-DDTHH:MM:SS Switch Log LogID - - Message"
+        - id: parse_switch_5424
+          type: regex_parser
+          parse_from: body
+          on_error: send
+          regex: '^<\d+>1\s+(?P<switch_timestamp>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\s+(?P<switch_model>\S+)\s+(?P<appname>\S+)\s+(?P<log_id>\S+)\s+\S+\s+\S+\s+(?P<message>.*)$'
+          timestamp:
+            parse_from: attributes.switch_timestamp
+            layout_type: strptime
+            layout: '%Y-%m-%dT%H:%M:%S'
+            location: Europe/Amsterdam
+          output: remove_switch_timestamp
         - id: noop
           type: noop
     processors:
