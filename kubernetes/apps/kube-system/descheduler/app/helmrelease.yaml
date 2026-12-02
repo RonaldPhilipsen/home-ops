@@ -60,7 +60,13 @@ spec:
                 nodeAffinityType:
                   - requiredDuringSchedulingIgnoredDuringExecution
             - name: RemovePodsViolatingNodeTaints
+            # By default the plugin balances only DoNotSchedule constraints.
+            # Multi-replica apps use ScheduleAnyway, so include it too.
             - name: RemovePodsViolatingTopologySpreadConstraint
+              args:
+                constraints:
+                  - DoNotSchedule
+                  - ScheduleAnyway
           plugins:
             balance:
               enabled:

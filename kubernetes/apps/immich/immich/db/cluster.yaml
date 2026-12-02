@@ -12,9 +12,9 @@ spec:
   # renovate: datasource=docker depName=ghcr.io/tensorchord/cloudnative-vectorchord
   imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18-1.1.1
   affinity:
-    enablePodAntiAffinity: false
+    enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname
-    podAntiAffinityType: preferred
+    podAntiAffinityType: required
   primaryUpdateStrategy: unsupervised
   storage:
     size: 5Gi

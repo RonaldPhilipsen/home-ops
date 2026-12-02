@@ -15,16 +15,14 @@ spec:
       type: ClusterIP
   template:
     spec:
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector:
-                matchExpressions:
-                  - key: app
-                    operator: In
-                    values:
-                      - pooler
-              topologyKey: "kubernetes.io/hostname"
+      # The pods carry cnpg.io/poolerName, not the "app" label of the service.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              cnpg.io/poolerName: pooler
       containers:
         - name: pgbouncer
           resources:
