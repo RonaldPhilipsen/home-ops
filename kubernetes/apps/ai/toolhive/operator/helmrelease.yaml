@@ -10,8 +10,8 @@ spec:
     spec:
       interval: 1h
       ref:
-        tag: 0.73.0
-        digest: sha256:d435644d74424c3eb51d38e0cd4ca350091e2414a40c455efb473b3217d6cb2b
+        tag: 0.74.0
+        digest: sha256:d9cc6dc1c8e361082e1b9a44f4a88907487e7fb82dca3ae2fb4fbc3910bf601d
       url: oci://ghcr.io/stacklok/toolhive/toolhive-operator
   interval: 30m
   values:
