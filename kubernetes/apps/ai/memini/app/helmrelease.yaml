@@ -137,7 +137,7 @@ spec:
             image:
               # chart default points at the developer's private registry
               repository: ghcr.io/eleboucher/memini
-              tag: "0.7.40@sha256:c89ac476ded47059378aaebbaf6703203ba876cec2f01de9d3f0b5c77601b325"
+              tag: "0.7.41@sha256:fb8c4301f1e3384d21a6baf02796fcdf2fd46b96fc6738114a54835f488668b2"
               digest: ""
             resources:
               requests:
