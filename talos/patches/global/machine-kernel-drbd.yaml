@@ -1,0 +1,13 @@
+# DRBD for Piraeus (LINSTOR) replicated storage. The modules come from the
+# siderolabs/drbd extension. The satellite cannot load modules on Talos,
+# so every module it needs is listed here.
+machine:
+  kernel:
+    modules:
+      - name: drbd
+        parameters:
+          - usermode_helper=disabled
+      - name: drbd_transport_tcp
+      # LVM thin pools and their snapshots
+      - name: dm-thin-pool
+      - name: dm-snapshot

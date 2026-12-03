@@ -32,15 +32,15 @@ goto talos_${talos_entry}
 :talos_back
 exit
 
-# Schematic: i915, intel-hd-audio, intel-ucode, iscsi-tools,
+# Schematic: drbd, i915, intel-hd-audio, intel-ucode, iscsi-tools,
 # realtek-firmware, thunderbolt, util-linux-tools
 :talos_intel
-chain ${talos_pxe}/7028b34ca451f98a9e9edf16928d349581f123d630a5a01ab1258cac43488ec9/${nbx_talos_version}/metal-amd64 || goto talos_failed
+chain ${talos_pxe}/d31de5ef473fb3af0ac279756aa4b79b05c7aa0e088ed541204c934177451d10/${nbx_talos_version}/metal-amd64 || goto talos_failed
 
-# Schematic: amd-ucode, amdgpu, iscsi-tools, realtek-firmware,
+# Schematic: amd-ucode, amdgpu, drbd, iscsi-tools, realtek-firmware,
 # thunderbolt, util-linux-tools
 :talos_amd
-chain ${talos_pxe}/c57c006217df8c11ea577e822ec27e38fffe074160bbd54d8b2ce5e86665df1b/${nbx_talos_version}/metal-amd64 || goto talos_failed
+chain ${talos_pxe}/d2cd3e7ee1bb688fe686922e80556c0c665363c7361fad72e701cfeb7969bd44/${nbx_talos_version}/metal-amd64 || goto talos_failed
 
 # Schematic: no customization
 :talos_generic
