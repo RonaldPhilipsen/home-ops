@@ -123,9 +123,13 @@ spec:
             # also looks the device up under /dev/dri and falls back to
             # llvmpipe without it. The Intel GPU plugin mounts /dev/dri and
             # allows it in the device cgroup, so weston needs no privilege.
+            # privileged: false is explicit: server-side apply otherwise keeps
+            # the old privileged: true, and the API rejects it together with
+            # allowPrivilegeEscalation: false.
             securityContext:
               runAsUser: 100
               runAsGroup: 103
+              privileged: false
               allowPrivilegeEscalation: false
             resources:
               limits:
