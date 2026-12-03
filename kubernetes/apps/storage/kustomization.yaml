@@ -11,3 +11,4 @@ resources:
   - ./snapshot-controller/ks.yaml
   - ./kopiur/ks.yaml
   - ./democratic-csi/ks.yaml
+  - ./piraeus/ks.yaml
