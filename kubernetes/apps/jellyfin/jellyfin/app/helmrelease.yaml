@@ -39,7 +39,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       hostNetwork: false
 
-    # pin to the node with the AMD iGPU (/dev/dri); beta has no GPU
+    # pin to the node with the AMD iGPU; beta has no GPU
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
@@ -69,7 +69,6 @@ spec:
               JELLYFIN_FFmpeg__analyzeduration: 50000000
               JELLYFIN_PublishedServerUrl: &url "jellyfin.rphilipsen.nl"
 
-            # VAAPI hardware acceleration via /dev/dri (renderD128 is world-writable, no privileged needed)
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -101,12 +100,12 @@ spec:
                   periodSeconds: 10
                   timeoutSeconds: 1
                   failureThreshold: 30
-            # resources:
-            #   requests:
-            #     gpu.intel.com/i915: 1
-            #   limits:
-            #     gpu.intel.com/i915: 1
-            #     # memory: 8Gi
+            # VAAPI hardware acceleration. The AMD device plugin mounts
+            # /dev/dri and allows it in the device cgroup. A hostPath mount
+            # alone gives EPERM on open without privileged.
+            resources:
+              limits:
+                amd.com/gpu: 1
 
         # Enables Jellyfin's native HTTPS (8920, tls.yaml) in network.xml on
         # every start, so the setting lives in git. HTTP 8096 stays for
@@ -191,7 +190,3 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /tmp
-
-      dri:
-        hostPath: /dev/dri
-        type: hostPath
