@@ -8,6 +8,9 @@ metadata:
 spec:
   components:
     - ../../../../components/kopiur/hot
+  dependsOn:
+    - name: amd-device-plugin
+      namespace: kube-system
   path: ./kubernetes/apps/jellyfin/jellyfin/app
   prune: true
   sourceRef:
