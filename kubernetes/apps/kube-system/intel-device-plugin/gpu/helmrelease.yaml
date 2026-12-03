@@ -24,3 +24,9 @@ spec:
     name: i915
     nodeFeatureRule: false
     sharedDevNum: 99
+    # No node-feature-discovery in this cluster: drop the chart default
+    # label and run on every amd64 node. The plugin only advertises Intel
+    # GPUs, so on alpha (AMD) it advertises nothing.
+    nodeSelector:
+      intel.feature.node.kubernetes.io/gpu: null
+      kubernetes.io/arch: amd64

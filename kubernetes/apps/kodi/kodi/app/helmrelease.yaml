@@ -17,6 +17,7 @@ spec:
   values:
     # Kodi draws on the HDMI output of k8s-neo-beta:
     #   seatd  - privileged seat manager, hands DRM/input fds to weston
+    #            (privileged for /dev/input, which no device plugin provides)
     #   weston - kiosk compositor on the DRM backend (owns the display)
     #   kodi   - wayland client, fullscreen in the kiosk shell
     # The node needs the siderolabs/i915 and siderolabs/intel-hd-audio
@@ -118,13 +119,17 @@ spec:
               - --socket=wayland-1
               - --continue-without-input
               - --idle-time=0
-            # seatd hands weston an open DRM fd, but Mesa (libdrm) also looks
-            # the device up under /dev/dri and falls back to llvmpipe without
-            # it. privileged exposes the host /dev; weston still runs as uid 100.
+            # seatd hands weston open DRM and input fds, but Mesa (libdrm)
+            # also looks the device up under /dev/dri and falls back to
+            # llvmpipe without it. The Intel GPU plugin mounts /dev/dri and
+            # allows it in the device cgroup, so weston needs no privilege.
             securityContext:
               runAsUser: 100
               runAsGroup: 103
-              privileged: true
+              allowPrivilegeEscalation: false
+            resources:
+              limits:
+                gpu.intel.com/i915: 1
           kodi:
             image: *kodi
             env:
@@ -142,9 +147,9 @@ spec:
               - --fullscreen
               - --audio-backend=alsa
               - --logging=console
-            # privileged exposes the host /dev, so kodi can open the GPU
-            # render node (/dev/dri/renderD128) and the HDMI sound card
-            # (/dev/snd) without a device plugin. It still runs as uid 100.
+            # The Intel GPU plugin gives kodi the render node for VAAPI.
+            # privileged stays for the HDMI sound card (/dev/snd), which no
+            # device plugin here provides. It still runs as uid 100.
             securityContext:
               runAsUser: 100
               runAsGroup: 103
@@ -155,6 +160,7 @@ spec:
                 memory: 512Mi
               limits:
                 memory: 2Gi
+                gpu.intel.com/i915: 1
     service:
       app:
         controller: kodi
