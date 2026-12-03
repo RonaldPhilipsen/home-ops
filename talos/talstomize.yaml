@@ -24,6 +24,7 @@ nodes:
             officialExtensions:
               - siderolabs/amd-ucode
               - siderolabs/amdgpu
+              - siderolabs/drbd
               - siderolabs/iscsi-tools
               - siderolabs/realtek-firmware
               - siderolabs/thunderbolt
@@ -31,6 +32,7 @@ nodes:
           bootloader: sd-boot
     patches:
       - ./patches/volumes/volumeconfig-k8s-neo-alpha.yaml
+      - ./patches/volumes/rawvolume-linstor.yaml
       - machine:
           install:
             diskSelector:
@@ -61,6 +63,7 @@ nodes:
             - talos.dashboard.disabled=1
           systemExtensions:
             officialExtensions:
+              - siderolabs/drbd
               - siderolabs/i915
               - siderolabs/intel-hd-audio
               - siderolabs/intel-ucode
@@ -70,6 +73,7 @@ nodes:
               - siderolabs/util-linux-tools
           bootloader: sd-boot
     patches:
+      - ./patches/volumes/rawvolume-linstor.yaml
       - machine:
           install:
             diskSelector:
@@ -126,6 +130,7 @@ nodes:
         customization:
           systemExtensions:
             officialExtensions:
+              - siderolabs/drbd
               - siderolabs/i915
               - siderolabs/intel-ucode
               - siderolabs/iscsi-tools
@@ -159,6 +164,7 @@ nodes:
                 mtu: 1500
 patches:
   - ./patches/global/machine-files.yaml
+  - ./patches/global/machine-kernel-drbd.yaml
   - ./patches/global/machine-kubelet.yaml
   - ./patches/global/machine-network.yaml
   - ./patches/global/machine-sysctls.yaml

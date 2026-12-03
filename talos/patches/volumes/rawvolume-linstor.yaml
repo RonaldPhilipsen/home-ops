@@ -1,0 +1,11 @@
+# Raw partition for the LINSTOR LVM thin pool (/dev/disk/by-partlabel/r-linstor).
+# Only on the nodes that hold data copies: alpha and beta.
+apiVersion: v1alpha1
+kind: RawVolumeConfig
+name: linstor
+provisioning:
+  diskSelector:
+    match: system_disk
+  minSize: 500GiB
+  maxSize: 700GiB
+  grow: false
