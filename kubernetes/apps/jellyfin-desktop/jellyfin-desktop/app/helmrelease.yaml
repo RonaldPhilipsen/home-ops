@@ -91,6 +91,11 @@ spec:
             # later. The client loses its display and exits. Its launcher
             # detects the HDMI audio output again and restarts it in the
             # same container, without the kubelet's restart backoff.
+            # Weston only runs while a connector reports a display. With
+            # the TV off or unplugged, the loop stops weston and waits, and
+            # the launcher waits for the weston socket, so nothing crashes.
+            # A TV in standby that keeps its HDMI hotplug signal on still
+            # counts as connected.
             command:
               - sh
               - -c
@@ -98,9 +103,15 @@ spec:
                 set -u
                 # no brace variables here: Flux postBuild substitutes them
                 state() { cat /sys/class/drm/card*-*/status; cksum /sys/class/drm/card*-*/edid; ls /dev/input; }
+                connected() { grep -qx connected /sys/class/drm/card*-*/status; }
                 pid=""
                 trap '[ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null; wait; exit 0' TERM INT
                 while true; do
+                  if ! connected; then
+                    echo "hotplug: no display connected, waiting for one"
+                    until connected; do sleep 2; done
+                    echo "hotplug: display connected, starting weston"
+                  fi
                   before=$(state)
                   /entrypoint.sh "$@" &
                   pid=$!
@@ -116,6 +127,7 @@ spec:
                   done
                   wait "$pid"
                   code=$?
+                  pid=""
                   # weston stopped by itself: let Kubernetes restart it
                   [ "$changed" = true ] || exit "$code"
                 done
