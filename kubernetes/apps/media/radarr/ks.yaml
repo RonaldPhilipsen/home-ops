@@ -10,6 +10,7 @@ spec:
       app.kubernetes.io/name: *app
   components:
     - ../../../../components/kopiur/hot
+    - ../../../../components/kopiur/linstor
   dependsOn:
     - name: onepassword-connect
       namespace: external-secrets
