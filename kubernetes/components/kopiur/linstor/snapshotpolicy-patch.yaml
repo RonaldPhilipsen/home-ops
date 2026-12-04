@@ -1,0 +1,11 @@
+# Back up from a CSI snapshot. The Direct method mounts the live volume a
+# second time read-only, and XFS on a DRBD device refuses that while the
+# app has it mounted read-write ("would change RO state").
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: "${APP}"
+  namespace: "${NAMESPACE}"
+spec:
+  copyMethod: Snapshot
+  volumeSnapshotClassName: linstor
