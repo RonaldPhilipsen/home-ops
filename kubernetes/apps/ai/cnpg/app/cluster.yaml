@@ -11,9 +11,11 @@ spec:
   # Two instances on different nodes: CNPG switches the primary over when
   # its node is drained, and a single primary blocked the drain of alpha.
   instances: 2
-  # vectorchord (vchord) image, same as immich-postgres
-  # renovate: datasource=docker depName=ghcr.io/tensorchord/cloudnative-vectorchord
-  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18-1.1.1
+  # Standard CNPG image; pgvector and vchord come from extension images
+  # below. Same Debian release as the extension images. All databases use
+  # the C collation, so the change from bookworm does not affect index order.
+  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.6-minimal-trixie
   primaryUpdateStrategy: unsupervised
   affinity:
     enablePodAntiAffinity: true
@@ -30,7 +32,19 @@ spec:
     # CronJob in kubernetes/apps/database/cloudnative-pg/cluster/ca-bridge.yaml)
     clientCASecret: pg-memini-spiffe-client-ca
   postgresql:
-    # vchord (VectorChord) must be preloaded; the tensorchord image bundles it
+    # Image-volume extensions (PostgreSQL 18+): CNPG mounts each image at
+    # /extensions/<name> and adds lib/ and share/ to the search paths.
+    # vchord is the pgsty fork, built in RonaldPhilipsen/containers.
+    extensions:
+      - name: pgvector
+        image:
+          # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/pgvector
+          reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-18-trixie
+      - name: vchord
+        image:
+          # renovate: datasource=docker depName=ghcr.io/ronaldphilipsen/vchord
+          reference: ghcr.io/ronaldphilipsen/vchord:1.5.0-18-trixie
+    # vchord (VectorChord) must be preloaded
     shared_preload_libraries:
       - vchord.so
     # SPIFFE cert auth for memini (user-defined section: precedes the

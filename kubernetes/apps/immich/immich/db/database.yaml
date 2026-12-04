@@ -8,7 +8,10 @@ spec:
   cluster:
     name: immich-postgres
   extensions:
+    # Versions in the extension images: CNPG runs ALTER EXTENSION ... UPDATE.
     - name: vector
+      version: "0.8.7"
     - name: cube
     - name: vchord
+      version: "1.5.0"
     - name: earthdistance
