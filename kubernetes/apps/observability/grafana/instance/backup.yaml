@@ -15,7 +15,11 @@ spec:
     username: grafana
     hostname: observability
   sources:
-    - pvc:
+    # readOnly: false lets the kubelet apply fsGroup 2000 to the snapshot
+    # clone, so the mover can read files of the app user 1000. The live
+    # volume is not touched: with copyMethod Snapshot the mover mounts a clone.
+    - readOnly: false
+      pvc:
         name: grafana-pvc
   # A CSI snapshot, because the Direct method cannot mount a DRBD volume twice.
   copyMethod: Snapshot
@@ -28,11 +32,12 @@ spec:
     keepHourly: 6
     keepDaily: 1
     keepWeekly: 4
+  # The repository on the NAS belongs to user 2000, like all other backups.
   mover:
     podSecurityContext:
-      runAsUser: 1000
-      runAsGroup: 1000
-      fsGroup: 1000
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
 ---
 apiVersion: kopiur.home-operations.com/v1alpha1
 kind: SnapshotSchedule
