@@ -25,7 +25,10 @@ spec:
   # talos/patches/volumes/rawvolume-linstor.yaml). Charlie has no pool and
   # gets the diskless tiebreaker.
   values:
-    linstorCluster: {}
+    linstorCluster:
+      # No ReadWriteMany volumes from LINSTOR: shared data lives on the NAS.
+      nfsServer:
+        enabled: false
     linstorSatelliteConfigurations:
       # Talos: modules come from the machine config, there is no systemd,
       # and /etc/lvm is read-only. From the Piraeus Talos guide.
