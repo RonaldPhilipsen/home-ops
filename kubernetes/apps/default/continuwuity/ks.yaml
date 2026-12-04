@@ -15,6 +15,7 @@ spec:
   targetNamespace: *namespace
   components:
     - ../../../../components/kopiur/cold
+    - ../../../../components/kopiur/linstor
   postBuild:
     substitute:
       APP: *app
