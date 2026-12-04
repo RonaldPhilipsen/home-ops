@@ -1,0 +1,169 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: jellyfin-desktop
+spec:
+  interval: 10m
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 15m
+      ref:
+        tag: 5.3.0
+        digest: sha256:0e13b145656490310ada364d8eb708e5f4f6384c7deb60d3f5f0fa56950ff63a
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  values:
+    # Jellyfin Desktop draws on the HDMI output of k8s-neo-charlie:
+    #   seatd   - privileged seat manager, hands DRM/input fds to weston
+    #             (privileged for /dev/input, which no device plugin provides)
+    #   weston  - kiosk compositor on the DRM backend (owns the display)
+    #   client  - Jellyfin Desktop, a wayland client, fullscreen in the
+    #             kiosk shell, in TV mode
+    # The node needs the siderolabs/i915 and siderolabs/intel-hd-audio
+    # Talos extensions for the GPU and HDMI audio drivers.
+    controllers:
+      jellyfin-desktop:
+        type: deployment
+        replicas: 1
+        strategy: Recreate
+        pod:
+          nodeSelector:
+            kubernetes.io/hostname: k8s-neo-charlie
+          securityContext:
+            fsGroup: 103
+            fsGroupChangePolicy: OnRootMismatch
+            supplementalGroups:
+              - 18 # audio: owns /dev/snd/* (Talos udev rule)
+        containers:
+          seatd:
+            image: &weston
+              repository: ghcr.io/m00nwtchr/weston
+              tag: rolling@sha256:f4f38f6992c1dc855bd17f1cf913b85343ae3bd4d211618ab62304e0e20c6d09
+            command: ["seatd"]
+            args: ["-u", "app", "-g", "app", "-l", "info"]
+            securityContext:
+              runAsUser: 0
+              runAsGroup: 0
+              privileged: true
+          weston:
+            image: *weston
+            env:
+              SEATD_SOCK: /run/seatd.sock
+              WESTON_BACKEND: drm-backend.so
+              WESTON_SHELL: kiosk-shell.so
+            args:
+              - --socket=wayland-1
+              - --continue-without-input
+              - --idle-time=0
+            # seatd hands weston open DRM and input fds, but Mesa (libdrm)
+            # also looks the device up under /dev/dri and falls back to
+            # llvmpipe without it. The Intel GPU plugin mounts /dev/dri and
+            # allows it in the device cgroup, so weston needs no privilege.
+            securityContext:
+              runAsUser: 100
+              runAsGroup: 103
+              privileged: false
+              allowPrivilegeEscalation: false
+            resources:
+              limits:
+                gpu.intel.com/i915: 1
+          client:
+            image:
+              repository: ghcr.io/ronaldphilipsen/jellyfin-desktop
+              tag: 2.1.0-pre2@sha256:25991b7b44c81a50c0ee22030458f84001bf510706faa50d442752c90fa8eba8
+            # The image's launcher waits for the weston socket, starts a
+            # session bus and runs the client in TV mode, fullscreen.
+            env:
+              XDG_RUNTIME_DIR: /tmp/run
+              WAYLAND_DISPLAY: wayland-1
+              TZ: Europe/Amsterdam
+            # The Intel GPU plugin gives the client the render node for
+            # VA-API. privileged stays for the HDMI sound card (/dev/snd),
+            # which no device plugin here provides. The client runs as
+            # weston's uid, so it can open the wayland socket.
+            securityContext:
+              runAsUser: 100
+              runAsGroup: 103
+              privileged: true
+              readOnlyRootFilesystem: true
+            resources:
+              requests:
+                cpu: 500m
+                memory: 768Mi
+              limits:
+                memory: 3Gi
+                gpu.intel.com/i915: 1
+    persistence:
+      # seatd creates /run/seatd.sock here, weston connects to it
+      seat:
+        type: emptyDir
+        advancedMounts:
+          jellyfin-desktop:
+            seatd:
+              - path: /run
+            weston:
+              - path: /run
+      # XDG_RUNTIME_DIR: holds the wayland-1 socket
+      runtime:
+        type: emptyDir
+        advancedMounts:
+          jellyfin-desktop:
+            weston:
+              - path: /tmp/run
+            client:
+              - path: /tmp/run
+      # udev database, so libinput can find keyboards and remotes
+      udev:
+        type: hostPath
+        hostPath: /run/udev
+        advancedMounts:
+          jellyfin-desktop:
+            weston:
+              - path: /run/udev
+                readOnly: true
+      # A privileged container gets a copy of /dev at start, so input
+      # devices need a live mount. seatd opens the nodes for weston.
+      # libinput learns about new devices from udev netlink events, which
+      # stay in the host network namespace: plug in keyboards and remote
+      # receivers before the pod starts, or restart it afterwards.
+      input:
+        type: hostPath
+        hostPath: /dev/input
+        advancedMounts:
+          jellyfin-desktop:
+            seatd:
+              - path: /dev/input
+            weston:
+              - path: /dev/input
+      # Settings, the server address and the login (HOME)
+      config:
+        existingClaim: jellyfin-desktop
+        advancedMounts:
+          jellyfin-desktop:
+            client:
+              - path: /config
+      cache:
+        type: emptyDir
+        advancedMounts:
+          jellyfin-desktop:
+            client:
+              - path: /cache
+      # QtWebEngine (Chromium) needs more than the 64 MiB default /dev/shm
+      shm:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 512Mi
+        advancedMounts:
+          jellyfin-desktop:
+            client:
+              - path: /dev/shm
+      # The client's root filesystem is read-only. The launcher writes the
+      # session bus socket and the nss_wrapper files here.
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          jellyfin-desktop:
+            client:
+              - path: /tmp

@@ -132,6 +132,7 @@ nodes:
             officialExtensions:
               - siderolabs/drbd
               - siderolabs/i915
+              - siderolabs/intel-hd-audio
               - siderolabs/intel-ucode
               - siderolabs/iscsi-tools
               - siderolabs/realtek-firmware
@@ -144,6 +145,24 @@ nodes:
               serial: "S36ENX0J914002"
             wipe: false
             grubUseUKICmdline: true
+          # HDMI audio for the Jellyfin Desktop kiosk (modules from
+          # siderolabs/intel-hd-audio). dsp_driver=1 forces the legacy HDA
+          # driver instead of SOF, which would need DSP firmware that the
+          # extension does not ship. Same hardware and setup as beta.
+          kernel:
+            modules:
+              - name: snd_intel_dspcfg
+                parameters:
+                  - dsp_driver=1
+              - name: snd_hda_intel
+              - name: snd_hda_codec_intelhdmi
+              # USB keyboards, mice and remotes for the kiosk
+              - name: usbhid
+          # Talos creates /dev/snd/* as root:root 0600. The kiosk pod adds
+          # gid 18 ("audio") as a supplemental group.
+          udev:
+            rules:
+              - SUBSYSTEM=="sound", GROUP="18", MODE="0660"
           network:
             interfaces:
               # Active-backup bond over both Realtek NICs so the node keeps
