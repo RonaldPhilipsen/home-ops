@@ -23,7 +23,9 @@ spec:
       - home-automation
       - jellyfin
       - media
+      - observability
       - security
+      - spiffe
       - storage
   moverDefaults:
     podSecurityContext:

@@ -1,0 +1,48 @@
+---
+# Hourly kopiur backup of the spire-data-spire-server-0 volume. The kopiur component does not fit
+# here, because it creates a PVC named after the app.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kopiur.home-operations.com/snapshotpolicy_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: spire-server
+  namespace: spiffe
+spec:
+  repository:
+    kind: ClusterRepository
+    name: kopiur
+  identity:
+    username: spire-server
+    hostname: spiffe
+  sources:
+    - pvc:
+        name: spire-data-spire-server-0
+  # A CSI snapshot, because the Direct method cannot mount a DRBD volume twice.
+  copyMethod: Snapshot
+  volumeSnapshotClassName: linstor
+  compression:
+    compressor: zstd-fastest
+  upload:
+    maxParallelFileReads: 2
+  retention:
+    keepHourly: 6
+    keepDaily: 1
+    keepWeekly: 4
+  mover:
+    podSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: spire-server
+  namespace: spiffe
+spec:
+  policyRef:
+    name: spire-server
+  schedule:
+    cron: "0 * * * *"
+    jitter: 30m
+    runOnCreate: false
