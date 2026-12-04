@@ -36,6 +36,47 @@ spec:
             fsGroupChangePolicy: OnRootMismatch
             supplementalGroups:
               - 18 # audio: owns /dev/snd/* (Talos udev rule)
+        # Set the server address in the default profile before every start,
+        # so the client connects at once and the address lives in git. The
+        # client image has no shell, so yq does the JSON edit here. The edit
+        # keeps the file's "version": the client resets a file whose
+        # version it does not expect. On an empty PVC this creates a
+        # profile with the version of jellyfin-desktop 2.1.
+        initContainers:
+          server-url:
+            image:
+              repository: docker.io/mikefarah/yq
+              tag: 4.54.3@sha256:7834187596ad56fd5a81436114e0b0b9dd54c91bb43946d1f7145b2be5f9c3d2
+            env:
+              SERVER_URL: https://jellyfin.rphilipsen.nl
+            command:
+              - sh
+              - -c
+              - |
+                set -eu
+                # no brace variables here: Flux postBuild substitutes them
+                d=/config/.local/share/jellyfin-desktop
+                id=""
+                if [ -s "$d/profiles.json" ]; then
+                  id=$(yq -p json -o yaml '.defaultProfile // ""' "$d/profiles.json")
+                fi
+                if [ -z "$id" ] || [ ! -d "$d/profiles/$id" ]; then
+                  id=kiosk
+                  mkdir -p "$d/profiles/$id"
+                  printf '{"name": "Kiosk"}\n' > "$d/profiles/$id/profile.json"
+                  printf '{"defaultProfile": "%s"}\n' "$id" > "$d/profiles.json"
+                fi
+                f="$d/profiles/$id/jellyfin-desktop.conf"
+                [ -s "$f" ] || printf '{"sections": {}, "version": 7}\n' > "$f"
+                yq -p json -o json -i '.sections.main.userWebClient = strenv(SERVER_URL)' "$f"
+                echo "profile $id: userWebClient = $SERVER_URL"
+            securityContext:
+              runAsUser: 100
+              runAsGroup: 103
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
         containers:
           seatd:
             image: &weston
@@ -142,6 +183,8 @@ spec:
         existingClaim: jellyfin-desktop
         advancedMounts:
           jellyfin-desktop:
+            server-url:
+              - path: /config
             client:
               - path: /config
       cache:
