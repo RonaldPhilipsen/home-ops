@@ -9,6 +9,18 @@ spec:
   components:
     - ../../../../components/kopiur/hot
     - ../../../../components/kopiur/linstor
+  # The kopiur component only backs up the PVC named after the app, and
+  # trek's uploads live on a second PVC. The target has no name because
+  # patches run before postBuild substitution, when the name is still ${APP}.
+  patches:
+    - target:
+        kind: SnapshotPolicy
+      patch: |-
+        - op: add
+          path: /spec/sources/-
+          value:
+            pvc:
+              name: trek-uploads
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
