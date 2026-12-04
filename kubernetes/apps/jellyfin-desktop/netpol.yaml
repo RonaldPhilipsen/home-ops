@@ -40,6 +40,16 @@ spec:
         - ports:
             - port: "8920"
               protocol: TCP
+    # OTLP/HTTP to the gateway collector (metrics and traces). The
+    # observability namespace allows OTLP from every pod.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/name: opentelemetry-collector
+      toPorts:
+        - ports:
+            - port: "4318"
+              protocol: TCP
     - toEntities:
         - world
       toPorts:

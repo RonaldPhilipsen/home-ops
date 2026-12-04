@@ -88,8 +88,9 @@ spec:
             # the /dev/input list every 2 seconds and restarts weston when
             # they change, so it picks up a cable on another port, another
             # TV or receiver on the same port, or a keyboard plugged in
-            # later. The client loses its display, exits and restarts, and
-            # its launcher detects the HDMI audio output again.
+            # later. The client loses its display and exits. Its launcher
+            # detects the HDMI audio output again and restarts it in the
+            # same container, without the kubelet's restart backoff.
             command:
               - sh
               - -c
@@ -139,14 +140,16 @@ spec:
           client:
             image:
               repository: ghcr.io/ronaldphilipsen/jellyfin-desktop
-              tag: 2.1.0-pre2-r1@sha256:c8f8e31501693cea7cce1253fb998d13420ae5db3fe4815bff688d5feb1abf6f
-            # The image's launcher waits for the weston socket, writes the
-            # server address and the audio settings into the default
-            # profile, starts a session bus and runs the client in TV mode,
-            # fullscreen. For the audio it finds the HDMI output with a TV
-            # or receiver connected and sets the device, the PCM channels
-            # and passthrough from what that sink reports (its ELD). It does
-            # this at every start, so another sink gets its own settings.
+              tag: 2.1.0-pre2-r3@sha256:b0f74f96f76f43d145ddddcd646f9b7022127d120840676e778f1b1b80e103c2
+            # The image's launcher (PID 1) starts a session bus and runs the
+            # client in TV mode, fullscreen, as its child. Before every
+            # start it waits for the weston socket and writes the server
+            # address and the audio settings into the default profile. For
+            # the audio it finds the HDMI output with a TV or receiver
+            # connected and sets the device, the PCM channels and
+            # passthrough from what that sink reports (its ELD), so another
+            # sink gets its own settings. When the client exits with an
+            # error, the launcher restarts it after 1 to 30 seconds.
             env:
               XDG_RUNTIME_DIR: /tmp/run
               WAYLAND_DISPLAY: wayland-1
@@ -159,6 +162,24 @@ spec:
               # where no name matches uses its first sink. The launcher
               # logs the name of every sink it picks.
               # JELLYFIN_AUDIO_SINK: marantz
+              # Metrics (client starts, exits, uptime, the audio sink) and a
+              # trace per client start, to the OTLP gateway collector. The
+              # collector is optional: without it the kiosk runs the same.
+              OTEL_EXPORTER_OTLP_ENDPOINT: http://gateway-collector.observability.svc.cluster.local:4318
+              OTEL_METRIC_EXPORT_INTERVAL: "30000"
+              NODE_NAME:
+                valueFrom:
+                  fieldRef:
+                    fieldPath: spec.nodeName
+              POD_NAME:
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.name
+              OTEL_RESOURCE_ATTRIBUTES:
+                value: k8s.namespace.name=jellyfin-desktop,k8s.node.name=$(NODE_NAME),k8s.pod.name=$(POD_NAME)
+                dependsOn:
+                  - NODE_NAME
+                  - POD_NAME
             # The Intel GPU plugin gives the client the render node for
             # VA-API. privileged stays for the HDMI sound card (/dev/snd),
             # which no device plugin here provides. The launcher reads the
