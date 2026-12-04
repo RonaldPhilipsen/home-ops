@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: ${APP}
+  name: jellyfin-desktop
 spec:
   interval: 10m
   chart:
@@ -15,8 +15,9 @@ spec:
         digest: sha256:0e13b145656490310ada364d8eb708e5f4f6384c7deb60d3f5f0fa56950ff63a
       url: oci://ghcr.io/bjw-s-labs/helm/app-template
   values:
-    # Jellyfin Desktop draws on the HDMI output of the node in NODE (from the
-    # Flux Kustomization in ../ks.yaml, one per node):
+    # Jellyfin Desktop draws on the HDMI output of every node in the node
+    # affinity below, one pod per node (a StatefulSet with a local PVC per
+    # pod, so each pod keeps its node and its settings):
     #   seatd   - privileged seat manager, hands DRM/input fds to weston
     #             (privileged for /dev/input, which no device plugin provides)
     #   weston  - kiosk compositor on the DRM backend (owns the display)
@@ -26,12 +27,41 @@ spec:
     # Talos extensions for the GPU and HDMI audio drivers.
     controllers:
       jellyfin-desktop:
-        type: deployment
-        replicas: 1
-        strategy: Recreate
+        type: statefulset
+        # One replica per node in the node affinity below
+        replicas: 2
+        statefulset:
+          podManagementPolicy: Parallel
+          # Settings, the server address and the login (HOME). The local
+          # PVC binds to the node where its pod first runs.
+          volumeClaimTemplates:
+            - name: config
+              accessMode: ReadWriteOnce
+              size: 5Gi
+              storageClass: local-hostpath
+              advancedMounts:
+                server-url:
+                  - path: /config
+                client:
+                  - path: /config
         pod:
-          nodeSelector:
-            kubernetes.io/hostname: ${NODE}
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: In
+                        values:
+                          - k8s-neo-beta
+                          - k8s-neo-charlie
+            # Each pod owns a node's display, so never two on one node
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: jellyfin-desktop
+                  topologyKey: kubernetes.io/hostname
           securityContext:
             fsGroup: 103
             fsGroupChangePolicy: OnRootMismatch
@@ -95,6 +125,41 @@ spec:
               SEATD_SOCK: /run/seatd.sock
               WESTON_BACKEND: drm-backend.so
               WESTON_SHELL: kiosk-shell.so
+            # Weston learns about HDMI and input hotplug from udev events,
+            # and those stay in the host network namespace. This loop
+            # compares the connector states and the /dev/input list every
+            # 2 seconds and restarts weston when they change, so it picks up
+            # a cable on another port or a keyboard plugged in later. The
+            # client loses its display, exits and restarts.
+            command:
+              - sh
+              - -c
+              - |
+                set -u
+                # no brace variables here: Flux postBuild substitutes them
+                state() { cat /sys/class/drm/card*-*/status; ls /dev/input; }
+                pid=""
+                trap '[ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null; wait; exit 0' TERM INT
+                while true; do
+                  before=$(state)
+                  /entrypoint.sh "$@" &
+                  pid=$!
+                  changed=false
+                  while kill -0 "$pid" 2>/dev/null; do
+                    sleep 2
+                    if [ "$(state)" != "$before" ]; then
+                      echo "hotplug: HDMI or input devices changed, restarting weston"
+                      changed=true
+                      kill -TERM "$pid"
+                      break
+                    fi
+                  done
+                  wait "$pid"
+                  code=$?
+                  # weston stopped by itself: let Kubernetes restart it
+                  [ "$changed" = true ] || exit "$code"
+                done
+              - weston
             args:
               - --socket=wayland-1
               - --continue-without-input
@@ -179,15 +244,6 @@ spec:
               - path: /dev/input
             weston:
               - path: /dev/input
-      # Settings, the server address and the login (HOME)
-      config:
-        existingClaim: ${APP}
-        advancedMounts:
-          jellyfin-desktop:
-            server-url:
-              - path: /config
-            client:
-              - path: /config
       cache:
         type: emptyDir
         advancedMounts:
