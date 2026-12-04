@@ -43,13 +43,27 @@ spec:
     envoy:
       enabled: false
       rollOutPods: false
+      # Embedded Envoy: adds the envoy-metrics port (9964) to the agent
+      # ServiceMonitor (gateway request, latency and TLS metrics).
       prometheus:
         serviceMonitor:
-          enabled: false
+          enabled: true
     gatewayAPI:
       enabled: true
     hubble:
       enabled: true
+      metrics:
+        enableOpenMetrics: true
+        # httpV2 only sees traffic through Envoy: the gateways and L7 policies.
+        enabled:
+          - dns
+          - drop
+          - tcp
+          - flow
+          - icmp
+          - httpV2:exemplars=true;labelsContext=source_namespace,source_workload,destination_namespace,destination_workload,traffic_direction
+        serviceMonitor:
+          enabled: true
       relay:
         enabled: true
       ui:
