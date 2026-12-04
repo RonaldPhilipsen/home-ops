@@ -47,7 +47,8 @@ spec:
           reloader.stakater.com/auto: "true"
         statefulset:
           podManagementPolicy: Parallel
-          # Garage replicates itself, so local disks and not LINSTOR.
+          # Garage replicates itself, so local disks and not LINSTOR. Beta has
+          # about 86 GiB of local-hostpath left (LINSTOR uses the rest).
           volumeClaimTemplates:
             - name: meta
               accessMode: ReadWriteOnce
@@ -57,7 +58,7 @@ spec:
                 - path: /var/lib/garage/meta
             - name: data
               accessMode: ReadWriteOnce
-              size: 100Gi
+              size: 64Gi
               storageClass: local-hostpath
               globalMounts:
                 - path: /var/lib/garage/data
