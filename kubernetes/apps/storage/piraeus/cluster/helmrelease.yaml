@@ -91,21 +91,6 @@ spec:
           property.linstor.csi.linbit.com/DrbdOptions/Resource/on-no-data-accessible: suspend-io
           property.linstor.csi.linbit.com/DrbdOptions/Resource/on-suspended-primary-outdated: force-secondary
           property.linstor.csi.linbit.com/DrbdOptions/Net/rr-conflict: retry-connect
-      # Databases: only on a node with a local copy (alpha or beta).
-      - name: linstor-local
-        reclaimPolicy: Delete
-        allowVolumeExpansion: true
-        volumeBindingMode: WaitForFirstConsumer
-        provisioner: linstor.csi.linbit.com
-        parameters:
-          linstor.csi.linbit.com/storagePool: thin
-          linstor.csi.linbit.com/placementCount: "2"
-          linstor.csi.linbit.com/allowRemoteVolumeAccess: "false"
-          csi.storage.k8s.io/fstype: xfs
-          property.linstor.csi.linbit.com/DrbdOptions/auto-quorum: suspend-io
-          property.linstor.csi.linbit.com/DrbdOptions/Resource/on-no-data-accessible: suspend-io
-          property.linstor.csi.linbit.com/DrbdOptions/Resource/on-suspended-primary-outdated: force-secondary
-          property.linstor.csi.linbit.com/DrbdOptions/Net/rr-conflict: retry-connect
     volumeSnapshotClasses:
       - name: linstor
         driver: linstor.csi.linbit.com
