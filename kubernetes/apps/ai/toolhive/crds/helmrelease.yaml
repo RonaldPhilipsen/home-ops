@@ -10,7 +10,7 @@ spec:
     spec:
       interval: 1h
       ref:
-        tag: 0.74.0
-        digest: sha256:84b9c145f5488a3df16c396c5cfa935fa6aa7fd600422734b9ef481bde83efc0
+        tag: 0.75.0
+        digest: sha256:b4de7461bda2beb158d93793107e9285fa2a1fb12021cb02b7a90d52d745a78f
       url: oci://ghcr.io/stacklok/toolhive/toolhive-operator-crds
   interval: 30m
