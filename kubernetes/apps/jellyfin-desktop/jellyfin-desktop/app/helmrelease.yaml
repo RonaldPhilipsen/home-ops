@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: jellyfin-desktop
+  name: ${APP}
 spec:
   interval: 10m
   chart:
@@ -15,7 +15,8 @@ spec:
         digest: sha256:0e13b145656490310ada364d8eb708e5f4f6384c7deb60d3f5f0fa56950ff63a
       url: oci://ghcr.io/bjw-s-labs/helm/app-template
   values:
-    # Jellyfin Desktop draws on the HDMI output of k8s-neo-charlie:
+    # Jellyfin Desktop draws on the HDMI output of the node in NODE (from the
+    # Flux Kustomization in ../ks.yaml, one per node):
     #   seatd   - privileged seat manager, hands DRM/input fds to weston
     #             (privileged for /dev/input, which no device plugin provides)
     #   weston  - kiosk compositor on the DRM backend (owns the display)
@@ -30,7 +31,7 @@ spec:
         strategy: Recreate
         pod:
           nodeSelector:
-            kubernetes.io/hostname: k8s-neo-charlie
+            kubernetes.io/hostname: ${NODE}
           securityContext:
             fsGroup: 103
             fsGroupChangePolicy: OnRootMismatch
@@ -180,7 +181,7 @@ spec:
               - path: /dev/input
       # Settings, the server address and the login (HOME)
       config:
-        existingClaim: jellyfin-desktop
+        existingClaim: ${APP}
         advancedMounts:
           jellyfin-desktop:
             server-url:

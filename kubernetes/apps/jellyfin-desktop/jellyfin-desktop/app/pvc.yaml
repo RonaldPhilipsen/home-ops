@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: jellyfin-desktop
+  name: ${APP}
 spec:
   accessModes:
     - ReadWriteOnce

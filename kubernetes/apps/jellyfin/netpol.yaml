@@ -21,15 +21,8 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
-    # Kodi on k8s-neo-beta, through the gateway
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kodi
-      toPorts:
-        - ports:
-            - port: "8920"
-              protocol: TCP
-    # Jellyfin Desktop kiosk on k8s-neo-charlie, through the gateway
+    # Jellyfin Desktop kiosks on k8s-neo-charlie and k8s-neo-beta, through
+    # the gateway
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: jellyfin-desktop
