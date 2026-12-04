@@ -13,6 +13,9 @@ spec:
   dependsOn:
     - name: onepassword-connect
       namespace: external-secrets
+    # barman-cloud plugin: ObjectStore CRD and the WAL archiver
+    - name: barman
+      namespace: database
   path: ./kubernetes/apps/ai/cnpg/app
   prune: true
   sourceRef:

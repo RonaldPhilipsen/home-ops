@@ -1,0 +1,27 @@
+---
+# yaml-language-server: $schema=https://github.com/datreeio/CRDs-catalog/raw/refs/heads/main/barmancloud.cnpg.io/objectstore_v1.json
+# An ObjectStore must be in the namespace of its cluster. Same bucket and
+# settings as database/garage: each cluster writes under its own serverName.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: garage
+spec:
+  configuration:
+    destinationPath: s3://pg-backup
+    endpointURL: https://s3.rphilipsen.nl
+    s3Credentials:
+      accessKeyId:
+        name: memini-cnpg-backup
+        key: AWS_ACCESS_KEY_ID
+      secretAccessKey:
+        name: memini-cnpg-backup
+        key: AWS_SECRET_ACCESS_KEY
+    wal:
+      compression: bzip2
+      maxParallel: 8
+    data:
+      compression: bzip2
+      immediateCheckpoint: false
+      jobs: 4
+  retentionPolicy: 17d
