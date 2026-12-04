@@ -7,7 +7,7 @@ controlPlaneEndpoint: https://172.16.20.20:6443
 # the same as this version.
 talosVersion: v1.14.1
 kubernetesVersion: "v1.37.2"
-secrets: ./talsecret.sops.yaml
+secrets: ./talsecret.yaml
 additionalSubjectAltNames:
   - "127.0.0.1"
   - "172.16.20.20"

@@ -45,7 +45,6 @@ My cluster is built using [talos](https://talos.dev/), provisioned on bare-metal
 - [external-dns](https://github.com/kubernetes-sigs/external-dns): monitors service and ingress resources, and automatically generates DNS updates for them. This lets me maintain DNS mappings and LetsEncrypt certificates without a cloudflare account or domain.
 - [external-secrets](https://github.com/external-secrets/external-secrets/): managed Kubernetes secrets using [1Password](https://1password.com/).
 - [agentgateway](https://github.com/agentgateway/agentgateway): High performance [gateway-api](https://gateway-api.sigs.k8s.io/) implementation
-- [sops](https://toolkit.fluxcd.io/guides/mozilla-sops/): managed secrets for Kubernetes, Ansible, and Terraform which are committed to Git
 
 ### GitOps
 

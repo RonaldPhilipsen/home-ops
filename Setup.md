@@ -74,15 +74,21 @@ There are **5 stages** outlined below for completing this project, make sure you
 
 1. Update [talos/talstomize.yaml](talos/talstomize.yaml) and the files in [talos/patches](talos/patches) with your cluster endpoint, node details, disk selectors, network settings, and desired Talos and Kubernetes versions.
 
-2. Render the Talos machine configurations and client configuration:
+2. Create the Talos cluster secrets and store them in the 1Password document `talsecret` in the `Kubernetes` vault. `scripts/talstomize.sh` reads this document each time it runs and deletes the local copy afterward:
 
     ```sh
-    talstomize build talos --output talos/clusterconfig
+    talosctl gen secrets --output-file talos/talsecret.yaml
+    op document create talos/talsecret.yaml --vault Kubernetes --title talsecret
+    rm talos/talsecret.yaml
     ```
 
-3. Review the generated files in `talos/clusterconfig`, then push your configuration changes to git:
+3. Render the Talos machine configurations and client configuration:
 
-    📍 _**Verify** all the `./kubernetes/**/*.sops.*` files are **encrypted** with SOPS_
+    ```sh
+    scripts/talstomize.sh build talos --output talos/clusterconfig
+    ```
+
+4. Review the generated files in `talos/clusterconfig`, then push your configuration changes to git. Secrets are not stored in git: they come from 1Password.
 
     ```sh
     git add -A
@@ -101,7 +107,7 @@ There are **5 stages** outlined below for completing this project, make sure you
 1. Apply the generated configuration to the nodes. Use `--insecure` only for the initial install while nodes are in maintenance mode:
 
     ```sh
-    talstomize apply --file talos/talstomize.yaml -- --insecure
+    scripts/talstomize.sh apply --file talos/talstomize.yaml -- --insecure
     ```
 
 2. Bootstrap etcd on exactly one control-plane node, replacing `<control-plane-ip>` with its IP address:
@@ -231,9 +237,9 @@ talosctl reset --nodes <node-ip> --reboot --graceful=false
 
 ```sh
 # (Re)generate the Talos config
-talstomize build talos --output talos/clusterconfig
+scripts/talstomize.sh build talos --output talos/clusterconfig
 # Apply the config to all nodes, or add --node <node-name> for one node
-talstomize apply --file talos/talstomize.yaml
+scripts/talstomize.sh apply --file talos/talstomize.yaml
 ```
 
 ### 🌐 Network boot a new machine
@@ -258,8 +264,8 @@ Do this for each new machine:
 5. Build and apply the configuration for the new node only. A node in maintenance mode needs `--insecure`:
 
     ```sh
-    talstomize build talos --output talos/clusterconfig
-    talstomize apply --file talos/talstomize.yaml --node <node-name> -- --insecure
+    scripts/talstomize.sh build talos --output talos/clusterconfig
+    scripts/talstomize.sh apply --file talos/talstomize.yaml --node <node-name> -- --insecure
     ```
 
 The cluster nodes are an exception. `kubernetes/apps/network/netbootxyz/app/resources/local-vars.ipxe` lists their network card addresses. A listed node gets the netboot.xyz menu and leaves it after 10 seconds. The firmware then continues with the next boot entry, which must be the local disk. The node first prints "Local TFTP failed" and tries the public menu, so the disk boot can take longer. To reinstall a listed node, select `Custom URL Menu` in that menu.
