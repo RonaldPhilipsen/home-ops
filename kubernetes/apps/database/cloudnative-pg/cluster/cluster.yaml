@@ -13,7 +13,7 @@ spec:
   # release on the old and the new image. All databases use the C collation,
   # so a change of the base OS does not change index sort order.
   # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.6-minimal-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname
@@ -75,7 +75,9 @@ spec:
       isWALArchiver: true
       parameters: &pluginparams
         barmanObjectName: garage
-        serverName: postgres
+        # Change on every major upgrade: pg_upgrade makes a new system ID and
+        # restarts at timeline 1, so a new major needs its own archive path.
+        serverName: postgres-pg19
   managed:
     roles:
       # Every app role authenticates with its SPIFFE SVID (pg_hba "cert",
