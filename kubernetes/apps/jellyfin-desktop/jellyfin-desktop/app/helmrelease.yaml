@@ -80,6 +80,10 @@ spec:
               tag: 4.54.3@sha256:7834187596ad56fd5a81436114e0b0b9dd54c91bb43946d1f7145b2be5f9c3d2
             env:
               SERVER_URL: https://jellyfin.rphilipsen.nl
+              # mpv's "auto" asks ALSA for "default" (hw:0,0), which this
+              # card does not have, and falls back to no audio. HDMI 0 is
+              # the output the driver assigns to the first connected display.
+              AUDIO_DEVICE: alsa/hdmi:CARD=PCH,DEV=0
             command:
               - sh
               - -c
@@ -99,8 +103,8 @@ spec:
                 fi
                 f="$d/profiles/$id/jellyfin-desktop.conf"
                 [ -s "$f" ] || printf '{"sections": {}, "version": 7}\n' > "$f"
-                yq -p json -o json -i '.sections.main.userWebClient = strenv(SERVER_URL)' "$f"
-                echo "profile $id: userWebClient = $SERVER_URL"
+                yq -p json -o json -i '.sections.main.userWebClient = strenv(SERVER_URL) | .sections.audio.device = strenv(AUDIO_DEVICE)' "$f"
+                echo "profile $id: userWebClient = $SERVER_URL, audio.device = $AUDIO_DEVICE"
             securityContext:
               runAsUser: 100
               runAsGroup: 103
@@ -164,6 +168,7 @@ spec:
               - --socket=wayland-1
               - --continue-without-input
               - --idle-time=0
+              - --config=/etc/weston/weston.ini
             # seatd hands weston open DRM and input fds, but Mesa (libdrm)
             # also looks the device up under /dev/dri and falls back to
             # llvmpipe without it. The Intel GPU plugin mounts /dev/dri and
@@ -202,7 +207,29 @@ spec:
               limits:
                 memory: 3Gi
                 gpu.intel.com/i915: 1
+    # Both TVs run at 3840x2160. Scale 2 gives the interface the size of
+    # 1080p and keeps it sharp. Weston matches [output] by connector name.
+    configMaps:
+      weston:
+        data:
+          weston.ini: |
+            [output]
+            name=HDMI-A-1
+            scale=2
+
+            [output]
+            name=HDMI-A-2
+            scale=2
     persistence:
+      weston-config:
+        type: configMap
+        identifier: weston
+        advancedMounts:
+          jellyfin-desktop:
+            weston:
+              - path: /etc/weston/weston.ini
+                subPath: weston.ini
+                readOnly: true
       # seatd creates /run/seatd.sock here, weston connects to it
       seat:
         type: emptyDir
