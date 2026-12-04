@@ -1,0 +1,180 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app garage
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.3.0
+        digest: sha256:0e13b145656490310ada364d8eb708e5f4f6384c7deb60d3f5f0fa56950ff63a
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  maxHistory: 2
+  install:
+    remediation:
+      retries: 0
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 0
+  uninstall:
+    keepHistory: false
+
+  values:
+    defaultPodOptions:
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 2000
+        runAsGroup: 2000
+        runAsNonRoot: true
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+
+    controllers:
+      garage:
+        # Two of the three Garage nodes (zones alpha and beta); the third
+        # runs natively on the NAS (zone nas). replication_factor = 3, so
+        # every node holds a full copy.
+        type: statefulset
+        replicas: 2
+        annotations:
+          reloader.stakater.com/auto: "true"
+        statefulset:
+          podManagementPolicy: Parallel
+          # Garage replicates itself, so local disks and not LINSTOR.
+          volumeClaimTemplates:
+            - name: meta
+              accessMode: ReadWriteOnce
+              size: 5Gi
+              storageClass: local-hostpath
+              globalMounts:
+                - path: /var/lib/garage/meta
+            - name: data
+              accessMode: ReadWriteOnce
+              size: 100Gi
+              storageClass: local-hostpath
+              globalMounts:
+                - path: /var/lib/garage/data
+        pod:
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: In
+                        values: ["k8s-neo-alpha", "k8s-neo-beta"]
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: *app
+        initContainers:
+          config:
+            image:
+              repository: docker.io/library/busybox
+              tag: 1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+            env:
+              POD_NAME:
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.name
+            # Each pod announces its own LoadBalancer IP (services garage-rpc-N)
+            command:
+              - sh
+              - -ec
+              - |
+                case "$POD_NAME" in
+                  garage-0) ip=172.16.21.90 ;;
+                  garage-1) ip=172.16.21.91 ;;
+                  *) echo "no RPC IP for $POD_NAME" >&2; exit 1 ;;
+                esac
+                sed "s/__RPC_PUBLIC_ADDR__/$ip:3901/" /config/garage.toml.tmpl > /etc/garage/garage.toml
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+        containers:
+          app:
+            image:
+              repository: docker.io/dxflrs/garage
+              tag: v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+            command: ["/garage", "-c", "/etc/garage/garage.toml", "server"]
+            envFrom:
+              - secretRef:
+                  name: garage-secret
+            probes:
+              liveness: &probe
+                enabled: true
+                type: TCP
+                port: 3900
+              readiness: *probe
+              startup:
+                enabled: true
+                type: TCP
+                port: 3900
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+            securityContext: *securityContext
+
+    service:
+      app:
+        forceRename: garage
+        controller: garage
+        ports:
+          s3:
+            primary: true
+            port: 3900
+          web:
+            port: 3902
+          admin:
+            port: 3903
+      rpc-0:
+        controller: garage
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 172.16.21.90
+        extraSelectorLabels:
+          statefulset.kubernetes.io/pod-name: garage-0
+        ports:
+          rpc:
+            port: 3901
+      rpc-1:
+        controller: garage
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 172.16.21.91
+        extraSelectorLabels:
+          statefulset.kubernetes.io/pod-name: garage-1
+        ports:
+          rpc:
+            port: 3901
+
+    persistence:
+      config-template:
+        type: configMap
+        name: garage-config
+        advancedMounts:
+          garage:
+            config:
+              - path: /config
+                readOnly: true
+      config:
+        type: emptyDir
+        globalMounts:
+          - path: /etc/garage

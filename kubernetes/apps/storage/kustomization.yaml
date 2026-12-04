@@ -12,3 +12,4 @@ resources:
   - ./kopiur/ks.yaml
   - ./democratic-csi/ks.yaml
   - ./piraeus/ks.yaml
+  - ./garage/ks.yaml

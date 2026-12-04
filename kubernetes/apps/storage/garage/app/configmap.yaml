@@ -1,0 +1,35 @@
+---
+# Garage configuration template. The init container replaces
+# __RPC_PUBLIC_ADDR__ with the pod's own LoadBalancer IP. The secrets come
+# from the GARAGE_RPC_SECRET, GARAGE_ADMIN_TOKEN and GARAGE_METRICS_TOKEN
+# env variables. replication_factor must be the same on every node,
+# including the NAS.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garage-config
+data:
+  garage.toml.tmpl: |
+    metadata_dir = "/var/lib/garage/meta"
+    data_dir = "/var/lib/garage/data"
+    db_engine = "sqlite"
+    metadata_auto_snapshot_interval = "6h"
+
+    replication_factor = 3
+    compression_level = 2
+
+    rpc_bind_addr = "[::]:3901"
+    rpc_public_addr = "__RPC_PUBLIC_ADDR__"
+
+    [s3_api]
+    s3_region = "us-east-1"
+    api_bind_addr = "[::]:3900"
+    root_domain = ".s3.rphilipsen.nl"
+
+    [s3_web]
+    bind_addr = "[::]:3902"
+    root_domain = ".garage.rphilipsen.nl"
+    add_host_to_metrics = true
+
+    [admin]
+    api_bind_addr = "[::]:3903"

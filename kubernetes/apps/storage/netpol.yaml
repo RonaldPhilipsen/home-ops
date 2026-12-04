@@ -43,3 +43,22 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+---
+# Garage RPC to the third node on the NAS (cm3588). RPC between the two
+# Garage pods goes through their LoadBalancer IPs and ends at storage pods,
+# which the rules above already allow. Ingress from the NAS is world.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-garage-rpc-to-nas
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: garage
+  egress:
+    - toCIDR:
+        - 172.16.20.7/32 # Garage on the NAS
+      toPorts:
+        - ports:
+            - port: "3901"
+              protocol: TCP
