@@ -24,7 +24,7 @@ spec:
         image:
           repository: ghcr.io/ronaldphilipsen/external-dns-omada
           # Bump when a new release is published.
-          tag: v0.1.7@sha256:8c4726486ca6972f43919d17d825f6e4e11bfe2068dd17da3ef246800c390cd2
+          tag: v0.1.8@sha256:07b779ad4cae133b0a0e94481d7b691df5369bca5903288eefcf31ee80af9fda
         env:
           - name: OMADA_SERVER
             valueFrom:
