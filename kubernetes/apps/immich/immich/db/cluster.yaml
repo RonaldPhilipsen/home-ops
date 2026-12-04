@@ -9,8 +9,12 @@ metadata:
     cnpg.io/skipEmptyWalArchiveCheck: "enabled"
 spec:
   instances: 2
-  # renovate: datasource=docker depName=ghcr.io/tensorchord/cloudnative-vectorchord
-  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18-1.1.1
+  # Standard CNPG image; pgvector and vchord come from extension images
+  # below. Same Debian release as the extension images. All databases use
+  # the C collation, so the change from bookworm does not affect index order.
+  # vchord 1.5.0 for PG18 needs 18.7 or later (heap_datum_check).
+  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname
@@ -44,6 +48,18 @@ spec:
     # CronJob in kubernetes/apps/database/cloudnative-pg/cluster/ca-bridge.yaml)
     clientCASecret: immich-postgres-spiffe-client-ca
   postgresql:
+    # Image-volume extensions (PostgreSQL 18+): CNPG mounts each image at
+    # /extensions/<name> and adds lib/ and share/ to the search paths.
+    # vchord is the pgsty fork, built in RonaldPhilipsen/containers.
+    extensions:
+      - name: pgvector
+        image:
+          # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/pgvector
+          reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-18-trixie
+      - name: vchord
+        image:
+          # renovate: datasource=docker depName=ghcr.io/ronaldphilipsen/vchord
+          reference: ghcr.io/ronaldphilipsen/vchord:1.5.0-18-trixie
     parameters:
       max_connections: "200"
       shared_buffers: 256MB

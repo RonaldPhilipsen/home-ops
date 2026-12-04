@@ -9,5 +9,8 @@ spec:
   cluster:
     name: pg-memini
   extensions:
+    # Versions in the extension images: CNPG runs ALTER EXTENSION ... UPDATE.
     - name: vector
+      version: "0.8.7"
     - name: vchord
+      version: "1.5.0"
