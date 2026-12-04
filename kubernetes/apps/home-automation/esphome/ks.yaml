@@ -15,6 +15,7 @@ spec:
   prune: true
   components:
     - ../../../../components/kopiur/hot
+    - ../../../../components/kopiur/linstor
 
   sourceRef:
     kind: GitRepository
