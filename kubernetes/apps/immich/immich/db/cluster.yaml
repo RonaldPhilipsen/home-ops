@@ -12,8 +12,9 @@ spec:
   # Standard CNPG image; pgvector and vchord come from extension images
   # below. Same Debian release as the extension images. All databases use
   # the C collation, so the change from bookworm does not affect index order.
+  # vchord 1.5.0 for PG18 needs 18.7 or later (heap_datum_check).
   # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.6-minimal-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname
