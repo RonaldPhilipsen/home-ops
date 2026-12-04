@@ -140,10 +140,12 @@ spec:
           client:
             image:
               repository: ghcr.io/ronaldphilipsen/jellyfin-desktop
-              tag: 2.1.0-pre2-r3@sha256:b0f74f96f76f43d145ddddcd646f9b7022127d120840676e778f1b1b80e103c2
+              tag: 2.1.0-pre2-r4@sha256:fd944f01f14cdbaa6568bad87b42e624a3823f3d624c6d5549351e5414c2217e
             # The image's launcher (PID 1) starts a session bus and runs the
             # client in TV mode, fullscreen, as its child. Before every
-            # start it waits for the weston socket and writes the server
+            # start it waits for a connected display (with the TV off it
+            # waits instead of restarting the client) and for the weston
+            # socket, and writes the server
             # address and the audio settings into the default profile. For
             # the audio it finds the HDMI output with a TV or receiver
             # connected and sets the device, the PCM channels and
