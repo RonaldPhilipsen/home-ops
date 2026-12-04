@@ -9,6 +9,9 @@ metadata:
     # Flux postBuild substitution must leave this resource alone.
     kustomize.toolkit.fluxcd.io/substitute: disabled
 spec:
+  # Grafana runs in the observability namespace: without this, the
+  # operator skips a dashboard from another namespace.
+  allowCrossNamespaceImport: true
   instanceSelector:
     matchLabels:
       grafana.internal/instance: grafana
