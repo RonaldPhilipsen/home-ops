@@ -13,6 +13,7 @@ spec:
 
   components:
     - ../../../../components/kopiur/hot
+    - ../../../../components/kopiur/linstor
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app

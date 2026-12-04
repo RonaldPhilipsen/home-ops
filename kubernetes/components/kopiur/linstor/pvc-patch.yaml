@@ -1,0 +1,13 @@
+# Changing these on an existing PVC is not allowed: delete the old PVC
+# after a final backup, and Flux creates this one from the backup.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: "${APP}"
+  namespace: "${NAMESPACE}"
+spec:
+  storageClassName: linstor-replicated
+  dataSourceRef:
+    apiGroup: kopiur.home-operations.com
+    kind: Restore
+    name: "${APP}"

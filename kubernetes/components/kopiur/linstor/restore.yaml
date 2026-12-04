@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kopiur.home-operations.com/restore_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+  name: "${APP}"
+  namespace: "${NAMESPACE}"
+spec:
+  repository:
+    kind: ClusterRepository
+    name: kopiur
+  source:
+    fromPolicy:
+      name: "${APP}"
+  # Passive: runs only when a new PVC names it in spec.dataSourceRef.
+  target:
+    populator: {}
+  # Fail closed: never create an empty volume in place of the data.
+  policy:
+    onMissingSnapshot: Fail
+  mover:
+    podSecurityContext:
+      runAsUser: ${APP_UID:=2000}
+      runAsGroup: ${APP_GID:=2000}
+      fsGroup: ${APP_GID:=2000}
