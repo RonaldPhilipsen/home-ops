@@ -50,6 +50,9 @@ spec:
     parameters:
       max_connections: "200"
       shared_buffers: 256MB
+      # Hybrid post-quantum key exchange first, classical groups as fallback.
+      # Needs OpenSSL 3.5 or later in the image.
+      ssl_groups: "X25519MLKEM768:X25519:prime256v1"
     # SPIFFE cert auth for migrated roles (user-defined section: precedes the
     # default scram catch-all). SVID CN = role name.
     pg_hba:
