@@ -8,6 +8,7 @@ metadata:
 spec:
   components:
     - ../../../../components/kopiur/hot
+    - ../../../../components/kopiur/linstor
   dependsOn:
     - name: amd-device-plugin
       namespace: kube-system
