@@ -1,0 +1,17 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmservicescrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: garage
+spec:
+  endpoints:
+    - path: /metrics
+      port: admin
+      bearerTokenSecret:
+        name: garage-secret
+        key: GARAGE_METRICS_TOKEN
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: garage
+      app.kubernetes.io/service: garage
