@@ -29,6 +29,14 @@ spec:
         - ports:
             - port: "8920"
               protocol: TCP
+    # Jellyfin Desktop kiosk on k8s-neo-charlie, through the gateway
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: jellyfin-desktop
+      toPorts:
+        - ports:
+            - port: "8920"
+              protocol: TCP
   egress:
     - toEntities:
         - host
