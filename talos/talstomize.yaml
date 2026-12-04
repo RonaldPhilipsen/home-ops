@@ -80,7 +80,8 @@ nodes:
               serial: "I258060859"
             wipe: false
             grubUseUKICmdline: true
-          # HDMI audio for Kodi (modules from siderolabs/intel-hd-audio).
+          # HDMI audio for the Jellyfin Desktop kiosk (modules from
+          # siderolabs/intel-hd-audio).
           # dsp_driver=1 forces the legacy HDA driver instead of SOF, which
           # would need DSP firmware that the extension does not ship.
           kernel:
@@ -90,10 +91,10 @@ nodes:
                   - dsp_driver=1
               - name: snd_hda_intel
               - name: snd_hda_codec_intelhdmi
-              # USB keyboards, mice and remotes for Kodi
+              # USB keyboards, mice and remotes for the kiosk
               - name: usbhid
-          # Talos creates /dev/snd/* as root:root 0600. gid 18 is "audio" in
-          # the Kodi image; the pod adds it as a supplemental group.
+          # Talos creates /dev/snd/* as root:root 0600. The kiosk pod adds
+          # gid 18 ("audio") as a supplemental group.
           udev:
             rules:
               - SUBSYSTEM=="sound", GROUP="18", MODE="0660"
