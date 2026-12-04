@@ -23,7 +23,7 @@ function wait_for_nodes() {
     done
 }
 
-# Namespaces to be applied before the SOPS secrets are installed
+# Namespaces to be applied before the 1Password Connect secret is installed
 function apply_namespaces() {
     log debug "Applying namespaces"
 
@@ -53,35 +53,35 @@ function apply_namespaces() {
     done
 }
 
-# SOPS secrets to be applied before the helmfile charts are installed
-function apply_sops_secrets() {
-    log debug "Applying secrets"
+# 1Password Connect secret to be applied before the helmfile charts are installed.
+# External Secrets creates every other secret from 1Password through Connect.
+function apply_onepassword_secret() {
+    log debug "Applying 1Password Connect secret"
 
-    local -r secrets=(
-        "${ROOT_DIR}/bootstrap/github-deploy-key.sops.yaml"
-        "${ROOT_DIR}/kubernetes/components/common/sops/cluster-secrets.sops.yaml"
-        "${ROOT_DIR}/kubernetes/components/common/sops/sops-age.sops.yaml"
-    )
+    local -r namespace="external-secrets"
+    local -r name="onepassword-connect-secret"
+    local -r item="op://Kubernetes/1pwconnect"
 
-    for secret in "${secrets[@]}"; do
-        if [ ! -f "${secret}" ]; then
-            log warn "File does not exist" "file=${secret}"
-            continue
-        fi
+    if kubectl --namespace "${namespace}" get secret "${name}" &>/dev/null; then
+        log info "Secret resource exists, skipping" "resource=${name}"
+        return
+    fi
 
-        # Check if the secret resources are up-to-date
-        if sops exec-file "${secret}" "kubectl --namespace flux-system diff --filename {}" &>/dev/null; then
-            log info "Secret resource is up-to-date" "resource=$(basename "${secret}" ".sops.yaml")"
-            continue
-        fi
+    local credentials token
+    if ! credentials=$(op read "${item}/credentials") || ! token=$(op read "${item}/token"); then
+        log error "Failed to read 1Password Connect credentials" "item=${item}"
+    fi
 
-        # Apply secret resources
-        if sops exec-file "${secret}" "kubectl --namespace flux-system apply --server-side --filename {}" &>/dev/null; then
-            log info "Secret resource applied successfully" "resource=$(basename "${secret}" ".sops.yaml")"
-        else
-            log error "Failed to apply secret resource" "resource=$(basename "${secret}" ".sops.yaml")"
-        fi
-    done
+    if kubectl --namespace "${namespace}" create secret generic "${name}" \
+        --from-literal=1pw_credentials_json="${credentials}" \
+        --from-literal=token="${token}" \
+        --dry-run=client --output=yaml \
+        | kubectl apply --server-side --filename - &>/dev/null;
+    then
+        log info "Secret resource applied successfully" "resource=${name}"
+    else
+        log error "Failed to apply secret resource" "resource=${name}"
+    fi
 }
 
 # CRDs to be applied before the helmfile charts are installed
@@ -129,12 +129,12 @@ function sync_helm_releases() {
 
 function main() {
     check_env KUBECONFIG TALOSCONFIG
-    check_cli helmfile kubectl kustomize sops talstomize yq
+    check_cli helmfile kubectl kustomize op talstomize yq
 
     # Apply resources and Helm releases
     wait_for_nodes
     apply_namespaces
-    apply_sops_secrets
+    apply_onepassword_secret
     apply_crds
     sync_helm_releases
 
