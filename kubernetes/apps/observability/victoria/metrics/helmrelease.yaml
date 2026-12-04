@@ -294,6 +294,11 @@ spec:
           loggerFormat: json
           http.shutdownDelay: 15s
           retention.maxDiskUsagePercent: "80"
+          # the default (16 on this node) lets a full dashboard refresh run
+          # enough parallel queries to go past the memory limit (OOMKilled);
+          # extra panels wait in the queue instead
+          search.maxConcurrentRequests: "8"
+          search.maxQueueDuration: 60s
         # -- No operator-managed PVC: data continues on the existing vmsingle-vlogs PVC
         storage: null
         storageDataPath: /storage
@@ -306,7 +311,7 @@ spec:
             mountPath: /storage
         resources:
           limits:
-            memory: 1Gi
+            memory: 2Gi
           requests:
             cpu: 30m
             memory: 512Mi
