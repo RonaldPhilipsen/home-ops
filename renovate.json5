@@ -10,6 +10,10 @@
     ':semanticCommits',
     ':timezone(Europe/Amsterdam)',
     'github>home-operations/renovate-presets#12.0.0',
+    // The preset above enables branch automerge, which pushes to main without a PR.
+    // Konflate and the lint workflow only run on pull requests, and the main ruleset
+    // requires the Konflate check, so branch automerges wait forever. Merge via PRs.
+    ':automergePr',
   ],
   dependencyDashboard: {
     title: 'Renovate Dashboard 🤖',
