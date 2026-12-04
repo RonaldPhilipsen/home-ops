@@ -74,15 +74,26 @@ There are **5 stages** outlined below for completing this project, make sure you
 
 1. Update [talos/talstomize.yaml](talos/talstomize.yaml) and the files in [talos/patches](talos/patches) with your cluster endpoint, node details, disk selectors, network settings, and desired Talos and Kubernetes versions.
 
-2. Render the Talos machine configurations and client configuration:
+2. Create the Talos cluster secrets and store a copy in the 1Password document `talsecret` in the `Kubernetes` vault. talstomize reads `talos/talsecret.yaml`, which git ignores:
+
+    ```sh
+    talosctl gen secrets --output-file talos/talsecret.yaml
+    op document create talos/talsecret.yaml --vault Kubernetes --title talsecret
+    ```
+
+    On another workstation, get the file from 1Password:
+
+    ```sh
+    op document get talsecret --vault Kubernetes --out-file talos/talsecret.yaml
+    ```
+
+3. Render the Talos machine configurations and client configuration:
 
     ```sh
     talstomize build talos --output talos/clusterconfig
     ```
 
-3. Review the generated files in `talos/clusterconfig`, then push your configuration changes to git:
-
-    📍 _**Verify** all the `./kubernetes/**/*.sops.*` files are **encrypted** with SOPS_
+4. Review the generated files in `talos/clusterconfig`, then push your configuration changes to git. Secrets are not stored in git: they come from 1Password.
 
     ```sh
     git add -A
