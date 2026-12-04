@@ -8,7 +8,6 @@ components:
 resources:
   - ./namespace.yaml
   - ./netpol.yaml
-  - ./garage/ks.yaml
   - ./vernemq/ks.yaml
   - ./cloudnative-pg/ks.yaml
   - ./pgadmin/ks.yaml
