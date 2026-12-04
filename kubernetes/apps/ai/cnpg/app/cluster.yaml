@@ -8,15 +8,17 @@ metadata:
     # required for seamless bootstrap: https://github.com/cloudnative-pg/cloudnative-pg/issues/5778#issuecomment-2783417464
     cnpg.io/skipEmptyWalArchiveCheck: "enabled"
 spec:
-  instances: 1
+  # Two instances on different nodes: CNPG switches the primary over when
+  # its node is drained, and a single primary blocked the drain of alpha.
+  instances: 2
   # vectorchord (vchord) image, same as immich-postgres
   # renovate: datasource=docker depName=ghcr.io/tensorchord/cloudnative-vectorchord
   imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18-1.1.1
   primaryUpdateStrategy: unsupervised
   affinity:
-    enablePodAntiAffinity: false
-    nodeSelector:
-      kubernetes.io/hostname: k8s-neo-alpha
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
   storage:
     size: 5Gi
     storageClass: local-hostpath
