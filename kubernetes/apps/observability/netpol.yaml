@@ -60,13 +60,13 @@ spec:
         - ports:
             - port: "80"
               protocol: TCP
-    - toCIDR:
-        - 172.16.20.7/32 # Garage
+    - toEndpoints: # Garage in the cluster (direct or through the internal gateway)
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            app.kubernetes.io/name: garage
       toPorts:
         - ports:
             - port: "3900"
-              protocol: TCP
-            - port: "3903"
               protocol: TCP
 
 ---

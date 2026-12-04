@@ -60,6 +60,14 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    - toEndpoints: # Garage in the cluster (direct or through the internal gateway)
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            app.kubernetes.io/name: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
     # ha-mcp server inside Home Assistant (hass.rphilipsen.nl), plain HTTP
     - toCIDR:
         - 172.16.10.24/32

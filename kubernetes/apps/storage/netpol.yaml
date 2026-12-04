@@ -62,3 +62,31 @@ spec:
         - ports:
             - port: "3901"
               protocol: TCP
+---
+# S3 clients of Garage. Cilium checks gateway traffic with the client pod
+# identity, so clients that use s3.rphilipsen.nl need this rule too.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-garage-clients
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: garage
+  ingress:
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: In
+              values: ["database", "ai", "immich", "observability", "renovate"]
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: default
+      toPorts:
+        - ports:
+            - port: "3902"
+              protocol: TCP

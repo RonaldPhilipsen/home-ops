@@ -71,7 +71,7 @@ spec:
         readOnly: true
     s3:
       bucket: "renovate"
-      endpoint: "http://172.16.20.7:3900/"
+      endpoint: "http://garage.storage.svc.cluster.local:3900/"
       forcePathStyle: true
 
     telemetry:

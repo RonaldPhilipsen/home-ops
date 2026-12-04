@@ -166,6 +166,33 @@ spec:
           rpc:
             port: 3901
 
+    route:
+      # LAN only: s3.rphilipsen.nl is path-style S3 (no *.s3 names exist).
+      # Garage has no native TLS, so the backend hop is plain HTTP.
+      s3:
+        hostnames: ["s3.rphilipsen.nl"]
+        parentRefs:
+          - name: internal
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 3900
+            # Large multipart uploads (vmbackup, barman) must not time out.
+            timeouts:
+              request: 0s
+      admin:
+        hostnames: ["garage.rphilipsen.nl"]
+        parentRefs:
+          - name: internal
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 3903
+
     persistence:
       config-template:
         type: configMap
