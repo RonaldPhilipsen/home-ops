@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: piraeus-operator
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 2.12.1
+        digest: sha256:420dc18bd57faed1f10ac2ec5f1fb88399b8b4753e4ff0f3cb157090276a4e4c
+      url: oci://ghcr.io/piraeusdatastore/piraeus-operator/piraeus
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    installCRDs: true
+    # Talos ships LVM with metadata backups off and /etc/lvm read-only.
+    # The satellites (piraeus-cluster) mount this as /etc/lvm.
+    extraManifests:
+      - apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: talos-lvm-config
+        data:
+          lvm.conf: |
+            backup {
+              backup = 1
+              archive = 1
+            }

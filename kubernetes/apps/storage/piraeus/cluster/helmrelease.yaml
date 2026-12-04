@@ -1,0 +1,101 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: piraeus-cluster
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 1.3.2
+        digest: sha256:8b8daa6ed6a736ad42cfe50a4e02ff76ef21273a6a1f8907eb501312ec880aa8
+      url: oci://ghcr.io/piraeusdatastore/helm-charts/linstor-cluster
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  # Two data copies on alpha and beta (raw partition r-linstor from
+  # talos/patches/volumes/rawvolume-linstor.yaml). Charlie has no pool and
+  # gets the diskless tiebreaker.
+  values:
+    linstorCluster: {}
+    linstorSatelliteConfigurations:
+      # Talos: modules come from the machine config, there is no systemd,
+      # and /etc/lvm is read-only. From the Piraeus Talos guide.
+      - name: talos
+        podTemplate:
+          spec:
+            initContainers:
+              - name: drbd-shutdown-guard
+                $patch: delete
+              - name: drbd-module-loader
+                $patch: delete
+            volumes:
+              - name: run-systemd-system
+                $patch: delete
+              - name: run-drbd-shutdown-guard
+                $patch: delete
+              - name: systemd-bus-socket
+                $patch: delete
+              - name: lib-modules
+                $patch: delete
+              - name: usr-src
+                $patch: delete
+              - name: etc-lvm
+                hostPath: null
+                configMap:
+                  name: talos-lvm-config
+              - name: etc-lvm-backup
+                hostPath:
+                  path: /var/etc/lvm/backup
+                  type: DirectoryOrCreate
+              - name: etc-lvm-archive
+                hostPath:
+                  path: /var/etc/lvm/archive
+                  type: DirectoryOrCreate
+      - name: data-nodes
+        nodeAffinity:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values: ["k8s-neo-alpha", "k8s-neo-beta"]
+        storagePools:
+          - name: thin
+            lvmThinPool: {}
+            source:
+              hostDevices:
+                - /dev/disk/by-partlabel/r-linstor
+    storageClasses:
+      # Default for apps: pods on any node, also on charlie over the network.
+      - name: linstor-replicated
+        reclaimPolicy: Delete
+        allowVolumeExpansion: true
+        volumeBindingMode: WaitForFirstConsumer
+        provisioner: linstor.csi.linbit.com
+        parameters:
+          linstor.csi.linbit.com/storagePool: thin
+          linstor.csi.linbit.com/placementCount: "2"
+          linstor.csi.linbit.com/allowRemoteVolumeAccess: "true"
+          csi.storage.k8s.io/fstype: xfs
+          # Suspend I/O instead of failing writes when quorum is lost; the
+          # HA controller then moves the pod.
+          property.linstor.csi.linbit.com/DrbdOptions/auto-quorum: suspend-io
+          property.linstor.csi.linbit.com/DrbdOptions/Resource/on-no-data-accessible: suspend-io
+          property.linstor.csi.linbit.com/DrbdOptions/Resource/on-suspended-primary-outdated: force-secondary
+          property.linstor.csi.linbit.com/DrbdOptions/Net/rr-conflict: retry-connect
+    volumeSnapshotClasses:
+      - name: linstor
+        driver: linstor.csi.linbit.com
+        deletionPolicy: Delete
+        parameters:
+          snap.linstor.csi.linbit.com/type: InCluster
+    monitoring:
+      enabled: true
