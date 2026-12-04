@@ -140,7 +140,7 @@ spec:
           client:
             image:
               repository: ghcr.io/ronaldphilipsen/jellyfin-desktop
-              tag: 2.1.0-pre2-r2@sha256:fbac081a0d0621c75ca0876740088fc814bc6804c53882447b10a569e608ca88
+              tag: 2.1.0-pre2-r3@sha256:b0f74f96f76f43d145ddddcd646f9b7022127d120840676e778f1b1b80e103c2
             # The image's launcher (PID 1) starts a session bus and runs the
             # client in TV mode, fullscreen, as its child. Before every
             # start it waits for the weston socket and writes the server
@@ -162,6 +162,24 @@ spec:
               # where no name matches uses its first sink. The launcher
               # logs the name of every sink it picks.
               # JELLYFIN_AUDIO_SINK: marantz
+              # Metrics (client starts, exits, uptime, the audio sink) and a
+              # trace per client start, to the OTLP gateway collector. The
+              # collector is optional: without it the kiosk runs the same.
+              OTEL_EXPORTER_OTLP_ENDPOINT: http://gateway-collector.observability.svc.cluster.local:4318
+              OTEL_METRIC_EXPORT_INTERVAL: "30000"
+              NODE_NAME:
+                valueFrom:
+                  fieldRef:
+                    fieldPath: spec.nodeName
+              POD_NAME:
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.name
+              OTEL_RESOURCE_ATTRIBUTES:
+                value: k8s.namespace.name=jellyfin-desktop,k8s.node.name=$(NODE_NAME),k8s.pod.name=$(POD_NAME)
+                dependsOn:
+                  - NODE_NAME
+                  - POD_NAME
             # The Intel GPU plugin gives the client the render node for
             # VA-API. privileged stays for the HDMI sound card (/dev/snd),
             # which no device plugin here provides. The launcher reads the
