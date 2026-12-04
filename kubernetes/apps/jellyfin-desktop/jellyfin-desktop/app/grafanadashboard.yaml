@@ -4,6 +4,10 @@ apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard
 metadata:
   name: jellyfin-desktop
+  annotations:
+    # The dashboard JSON holds Grafana variables such as ${DS_VTRACES}, so
+    # Flux postBuild substitution must leave this resource alone.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 spec:
   instanceSelector:
     matchLabels:
