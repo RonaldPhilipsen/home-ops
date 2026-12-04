@@ -12,9 +12,10 @@ spec:
   # Standard CNPG image; pgvector and vchord come from extension images
   # below. Same Debian release as the extension images. All databases use
   # the C collation, so the change from bookworm does not affect index order.
-  # vchord 1.5.0 for PG18 needs 18.7 or later (heap_datum_check).
+  # On a major upgrade, change the extension images and serverName in the
+  # same commit: the upgrade job mounts the old and the new extension images.
   # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname
@@ -55,11 +56,11 @@ spec:
       - name: pgvector
         image:
           # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/pgvector
-          reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-18-trixie
+          reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-19-trixie
       - name: vchord
         image:
           # renovate: datasource=docker depName=ghcr.io/ronaldphilipsen/vchord
-          reference: ghcr.io/ronaldphilipsen/vchord:1.5.0-18-trixie
+          reference: ghcr.io/ronaldphilipsen/vchord:1.5.0-19-trixie
     parameters:
       max_connections: "200"
       shared_buffers: 256MB
@@ -77,7 +78,10 @@ spec:
       isWALArchiver: true
       parameters: &pluginparams
         barmanObjectName: garage
-        serverName: immich-postgres
+        # Folder in the shared pg-backup bucket, also the recovery source
+        # (anchor). Change it on every major upgrade: pg_upgrade makes a new
+        # system ID and restarts at timeline 1.
+        serverName: immich-postgres-pg19
   managed:
     roles:
       # immich authenticates with its SPIFFE SVID (pg_hba "cert", CN=immich).
