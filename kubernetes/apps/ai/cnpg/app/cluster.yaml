@@ -40,6 +40,14 @@ spec:
       - hostnossl all memini all reject
       - hostssl all pgadmin all cert
       - hostnossl all pgadmin all reject
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: garage
+        # Folder in the shared pg-backup bucket. Change it on every major
+        # upgrade: pg_upgrade makes a new system ID and restarts at timeline 1.
+        serverName: pg-memini
   bootstrap:
     initdb:
       postInitSQL:
