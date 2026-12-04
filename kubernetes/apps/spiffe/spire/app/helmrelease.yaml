@@ -39,9 +39,7 @@ spec:
           organization: rphilipsen
           commonName: spiffe.rphilipsen.nl
         persistence:
-          # local-hostpath (same as CNPG data): nfs-provision's NFS server does
-          # not export newly created subdirectories, so the PVC mount fails.
-          # Single-replica server pinned to one node — accepted for a homelab.
-          storageClass: local-hostpath
+          # Replicated, so the single-replica server can start on another node.
+          storageClass: linstor-replicated
     spiffe-oidc-discovery-provider:
       enabled: false
