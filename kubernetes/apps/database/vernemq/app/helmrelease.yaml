@@ -197,6 +197,7 @@ spec:
               - path: /vernemq/log
                 subPath: log
               - path: /tmp
+                subPath: tmp
       tls:
         type: secret
         name: vernemq-tls
@@ -205,7 +206,6 @@ spec:
             app:
               - path: /tls
                 readOnly: true
-                subPath: tmp
       acl:
         type: secret
         name: vernemq-secret
