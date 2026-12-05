@@ -46,6 +46,10 @@ spec:
         image:
           # renovate: datasource=docker depName=ghcr.io/ronaldphilipsen/vchord
           reference: ghcr.io/ronaldphilipsen/vchord:1.5.0-19-trixie
+    parameters:
+      # Hybrid post-quantum key exchange first, classical groups as fallback.
+      # Needs OpenSSL 3.5 or later in the image.
+      ssl_groups: "X25519MLKEM768:X25519:prime256v1"
     # vchord (VectorChord) must be preloaded
     shared_preload_libraries:
       - vchord.so

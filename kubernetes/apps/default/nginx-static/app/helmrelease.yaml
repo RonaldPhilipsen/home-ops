@@ -52,8 +52,9 @@ spec:
         containers:
           main:
             image:
-              repository: ghcr.io/nginxinc/nginx-unprivileged
-              tag: "1.27.4@sha256:2ab8a5f2333e28ddb38819b0eb86fb71b959f5a481cec62cef574570f2d8c573"
+              # ghcr.io/nginxinc stopped at 1.27.4, Docker Hub has current releases
+              repository: docker.io/nginxinc/nginx-unprivileged
+              tag: "1.31.7@sha256:09b0d3eda2aa592d2487f284519419015cab010d7df16cd0fe224b585fc60eb6"
               pullPolicy: IfNotPresent
             ports:
               - containerPort: 8080
