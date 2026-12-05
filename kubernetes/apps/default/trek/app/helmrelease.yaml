@@ -102,9 +102,8 @@ spec:
                 memory: 1Gi
           oidc-proxy:
             image:
-              # ghcr.io/nginxinc stopped at 1.27.4, Docker Hub has current releases
-              repository: docker.io/nginxinc/nginx-unprivileged
-              tag: "1.31.7@sha256:09b0d3eda2aa592d2487f284519419015cab010d7df16cd0fe224b585fc60eb6"
+              repository: docker.io/nginx/nginx-unprivileged
+              tag: "1.31.10@sha256:7927738224266bab96cffa83e8dd1c97c9a31322195671c3654323dd240a8f77"
               pullPolicy: IfNotPresent
             ports:
               - containerPort: 8080
