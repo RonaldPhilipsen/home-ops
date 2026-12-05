@@ -17,3 +17,4 @@ resources:
   - ./nfs-subdir-external-provisioner/ks.yaml
   - ./gateway-api-crds/ks.yaml
   - ./reloader/ks.yaml
+  - ./spegel/ks.yaml

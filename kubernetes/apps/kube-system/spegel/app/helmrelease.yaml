@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: spegel
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 15m
+      ref:
+        tag: 0.8.2
+        digest: sha256:2449e91ce3ae949433126f2a3293270937be23391798b486b26c173043ee759f
+      url: oci://ghcr.io/spegel-org/helm-charts/spegel
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    spegel:
+      containerdSock: /run/containerd/containerd.sock
+      # Talos reads containerd registry hosts from here, not /etc/containerd/certs.d.
+      containerdRegistryConfigPath: /etc/cri/conf.d/hosts
+    serviceMonitor:
+      enabled: true
