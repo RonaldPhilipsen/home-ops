@@ -1,0 +1,72 @@
+---
+# Policy for the pods of kube-system that are on the pod network: CoreDNS,
+# Hubble relay and UI, metrics-server, Spegel, the device plugins and the
+# small controllers. Cilium, the gateways (Envoy inside the Cilium agent) and
+# the control plane run on the host network, and this policy does not apply
+# to them.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-local-ingress
+spec:
+  endpointSelector: {}
+  ingress:
+    # kubelet probes, API server to metrics-server and to webhooks,
+    # containerd to the Spegel registry
+    - fromEntities:
+        - host
+        - remote-node
+    # Hubble UI to relay, Spegel to Spegel
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+    # metric scrapes
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+  egress:
+    # API server, kubelets (metrics-server), Cilium agents (Hubble relay),
+    # and the DNS forwarder of the node (CoreDNS)
+    - toEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+---
+# CoreDNS answers every pod and node in the cluster.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: coredns
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:k8s-app: kube-dns
+  ingress:
+    - fromEntities:
+        - cluster
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+---
+# The Hubble UI is behind the internal gateway (hubble.rphilipsen.nl).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: hubble-ui
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:k8s-app: hubble-ui
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP

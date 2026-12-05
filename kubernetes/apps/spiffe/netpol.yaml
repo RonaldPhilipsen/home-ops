@@ -1,0 +1,39 @@
+---
+# SPIRE. The agents run on the host network, so they reach the server as
+# "host" or "remote-node", and this policy does not apply to them. The server
+# and the CSI driver need the API server and DNS only. Workloads get their
+# identity through the agent socket on the node, not over the network.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-local-ingress
+spec:
+  endpointSelector: {}
+  ingress:
+    # agents (8081), API server webhooks (9443), kubelet probes
+    - fromEntities:
+        - host
+        - remote-node
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: spiffe
+    # metric scrapes
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+  egress:
+    - toEntities:
+        - kube-apiserver
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: spiffe
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP

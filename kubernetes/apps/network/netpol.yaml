@@ -1,0 +1,182 @@
+---
+# Base policy for every pod in the namespace. The pods here talk to the
+# outside by design, so each app gets its own egress policy below. This keeps
+# one app (cloudflared, the entry point from the internet) from using the
+# allowance of another.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-local-ingress
+spec:
+  endpointSelector: {}
+  ingress:
+    # kubelet probes
+    - fromEntities:
+        - host
+        - remote-node
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: network
+    # metric scrapes
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+  egress:
+    - toEntities:
+        - kube-apiserver
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: network
+    # OTLP traces and metrics to the gateway collector
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/name: opentelemetry-collector
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP
+---
+# cloudflared: the Cloudflare edge, the external gateway, and the backends of
+# the public routes. Cilium checks gateway traffic with the identity of the
+# first sender, so cloudflared needs egress to each backend as well as to the
+# gateway. The list holds every namespace that has a route on the external
+# gateway: add a namespace here with its first public route.
+#
+# No node ports, no LAN, no API server beyond the base policy.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cloudflare-tunnel
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: cloudflare-tunnel
+  egress:
+    # Cloudflare edge: QUIC and HTTP/2 on 7844, API calls on 443
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 169.254.0.0/16
+      toPorts:
+        - ports:
+            - port: "7844"
+              protocol: UDP
+            - port: "7844"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+    - toEntities:
+        - ingress
+    - toEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: In
+              values:
+                - ai
+                - default
+                - flux-system
+                - games
+                - immich
+                - jellyfin
+                - media
+                - renovate
+                - security
+---
+# blocky: the DNS server of the LAN (LoadBalancer blocky-dns). Upstream
+# resolvers on 53 and 853, deny lists over HTTPS.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: blocky
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: blocky
+  ingress:
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+            - port: "5353"
+              protocol: UDP
+            - port: "5353"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+            - port: "853"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+            - port: "80"
+              protocol: TCP
+---
+# external-dns (Cloudflare, Pi-hole, Omada) and the Omada certificate sync:
+# HTTPS to the Cloudflare API and to the Pi-hole and Omada hosts on the LAN.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: dns-and-omada-clients
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:app.kubernetes.io/name
+        operator: In
+        values:
+          - external-dns
+          - omada-cert-sync
+  egress:
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+# netboot.xyz: TFTP for network boot (LoadBalancer netbootxyz). A TFTP
+# transfer continues on a new UDP port that the server picks, so the LAN
+# needs every port. The pod downloads boot menus and assets over HTTPS.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: netbootxyz
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: netbootxyz
+  ingress:
+    - fromEntities:
+        - world
+  egress:
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "80"
+              protocol: TCP
