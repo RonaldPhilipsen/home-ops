@@ -24,5 +24,6 @@ TALOS_DIR = "{{config_root}}/talos"
 # kubectl cnpg plugin; keep it on the CloudNativePG operator version
 "github:cloudnative-pg/cloudnative-pg" = { version = "1.30.2", asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz", bin = "kubectl-cnpg" }
 "aqua:siderolabs/talos" = "1.14.7"
+"aqua:nklmilojevic/sofka" = "0.41.0"
 "aqua:yannh/kubeconform" = "0.8.0"
 cosign = "latest"
