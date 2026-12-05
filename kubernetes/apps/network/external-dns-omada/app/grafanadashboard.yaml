@@ -16,6 +16,7 @@ spec:
       inputName: DS_VTRACES
     - datasourceName: victoria-logs
       inputName: DS_VLOGS
+  # VictoriaMetrics stores OTLP names with dots and without unit suffixes.
   json: |
     {
       "annotations": {
@@ -57,7 +58,7 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "sum(increase(omada_dns_changes_total[1h]))",
+              "expr": "sum(increase({__name__=\"omada.dns.changes\",\"service.name\"=\"external-dns-omada\"}[1h]))",
               "instant": false,
               "legendFormat": "__auto",
               "range": true,
@@ -98,7 +99,7 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "sum(increase(omada_dns_errors_total[1h]))",
+              "expr": "sum(increase({__name__=\"omada.dns.errors\",\"service.name\"=\"external-dns-omada\"}[1h])) or vector(0)",
               "instant": false,
               "legendFormat": "__auto",
               "range": true,
@@ -138,7 +139,7 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "sum(increase(http_server_request_duration_seconds_count[1h]))",
+              "expr": "sum(increase({__name__=\"http.server.request.duration_count\",\"service.name\"=\"external-dns-omada\"}[1h]))",
               "instant": false,
               "legendFormat": "__auto",
               "range": true,
@@ -174,9 +175,9 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "sum by (span_name) (rate(traces_span_metrics_calls[5m]))",
+              "expr": "sum by (\"span.name\") (rate({__name__=\"traces.span.metrics.calls\",\"service.name\"=\"external-dns-omada\"}[5m]))",
               "instant": false,
-              "legendFormat": "{{span_name}}",
+              "legendFormat": "{{span.name}}",
               "range": true,
               "refId": "A"
             }
@@ -210,9 +211,9 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "sum by (span_name) (rate(traces_span_metrics_calls{status_code=\"Error\"}[5m]))",
+              "expr": "sum by (\"span.name\") (rate({__name__=\"traces.span.metrics.calls\",\"service.name\"=\"external-dns-omada\",\"status.code\"=\"STATUS_CODE_ERROR\"}[5m]))",
               "instant": false,
-              "legendFormat": "{{span_name}}",
+              "legendFormat": "{{span.name}}",
               "range": true,
               "refId": "A"
             }
@@ -246,25 +247,25 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "histogram_quantile(0.50, sum by (le, span_name) (rate(traces_span_metrics_duration[5m])))",
+              "expr": "histogram_quantile(0.50, sum by (le, \"span.name\") (rate({__name__=\"traces.span.metrics.duration_bucket\",\"service.name\"=\"external-dns-omada\"}[5m])))",
               "instant": false,
-              "legendFormat": "p50 {{span_name}}",
+              "legendFormat": "p50 {{span.name}}",
               "range": true,
               "refId": "A"
             },
             {
               "editorMode": "code",
-              "expr": "histogram_quantile(0.95, sum by (le, span_name) (rate(traces_span_metrics_duration[5m])))",
+              "expr": "histogram_quantile(0.95, sum by (le, \"span.name\") (rate({__name__=\"traces.span.metrics.duration_bucket\",\"service.name\"=\"external-dns-omada\"}[5m])))",
               "instant": false,
-              "legendFormat": "p95 {{span_name}}",
+              "legendFormat": "p95 {{span.name}}",
               "range": true,
               "refId": "B"
             },
             {
               "editorMode": "code",
-              "expr": "histogram_quantile(0.99, sum by (le, span_name) (rate(traces_span_metrics_duration[5m])))",
+              "expr": "histogram_quantile(0.99, sum by (le, \"span.name\") (rate({__name__=\"traces.span.metrics.duration_bucket\",\"service.name\"=\"external-dns-omada\"}[5m])))",
               "instant": false,
-              "legendFormat": "p99 {{span_name}}",
+              "legendFormat": "p99 {{span.name}}",
               "range": true,
               "refId": "C"
             }
@@ -298,7 +299,7 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "histogram_quantile(0.50, sum by (le) (rate(http_server_request_duration_seconds[5m])))",
+              "expr": "histogram_quantile(0.50, sum by (le) (rate({__name__=\"http.server.request.duration_bucket\",\"service.name\"=\"external-dns-omada\"}[5m])))",
               "instant": false,
               "legendFormat": "p50",
               "range": true,
@@ -306,7 +307,7 @@ spec:
             },
             {
               "editorMode": "code",
-              "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds[5m])))",
+              "expr": "histogram_quantile(0.95, sum by (le) (rate({__name__=\"http.server.request.duration_bucket\",\"service.name\"=\"external-dns-omada\"}[5m])))",
               "instant": false,
               "legendFormat": "p95",
               "range": true,
@@ -342,9 +343,9 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "sum by (omada_dns_operation) (rate(omada_dns_changes_total[5m]))",
+              "expr": "sum by (\"omada.dns.operation\") (rate({__name__=\"omada.dns.changes\",\"service.name\"=\"external-dns-omada\"}[5m]))",
               "instant": false,
-              "legendFormat": "{{omada_dns_operation}}",
+              "legendFormat": "{{omada.dns.operation}}",
               "range": true,
               "refId": "A"
             }
@@ -378,9 +379,9 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "sum by (omada_dns_error) (rate(omada_dns_errors_total[5m]))",
+              "expr": "sum by (\"omada.dns.error\") (rate({__name__=\"omada.dns.errors\",\"service.name\"=\"external-dns-omada\"}[5m]))",
               "instant": false,
-              "legendFormat": "{{omada_dns_error}}",
+              "legendFormat": "{{omada.dns.error}}",
               "range": true,
               "refId": "A"
             }
@@ -414,7 +415,7 @@ spec:
           "targets": [
             {
               "editorMode": "code",
-              "expr": "omada_dns_entries",
+              "expr": "max({__name__=\"omada.dns.entries\",\"service.name\"=\"external-dns-omada\"})",
               "instant": false,
               "legendFormat": "entries",
               "range": true,
