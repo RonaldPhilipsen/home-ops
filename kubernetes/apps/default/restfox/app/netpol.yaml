@@ -1,0 +1,33 @@
+---
+# Restfox on top of the namespace policy (kubernetes/apps/default/netpol.yaml).
+#
+# Restfox has no login, and its /proxy endpoint fetches any URL for the
+# caller. The gateway checks every request with Authelia (the ExternalAuth
+# filter of the route in helmrelease.yaml). The namespace policy also allows
+# port 4004 from outside the cluster and from other pods, which skips that
+# check, so both are denied here. Only the gateway (entity "ingress") and the
+# kubelet probes (entity "host") reach Restfox.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: restfox
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: restfox
+  ingressDeny:
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "4004"
+              protocol: TCP
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+      toPorts:
+        - ports:
+            - port: "4004"
+              protocol: TCP
