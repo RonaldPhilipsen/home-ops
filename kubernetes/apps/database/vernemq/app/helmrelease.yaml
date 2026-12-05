@@ -40,7 +40,7 @@ spec:
                 matchLabels:
                   app.kubernetes.io/name: vernemq
         annotations:
-          secret.reloader.stakater.com/reload: vernemq-secret,vernemq-victron-secret
+          secret.reloader.stakater.com/reload: vernemq-secret,vernemq-victron-secret,vernemq-tls
 
         containers:
           app:
@@ -63,6 +63,13 @@ spec:
               DOCKER_VERNEMQ_ALLOW_PUBLISH_DURING_NETSPLIT: "on"
               DOCKER_VERNEMQ_ALLOW_SUBSCRIBE_DURING_NETSPLIT: "on"
               DOCKER_VERNEMQ_ALLOW_UNSUBSCRIBE_DURING_NETSPLIT: "on"
+              # MQTT over TLS on 8883 (certificate.yaml). tls.crt holds the
+              # certificate and its chain; VerneMQ builds the chain it sends
+              # from the CA file, so the same file is given twice.
+              DOCKER_VERNEMQ_LISTENER__SSL__DEFAULT: "0.0.0.0:8883"
+              DOCKER_VERNEMQ_LISTENER__SSL__CERTFILE: /tls/tls.crt
+              DOCKER_VERNEMQ_LISTENER__SSL__KEYFILE: /tls/tls.key
+              DOCKER_VERNEMQ_LISTENER__SSL__CAFILE: /tls/tls.crt
             envFrom:
               - secretRef:
                   name: vernemq-secret
@@ -191,6 +198,14 @@ spec:
                 subPath: log
               - path: /tmp
                 subPath: tmp
+      tls:
+        type: secret
+        name: vernemq-tls
+        advancedMounts:
+          vernemq:
+            app:
+              - path: /tls
+                readOnly: true
       acl:
         type: secret
         name: vernemq-secret
