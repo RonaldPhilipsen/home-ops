@@ -5,6 +5,8 @@ kind: Kustomization
 resources:
   - ./helmrelease.yaml
   - ./externalsecret.yaml
+  - ./secrets.yaml
+  - ./netpol.yaml
   - ./spiffeid.yaml
   - ./tls.yaml
   - ../../media-nfs.yaml

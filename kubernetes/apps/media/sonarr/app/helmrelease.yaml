@@ -132,8 +132,14 @@ spec:
               TZ: "Europe/Amsterdam"
               SONARR__APP__INSTANCENAME: Sonarr
               SONARR__APP__THEME: dark
-              SONARR__AUTH__METHOD: External
-              SONARR__AUTH__REQUIRED: DisabledForLocalAddresses
+              # native OIDC with Authelia (client sonarr); one allowed user, matched on
+              # the verified email (OIDCUSERIDENTIFIER from sonarr-secret). The client
+              # secret comes from sonarr-oidc.
+              SONARR__AUTH__METHOD: Oidc
+              SONARR__AUTH__REQUIRED: Enabled
+              SONARR__AUTH__OIDCAUTHORITY: https://auth.rphilipsen.nl
+              SONARR__AUTH__OIDCCLIENTID: sonarr
+              SONARR__AUTH__OIDCSCOPES: openid profile email
               SONARR__LOG__DBENABLED: "False"
               SONARR__LOG__LEVEL: info
               SONARR__SERVER__PORT: &port 8989
@@ -151,6 +157,8 @@ spec:
             envFrom:
               - secretRef:
                   name: sonarr-secret
+              - secretRef:
+                  name: sonarr-oidc
 
             probes:
               # startup: a slow boot (e.g. many pods restarting at once) must
@@ -250,4 +258,4 @@ spec:
           - path: /tmp
 
     PodAnnotations:
-      secret.reloader.stakater.com/reload: sonarr-secret
+      secret.reloader.stakater.com/reload: sonarr-secret,sonarr-oidc
