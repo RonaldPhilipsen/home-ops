@@ -1,0 +1,23 @@
+---
+# Certificate for the MQTT TLS listener (8883, mqtt.rphilipsen.nl). It comes
+# from Let's Encrypt and not from the internal CA, because the clients are
+# devices on the LAN (Home Assistant, the Victron GX, SmartEVSE) that trust
+# only public CAs. VerneMQ reads the files at startup, and Reloader restarts
+# the pods when cert-manager renews.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vernemq-tls
+spec:
+  secretName: vernemq-tls
+  dnsNames:
+    - mqtt.rphilipsen.nl
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-production
