@@ -189,9 +189,11 @@ patches:
   - ./patches/global/machine-network.yaml
   - ./patches/global/machine-sysctls.yaml
   - ./patches/global/machine-time.yaml
+  - ./patches/global/network-rules.yaml
 
 controlplanePatches:
   - ./patches/controller/cluster.yaml
   - ./patches/controller/machine-features.yaml
+  - ./patches/controller/network-rules.yaml
 
 workerPatches:

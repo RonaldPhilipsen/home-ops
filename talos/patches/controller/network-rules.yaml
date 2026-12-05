@@ -1,0 +1,39 @@
+# Ingress firewall for the control plane ports. See
+# ../global/network-rules.yaml for how the rules work.
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: trustd-ingress
+portSelector:
+  ports:
+    - 50001
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23 # nodes
+---
+# Client and peer ports of etcd. The API server uses loopback, which the
+# firewall never filters. Add each new control plane node here.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: etcd-ingress
+portSelector:
+  ports:
+    - 2379-2380
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.6/32 # k8s-neo-alpha
+---
+# Metrics of etcd (plain HTTP, no login), the controller manager and the
+# scheduler.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: controlplane-metrics-ingress
+portSelector:
+  ports:
+    - 2381
+    - 10257
+    - 10259
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23
+  - subnet: 10.42.0.0/16 # pods: vmagent
