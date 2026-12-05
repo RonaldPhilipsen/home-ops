@@ -23,7 +23,7 @@ spec:
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
-        runAsNonRoot: false
+        runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
       hostNetwork: false
 
@@ -88,6 +88,33 @@ spec:
             namespace: kube-system
             sectionName: https
         rules:
-          - backendRefs:
+          # Restfox has no login, and its /proxy endpoint fetches any URL for
+          # the caller. The gateway asks Authelia before it forwards a request
+          # (forward auth). Authelia allows only the group lldap_admin: see
+          # the restfox rule in security/authelia/app/config/configuration.yaml.
+          # The gateway fails closed when Authelia does not answer.
+          - filters:
+              - type: ExternalAuth
+                externalAuth:
+                  protocol: HTTP
+                  backendRef:
+                    name: authelia
+                    namespace: security
+                    port: 9091
+                  http:
+                    path: /api/authz/ext-authz/
+                    allowedHeaders:
+                      - accept
+                      - cookie
+                      - proxy-authorization
+                      - x-forwarded-for
+                      - x-forwarded-host
+                      - x-forwarded-proto
+                    allowedResponseHeaders:
+                      - remote-user
+                      - remote-groups
+                      - remote-email
+                      - remote-name
+            backendRefs:
               - name: *app
                 port: *port

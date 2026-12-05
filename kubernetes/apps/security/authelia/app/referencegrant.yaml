@@ -13,3 +13,20 @@ spec:
     - group: ""
       kind: Service
       name: authelia
+---
+# Routes in default may name Authelia as the backend of an ExternalAuth
+# filter (forward auth at the gateway): default/restfox.
+# yaml-language-server: $schema=https://schemas.budimanjojo.com/gateway.networking.k8s.io/referencegrant_v1beta1.json
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: authelia-external-auth-default
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: default
+  to:
+    - group: ""
+      kind: Service
+      name: authelia

@@ -1,0 +1,41 @@
+# Ingress firewall for the host ports of every node. The default action stays
+# "accept", so only the ports below are limited: Talos drops traffic to them
+# from any other source. Pods and Services are not affected, with one
+# exception: a pod that calls a host port (a metrics scrape, metrics-server)
+# arrives with its pod address, so the pod subnet is in every rule.
+#
+# Apply with --mode=try first: a wrong apid rule locks out talosctl.
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: apid-ingress
+portSelector:
+  ports:
+    - 50000
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23 # nodes
+  - subnet: 10.42.0.0/16 # pods
+  - subnet: 192.168.0.0/24 # default LAN: the admin workstation
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: kubelet-ingress
+portSelector:
+  ports:
+    - 10250
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23 # nodes: the API server
+  - subnet: 10.42.0.0/16 # pods: metrics-server, vmagent
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: node-exporter-ingress
+portSelector:
+  ports:
+    - 9100
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23
+  - subnet: 10.42.0.0/16 # pods: vmagent
