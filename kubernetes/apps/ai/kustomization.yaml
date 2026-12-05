@@ -11,6 +11,7 @@ resources:
   - ./ca-bridge-rbac.yaml
   - ./cnpg/ks.yaml
   - ./hermes-webui/ks.yaml
+  - ./turnstone/ks.yaml
   - ./rerank/ks.yaml
   - ./memini/ks.yaml
   - ./toolhive/crds/ks.yaml

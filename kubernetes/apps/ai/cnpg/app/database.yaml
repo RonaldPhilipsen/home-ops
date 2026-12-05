@@ -14,3 +14,13 @@ spec:
       version: "0.8.7"
     - name: vchord
       version: "1.5.0"
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: turnstone-db
+spec:
+  name: turnstone
+  owner: turnstone
+  cluster:
+    name: pg-memini

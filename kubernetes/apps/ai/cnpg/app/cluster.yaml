@@ -54,6 +54,8 @@ spec:
     pg_hba:
       - hostssl all memini all cert
       - hostnossl all memini all reject
+      - hostssl all turnstone all cert
+      - hostnossl all turnstone all reject
       - hostssl all pgadmin all cert
       - hostnossl all pgadmin all reject
   plugins:
@@ -73,6 +75,13 @@ spec:
       # memini authenticates with its SPIFFE SVID (pg_hba "cert", CN=memini).
       # disablePassword clears the old password in the database.
       - name: memini
+        login: true
+        superuser: false
+        createdb: false
+        disablePassword: true
+      # turnstone (ai/turnstone) authenticates with its SPIFFE SVID
+      # (CN=turnstone) through db-bridge.
+      - name: turnstone
         login: true
         superuser: false
         createdb: false
