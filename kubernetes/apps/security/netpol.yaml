@@ -56,6 +56,26 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
+    # Sonarr's OIDC calls (discovery, token, userinfo) to Authelia via the
+    # external gateway; Cilium checks them with Sonarr's own identity
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app.kubernetes.io/name: sonarr
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
+    # Radarr's OIDC calls (discovery, token, userinfo) to Authelia via the
+    # external gateway; Cilium checks them with Radarr's own identity
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app.kubernetes.io/name: radarr
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
     # hermes-webui's oauth2-proxy OIDC calls (discovery, token, JWKS) to
     # Authelia via the external gateway; Cilium checks them with its own identity
     - fromEndpoints:
