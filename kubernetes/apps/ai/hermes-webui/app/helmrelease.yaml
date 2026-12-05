@@ -28,6 +28,10 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         type: deployment
+        # Stopped on 2026-12-06: Turnstone (ai/turnstone) replaced Hermes.
+        # The volume, its backups, the route and the Authelia client stay,
+        # so replicas: 1 starts it again.
+        replicas: 0
         # single writer on a RWO volume
         strategy: Recreate
         initContainers:

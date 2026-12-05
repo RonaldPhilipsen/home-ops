@@ -1,0 +1,343 @@
+---
+# Turnstone (turnstonelabs/turnstone): the agent UI that replaced Hermes.
+# Two Deployments from one image: the server (a node, which runs the agent
+# sessions and their tools) and the console (dashboard, admin panel and
+# routing proxy; it serves the server's UI under /node/<id>/). State is in
+# database turnstone on pg-memini, through db-bridge with a SPIFFE SVID.
+# Login: Authelia, native OIDC. The console serves plain HTTP only, so the
+# gateway hop is HTTP.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app turnstone
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.3.0
+        digest: sha256:0e13b145656490310ada364d8eb708e5f4f6384c7deb60d3f5f0fa56950ff63a
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 5
+  # app-template's schema allows neither pod.volumes nor container
+  # volumeMounts for these, so the db-bridge volumes and their mounts are
+  # added here (strategic merge: containers merge by name, volumes by name).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: turnstone-(server|console)
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: not-used
+              spec:
+                template:
+                  spec:
+                    volumes:
+                      # SPIRE agent Workload API socket
+                      - name: spiffe
+                        csi:
+                          driver: csi.spiffe.io
+                          readOnly: true
+                      # SVID files written by spiffe-helper, read by the bridge
+                      - name: svid
+                        emptyDir: {}
+                      # pg-memini server CA: same namespace, so mount the
+                      # cluster CA secret directly, but only its ca.crt
+                      - name: cnpg-ca
+                        secret:
+                          secretName: pg-memini-ca
+                          items:
+                            - key: ca.crt
+                              path: ca.crt
+                    initContainers:
+                      - name: db-bridge
+                        volumeMounts:
+                          - name: spiffe
+                            mountPath: /run/spiffe
+                            readOnly: true
+                          - name: svid
+                            mountPath: /spiffe
+                          - name: cnpg-ca
+                            mountPath: /cnpg-ca
+                            readOnly: true
+  values:
+    controllers:
+      server:
+        # restart when the configuration file or a secret changes
+        annotations:
+          reloader.stakater.com/auto: "true"
+        type: deployment
+        # single writer on a RWO volume
+        strategy: Recreate
+        initContainers:
+          # SPIFFE-aware Postgres bridge: spiffe-helper fetches and rotates
+          # the SVID (CN=turnstone); the bridge serves the app on loopback and
+          # presents the SVID to pg-memini-rw.ai.svc:5432 (pg_hba "cert"). No
+          # database password. (volumeMounts come from the postRenderer.)
+          db-bridge: &db-bridge
+            # native sidecar: the kubelet starts it before the app and
+            # starts the app only after the startup probe passes (the
+            # bridge listens only once it has the SVID), then keeps it
+            # running next to the app
+            restartPolicy: Always
+            image:
+              repository: ghcr.io/ronaldphilipsen/db-bridge
+              tag: 1.4.0@sha256:eae8ae4385aa065f0e4a2830587bc1a595a165a8b2acb88eeb2de0bfbb3f5772
+            env:
+              DB_BRIDGE_UPSTREAM: pg-memini-rw.ai.svc:5432
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  periodSeconds: 2
+                  timeoutSeconds: 3
+                  failureThreshold: 45
+              # the bridge listens on loopback only, so a kubelet tcpSocket
+              # probe (which dials the pod IP) can never work; ask the binary
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  initialDelaySeconds: 15
+                  periodSeconds: 15
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+        containers:
+          app:
+            # No command: the image entrypoint runs the database migrations
+            # and then starts turnstone-server on 0.0.0.0:8080. Only this pod
+            # migrates; the console waits for the schema by restart.
+            image: &image
+              repository: ghcr.io/turnstonelabs/turnstone
+              tag: 1.9.4@sha256:82512cbef60bbab7bdd96dd00b5369dabb19c08cdeba07082157c081c812402f
+            env:
+              TZ: &tz Europe/Amsterdam
+              TURNSTONE_DB_BACKEND: &db-backend postgresql
+              # local db-bridge on loopback; no password. sslmode=disable is
+              # correct: TLS starts at the bridge.
+              TURNSTONE_DB_URL: &db-url postgresql+psycopg://turnstone@127.0.0.1:5432/turnstone?sslmode=disable
+              TURNSTONE_CONFIG: &config-path /etc/turnstone/config.toml
+              TURNSTONE_JWT_SECRET: &jwt
+                valueFrom:
+                  secretKeyRef:
+                    name: turnstone-jwt
+                    key: TURNSTONE_JWT_SECRET
+              # Login through Authelia. The console's host is the only origin
+              # where the login completes.
+              TURNSTONE_OIDC_ISSUER: &oidc-issuer https://auth.rphilipsen.nl
+              TURNSTONE_OIDC_CLIENT_ID: &oidc-client turnstone
+              TURNSTONE_OIDC_CLIENT_SECRET: &oidc-secret
+                valueFrom:
+                  secretKeyRef:
+                    name: turnstone-oidc
+                    key: TURNSTONE_OIDC_CLIENT_SECRET
+              TURNSTONE_OIDC_REDIRECT_BASE: &oidc-base https://turnstone.rphilipsen.nl
+              TURNSTONE_OIDC_SCOPES: &oidc-scopes openid email profile groups
+              TURNSTONE_OIDC_PROVIDER_NAME: &oidc-name Authelia
+              # auth.rphilipsen.nl resolves in-cluster to the external gateway
+              # LB IP, a private address, which Turnstone refuses by default
+              TURNSTONE_OIDC_ALLOW_PRIVATE_NETWORK: &oidc-private "true"
+              # lldap_admin members are admins; every other user is a viewer
+              TURNSTONE_OIDC_ROLE_CLAIM: &oidc-claim groups
+              TURNSTONE_OIDC_ROLE_MAP: &oidc-map lldap_admin:builtin-admin
+              # A node must advertise an address that reaches itself; the
+              # default (the pod name) does not resolve.
+              POD_IP:
+                valueFrom:
+                  fieldRef:
+                    fieldPath: status.podIP
+              TURNSTONE_ADVERTISE_URL: http://$(POD_IP):8080
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: &server-health
+                    path: /health
+                    port: &server-port 8080
+                  periodSeconds: 5
+                  timeoutSeconds: 3
+                  failureThreshold: 60
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: *server-health
+                  periodSeconds: 20
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: *server-health
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+            # The agent's shell and file tools run here and write under
+            # /data, /tmp and the home directory, so the root filesystem
+            # stays writable.
+            securityContext: &app-security
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+      console:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        type: deployment
+        initContainers:
+          db-bridge: *db-bridge
+        containers:
+          app:
+            image: *image
+            # The command replaces the image entrypoint and its migrations,
+            # which the server pod runs; tini reaps orphaned processes.
+            command:
+              - tini
+              - --
+              - turnstone-console
+              - --host=0.0.0.0
+              - --port=8090
+            env:
+              TZ: *tz
+              TURNSTONE_DB_BACKEND: *db-backend
+              TURNSTONE_DB_URL: *db-url
+              TURNSTONE_CONFIG: *config-path
+              TURNSTONE_JWT_SECRET: *jwt
+              TURNSTONE_OIDC_ISSUER: *oidc-issuer
+              TURNSTONE_OIDC_CLIENT_ID: *oidc-client
+              TURNSTONE_OIDC_CLIENT_SECRET: *oidc-secret
+              TURNSTONE_OIDC_REDIRECT_BASE: *oidc-base
+              TURNSTONE_OIDC_SCOPES: *oidc-scopes
+              TURNSTONE_OIDC_PROVIDER_NAME: *oidc-name
+              TURNSTONE_OIDC_ALLOW_PRIVATE_NETWORK: *oidc-private
+              TURNSTONE_OIDC_ROLE_CLAIM: *oidc-claim
+              TURNSTONE_OIDC_ROLE_MAP: *oidc-map
+              # The console is one endpoint behind its Service, so it
+              # registers the Service name for the server to reach it.
+              TURNSTONE_CONSOLE_URL: http://turnstone-console.ai.svc:8090
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: &console-health
+                    path: /health
+                    port: &console-port 8090
+                  periodSeconds: 5
+                  timeoutSeconds: 3
+                  failureThreshold: 60
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: *console-health
+                  periodSeconds: 20
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: *console-health
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+            securityContext: *app-security
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+    defaultPodOptions:
+      securityContext:
+        # the image's user, turnstone
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      server:
+        controller: server
+        ports:
+          http:
+            port: *server-port
+      console:
+        controller: console
+        ports:
+          http:
+            port: *console-port
+    route:
+      app:
+        hostnames: ["turnstone.rphilipsen.nl"]
+        parentRefs:
+          - name: internal
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: console
+                port: *console-port
+    persistence:
+      config:
+        type: secret
+        name: turnstone-config
+        advancedMounts:
+          server:
+            app:
+              - path: /etc/turnstone
+                readOnly: true
+          console:
+            app:
+              - path: /etc/turnstone
+                readOnly: true
+      workspace:
+        existingClaim: turnstone-workspace
+        advancedMounts:
+          server:
+            app:
+              - path: /workspace

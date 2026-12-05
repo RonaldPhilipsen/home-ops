@@ -1,0 +1,14 @@
+---
+# The agent's working files (/workspace in the server pod). Scratch data: no
+# backup. All other Turnstone state is in the turnstone database on pg-memini.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: turnstone-workspace
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: linstor-replicated

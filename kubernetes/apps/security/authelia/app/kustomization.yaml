@@ -17,6 +17,7 @@ resources:
   - ./hermes-webui-secretstore.yaml
   - ./radarr-secretstore.yaml
   - ./sonarr-secretstore.yaml
+  - ./turnstone-secretstore.yaml
 configMapGenerator:
   - name: authelia-config-tpl
     files:
