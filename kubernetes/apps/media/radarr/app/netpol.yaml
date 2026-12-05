@@ -1,0 +1,40 @@
+---
+# Radarr on top of the namespace policy (kubernetes/apps/media/netpol.yaml):
+# the OIDC calls (discovery, token, userinfo) reach auth.rphilipsen.nl (its
+# LB IP resolves in-cluster to the external gateway, which has its own
+# identity) and, behind it, Authelia.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: radarr
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: radarr
+  egress:
+    # Cilium checks gateway traffic with the original identities on both
+    # sides: radarr -> Authelia (9091) must be allowed here as well as in the
+    # security namespace policy
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: security
+            k8s:app.kubernetes.io/name: authelia
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:app.kubernetes.io/name: external
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: auth.rphilipsen.nl
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

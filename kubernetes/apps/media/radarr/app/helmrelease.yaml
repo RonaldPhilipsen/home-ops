@@ -133,8 +133,14 @@ spec:
               RADARR__APP__INSTANCENAME: Radarr
               RADARR__APP__ALLOWEDHOSTS: "radarr.rphilipsen.nl,radarr.media.svc.cluster.local"
               RADARR__APP__THEME: dark
-              RADARR__AUTH__METHOD: External
-              RADARR__AUTH__REQUIRED: DisabledForLocalAddresses
+              # native OIDC with Authelia (client radarr); one allowed user, matched on
+              # the verified email (OIDCUSERIDENTIFIER from radarr-secret). The client
+              # secret comes from radarr-oidc.
+              RADARR__AUTH__METHOD: Oidc
+              RADARR__AUTH__REQUIRED: Enabled
+              RADARR__AUTH__OIDCAUTHORITY: https://auth.rphilipsen.nl
+              RADARR__AUTH__OIDCCLIENTID: radarr
+              RADARR__AUTH__OIDCSCOPES: openid profile email
               RADARR__LOG__DBENABLED: "False"
               RADARR__LOG__LEVEL: info
               RADARR__SERVER__PORT: &port 7878
@@ -152,6 +158,8 @@ spec:
             envFrom:
               - secretRef:
                   name: radarr-secret
+              - secretRef:
+                  name: radarr-oidc
             probes:
               liveness: &probes
                 enabled: true
@@ -233,4 +241,4 @@ spec:
         globalMounts:
           - path: /tmp
     PodAnnotations:
-      secret.reloader.stakater.com/reload: radarr-secret
+      secret.reloader.stakater.com/reload: radarr-secret,radarr-oidc
