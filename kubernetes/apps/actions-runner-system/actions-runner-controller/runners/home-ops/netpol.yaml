@@ -1,4 +1,8 @@
 ---
+# The home-ops runner runs code from pull requests of a public repository.
+# It needs GitHub and package registries on the internet, and cluster DNS.
+# It needs nothing on the LAN or in the cluster, so all of that is denied.
+# A deny rule wins over every allow rule, also over those of other policies.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -8,15 +12,41 @@ spec:
     matchLabels:
       app.kubernetes.io/name: home-ops-runner
   egressDeny:
+    # The nodes (kubelet, Talos API), the Kubernetes API and the gateways.
+    # The workflows run without job containers, so the runner does not
+    # call the Kubernetes API.
+    - toEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+        - ingress
+    # Every pod in every namespace, except CoreDNS
+    - toEndpoints:
+        - matchExpressions:
+            - key: io.kubernetes.pod.namespace
+              operator: Exists
+            - key: k8s-app
+              operator: NotIn
+              values:
+                - kube-dns
+    # CoreDNS: DNS only, not its metrics and health ports
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "8181"
+              protocol: TCP
+            - port: "9153"
+              protocol: TCP
+    # All private, carrier-grade NAT and link-local address ranges: the LAN,
+    # the NAS, the router, load balancer addresses and cloud metadata
     - toCIDRSet:
         - cidr: 10.0.0.0/8
-          except:
-            - 10.42.0.0/16
-            - 10.43.0.0/16
         - cidr: 172.16.0.0/12
-          except:
-            - 172.16.20.0/23
         - cidr: 192.168.0.0/16
-          except:
-            - 192.168.0.2/32
+        - cidr: 100.64.0.0/10
         - cidr: 169.254.0.0/16
