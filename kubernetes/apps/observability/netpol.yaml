@@ -98,7 +98,7 @@ spec:
         - ports:
             - port: "4317"
               protocol: TCP
-    # nginx-static and the trek oidc-proxy send their traces
+    # nginx-static sends its traces
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: default

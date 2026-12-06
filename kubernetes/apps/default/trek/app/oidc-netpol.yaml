@@ -1,4 +1,7 @@
 ---
+# Trek's OIDC calls (discovery, token, JWKS) to Authelia via
+# auth.rphilipsen.nl; Cilium checks them with Trek's own identity, so
+# kubernetes/apps/security/netpol.yaml has the matching ingress rule.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

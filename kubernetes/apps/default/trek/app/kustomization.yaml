@@ -5,7 +5,6 @@ resources:
   - ./entrypoint-configmap.yaml
   - ./externalsecret.yaml
   - ./helmrelease.yaml
-  - ./oidc-proxy-configmap.yaml
-  - ./oidc-proxy-netpol.yaml
+  - ./oidc-netpol.yaml
   - ./pvc.yaml
   - ./immich-netpol.yaml

@@ -28,6 +28,8 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
+    # Trek's OIDC calls (discovery, token, JWKS) to Authelia via the
+    # external gateway; Cilium checks them with Trek's own identity
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: default
