@@ -57,3 +57,11 @@ spec:
         - ports:
             - port: "3902"
               protocol: TCP
+    - toEndpoints: # OpenTelemetry gateway collector (nginx traces)
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: opentelemetry-collector
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP

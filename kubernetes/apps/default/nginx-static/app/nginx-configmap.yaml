@@ -5,6 +5,8 @@ metadata:
   namespace: default
 data:
   nginx.conf: |
+    load_module modules/ngx_otel_module.so;
+
     events {
         multi_accept       on;
         worker_connections 65535;
@@ -32,6 +34,15 @@ data:
       # Set the DNS resolver to the Kubernetes DNS service (use ClusterIP to ensure nginx accepts it)
       # kube-dns DNS name can be problematic in the 'resolver' directive; prefer the ClusterIP of kube-dns
       resolver 10.43.0.10 valid=30s;
+
+      # OpenTelemetry traces to the gateway collector (OTLP/gRPC)
+      otel_exporter {
+        endpoint gateway-collector.observability.svc.cluster.local:4317;
+      }
+      otel_service_name nginx-static;
+      otel_trace on;
+      # Continue the caller's trace and pass the context to the upstream
+      otel_trace_context propagate;
 
       upstream s3_backend {
         server garage.storage.svc.cluster.local:3902;
