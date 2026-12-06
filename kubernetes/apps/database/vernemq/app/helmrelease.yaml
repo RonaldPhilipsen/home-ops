@@ -126,9 +126,10 @@ spec:
         # keep the name "vernemq": TCPRoutes and clients use it
         forceRename: *app
         type: ClusterIP
+        # No plain MQTT port (1883): all clients use TLS on 8883. VerneMQ still
+        # listens on 1883 inside the pod, because its start script always
+        # adds that listener, but no service, route or policy opens it.
         ports:
-          mqtt:
-            port: 1883
           mqtts:
             port: 8883
           ws:

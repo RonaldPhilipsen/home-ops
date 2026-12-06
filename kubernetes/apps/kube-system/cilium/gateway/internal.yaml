@@ -52,12 +52,6 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
-    - name: vernemq
-      protocol: TCP
-      port: 1883
-      allowedRoutes:
-        namespaces:
-          from: All
     - name: vernemq-tls
       protocol: TCP
       port: 8883
