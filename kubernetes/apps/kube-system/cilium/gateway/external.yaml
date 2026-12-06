@@ -33,6 +33,7 @@ spec:
       allowedRoutes:
         kinds:
           - kind: HTTPRoute
+          - kind: GRPCRoute
         namespaces:
           from: All
       tls:

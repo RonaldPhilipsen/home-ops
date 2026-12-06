@@ -9,6 +9,16 @@ spec:
     - name: internal-ca
       configMap:
         name: internal-ca
+    # Serving certificate and bearer token of the public OTLP receiver
+    # otlp/external (external.yaml)
+    - name: external-tls
+      secret:
+        secretName: otlp-external-tls
+        defaultMode: 0440
+    - name: external-token
+      secret:
+        secretName: otlp-external-token
+        defaultMode: 0440
   mode: statefulset
   replicas: 1
   resources:
@@ -20,6 +30,12 @@ spec:
   volumeMounts:
     - name: internal-ca
       mountPath: /etc/internal-ca
+      readOnly: true
+    - name: external-tls
+      mountPath: /etc/otlp-external/tls
+      readOnly: true
+    - name: external-token
+      mountPath: /etc/otlp-external/token
       readOnly: true
     - mountPath: /var/lib/otelcol/storage
       name: storage
@@ -53,6 +69,11 @@ spec:
         directory: /var/lib/otelcol/storage
       health_check:
         endpoint: 0.0.0.0:13133
+      # Checks "Authorization: Bearer <token>" (an HTTP header, or gRPC
+      # metadata). The extension watches the file, so a new token from
+      # 1Password needs no restart.
+      bearertokenauth/external:
+        filename: /etc/otlp-external/token/token
     receivers:
       otlp:
         protocols:
@@ -60,6 +81,26 @@ spec:
             endpoint: 0.0.0.0:4317
           http:
             endpoint: 0.0.0.0:4318
+      # Public receiver for senders outside the cluster, such as the
+      # Anthropic API tracing destination (https://otlp.rphilipsen.nl).
+      # Every request needs the bearer token. The external gateway
+      # terminates the public TLS and connects to these ports over TLS
+      # (internal CA).
+      otlp/external:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4320
+            auth:
+              authenticator: bearertokenauth/external
+            tls: &external_tls
+              cert_file: /etc/otlp-external/tls/tls.crt
+              key_file: /etc/otlp-external/tls/tls.key
+              reload_interval: 24h
+          http:
+            endpoint: 0.0.0.0:4319
+            auth:
+              authenticator: bearertokenauth/external
+            tls: *external_tls
     processors:
       batch: {}
       logdedup:
@@ -124,10 +165,12 @@ spec:
       extensions:
         - health_check
         - file_storage
+        - bearertokenauth/external
       pipelines:
         logs:
           receivers:
             - otlp
+            - otlp/external
           processors:
             - memory_limiter
             - resourcedetection
@@ -139,6 +182,7 @@ spec:
         metrics:
           receivers:
             - otlp
+            - otlp/external
             - spanmetrics
           processors:
             - memory_limiter
@@ -150,6 +194,7 @@ spec:
         traces:
           receivers:
             - otlp
+            - otlp/external
           processors:
             - memory_limiter
             - resourcedetection
@@ -162,6 +207,7 @@ spec:
         traces/spanmetrics:
           receivers:
             - otlp
+            - otlp/external
           processors:
             - memory_limiter
             - filter/spanmetrics

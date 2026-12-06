@@ -82,6 +82,7 @@ spec:
     registry: noop
     sources:
       - "gateway-httproute"
+      - "gateway-grpcroute"
       - "gateway-tcproute"
       - "gateway-udproute"
       - "service"
