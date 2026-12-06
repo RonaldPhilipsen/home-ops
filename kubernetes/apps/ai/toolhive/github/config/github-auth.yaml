@@ -1,12 +1,15 @@
 ---
+# MCPServerEntry does not support the bearerToken type, so the token goes in
+# as an injected Authorization header, the same as memini-auth.
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpexternalauthconfig_v1beta1.json
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPExternalAuthConfig
 metadata:
   name: github-auth
 spec:
-  type: bearerToken
-  bearerToken:
-    tokenSecretRef:
+  type: headerInjection
+  headerInjection:
+    headerName: Authorization
+    valueSecretRef:
       name: toolhive-github
-      key: token
+      key: authorization
