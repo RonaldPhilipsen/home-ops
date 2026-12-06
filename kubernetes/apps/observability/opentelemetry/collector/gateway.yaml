@@ -141,6 +141,117 @@ spec:
         # Stop sending series that got no spans for 5m (the default 0 keeps
         # them forever, so every old label set stays active in vmsingle).
         metrics_expiration: 5m
+      # Metrics from the spans of the external senders (otlp/external only),
+      # for the Claude Platform and Cloudflare Workers dashboards. The
+      # connector keeps no state: it sends delta values per batch, so the
+      # dashboards sum them with sum_over_time.
+      signal_to_metrics:
+        spans:
+          # Token usage: anthropic.model_request covers Messages API requests
+          # and Managed Agents turns; compaction and outcome evaluation add
+          # their own model calls. anthropic.messages.create repeats the same
+          # tokens, so it is left out (Anthropic's span reference).
+          - name: claude.usage.input_tokens
+            description: Input tokens, cache reads and writes included
+            conditions: &claude_usage
+              - resource.attributes["service.name"] == "claude-platform" and (span.name == "anthropic.model_request" or span.name == "anthropic.compaction" or span.name == "anthropic.session.outcome_evaluation") and span.attributes["gen_ai.usage.input_tokens"] != nil
+            include_resource_attributes: &claude_resource
+              - key: service.name
+            attributes: &claude_usage_attributes
+              - key: gen_ai.request.model
+                default_value: unknown
+              - key: anthropic.workspace.id
+                default_value: unknown
+            sum:
+              value: Int(span.attributes["gen_ai.usage.input_tokens"])
+              monotonic: true
+          - name: claude.usage.output_tokens
+            description: Output tokens
+            conditions: *claude_usage
+            include_resource_attributes: *claude_resource
+            attributes: *claude_usage_attributes
+            sum:
+              value: Int(span.attributes["gen_ai.usage.output_tokens"])
+              monotonic: true
+          - name: claude.usage.cache_read_input_tokens
+            description: Input tokens read from the prompt cache
+            conditions: *claude_usage
+            include_resource_attributes: *claude_resource
+            attributes: *claude_usage_attributes
+            sum:
+              value: Int(span.attributes["gen_ai.usage.cache_read.input_tokens"])
+              monotonic: true
+          - name: claude.usage.cache_write_input_tokens
+            description: Input tokens written to the prompt cache
+            conditions: *claude_usage
+            include_resource_attributes: *claude_resource
+            attributes: *claude_usage_attributes
+            sum:
+              value: Int(span.attributes["gen_ai.usage.cache_write.input_tokens"])
+              monotonic: true
+          # One per Messages API request (the API's SERVER span)
+          - name: claude.requests
+            description: Messages API requests
+            conditions: &claude_request
+              - resource.attributes["service.name"] == "claude-platform" and span.name == "anthropic.messages.create" and span.kind == SPAN_KIND_SERVER
+            include_resource_attributes: *claude_resource
+            attributes:
+              - key: gen_ai.request.model
+                default_value: unknown
+              - key: anthropic.workspace.id
+                default_value: unknown
+              - key: anthropic.message.stop_reason
+                default_value: none
+              - key: http.response.status_code
+                default_value: unknown
+            sum:
+              value: "1"
+              monotonic: true
+          - name: claude.time_to_first_chunk
+            description: Seconds until the first streamed chunk
+            unit: s
+            conditions:
+              - resource.attributes["service.name"] == "claude-platform" and span.name == "anthropic.messages.create" and span.kind == SPAN_KIND_SERVER and span.attributes["gen_ai.response.time_to_first_chunk"] != nil
+            include_resource_attributes: *claude_resource
+            attributes:
+              - key: gen_ai.request.model
+                default_value: unknown
+            histogram:
+              buckets: [0.25, 0.5, 1, 2, 5, 10, 20, 30, 60, 120]
+              value: Double(span.attributes["gen_ai.response.time_to_first_chunk"])
+          # Cloudflare sets these attributes on the root span of each Worker
+          # invocation only.
+          - name: cloudflare.workers.invocations
+            description: Worker invocations
+            conditions: &cloudflare_root
+              - span.attributes["cloudflare.outcome"] != nil
+            include_resource_attributes: &cloudflare_resource
+              - key: service.name
+            attributes:
+              - key: cloudflare.outcome
+              - key: cloudflare.handler_type
+                default_value: unknown
+            sum:
+              value: "1"
+              monotonic: true
+          - name: cloudflare.workers.cpu_time
+            description: CPU time per Worker invocation
+            unit: ms
+            conditions:
+              - span.attributes["cloudflare.cpu_time_ms"] != nil
+            include_resource_attributes: *cloudflare_resource
+            histogram:
+              buckets: [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 5000, 30000]
+              value: Double(span.attributes["cloudflare.cpu_time_ms"])
+          - name: cloudflare.workers.wall_time
+            description: Wall time per Worker invocation
+            unit: ms
+            conditions:
+              - span.attributes["cloudflare.wall_time_ms"] != nil
+            include_resource_attributes: *cloudflare_resource
+            histogram:
+              buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000]
+              value: Double(span.attributes["cloudflare.wall_time_ms"])
     exporters:
       otlphttp/victoriametrics:
         # HTTPS backends: verify against the internal CA
@@ -184,6 +295,7 @@ spec:
             - otlp
             - otlp/external
             - spanmetrics
+            - signal_to_metrics
           processors:
             - memory_limiter
             - resourcedetection
@@ -213,6 +325,13 @@ spec:
             - filter/spanmetrics
           exporters:
             - spanmetrics
+        traces/signal_to_metrics:
+          receivers:
+            - otlp/external
+          processors:
+            - memory_limiter
+          exporters:
+            - signal_to_metrics
       telemetry:
         metrics:
           readers:

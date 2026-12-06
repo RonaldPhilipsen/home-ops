@@ -1,0 +1,647 @@
+---
+# Cloudflare Workers, from the traces and logs that the Cloudflare
+# OpenTelemetry export sends to the public OTLP receiver (otlp/external).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: cloudflare-workers
+  annotations:
+    # The dashboard JSON holds Grafana variables such as ${DS_VTRACES}, so
+    # Flux postBuild substitution must leave this resource alone.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  # Grafana runs in the observability namespace: without this, the
+  # operator skips a dashboard from another namespace.
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  datasources:
+    - datasourceName: prometheus
+      inputName: DS_PROMETHEUS
+    - datasourceName: victoria-traces
+      inputName: DS_VTRACES
+    - datasourceName: victoria-logs
+      inputName: DS_VLOGS
+  json: |
+    {
+      "annotations": {
+        "list": []
+      },
+      "description": "Cloudflare Workers traces and logs from the Cloudflare OpenTelemetry export (destinations traces-home and logs-home). Invocation metrics come from the signal_to_metrics connector of the gateway collector.",
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 1,
+      "links": [],
+      "liveNow": false,
+      "preload": false,
+      "refresh": "1m",
+      "schemaVersion": 39,
+      "tags": [
+        "cloudflare",
+        "workers",
+        "otel"
+      ],
+      "templating": {
+        "list": [
+          {
+            "name": "worker",
+            "label": "Worker",
+            "type": "query",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${DS_PROMETHEUS}"
+            },
+            "definition": "label_values(cloudflare.workers.invocations, \"service.name\")",
+            "query": {
+              "query": "label_values(cloudflare.workers.invocations, \"service.name\")",
+              "refId": "PrometheusVariableQueryEditor-VariableQuery",
+              "qryType": 1
+            },
+            "refresh": 2,
+            "includeAll": true,
+            "allValue": null,
+            "multi": true,
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": [
+                "All"
+              ],
+              "value": [
+                "$__all"
+              ]
+            }
+          }
+        ]
+      },
+      "time": {
+        "from": "now-24h",
+        "to": "now"
+      },
+      "timepicker": {},
+      "timezone": "browser",
+      "title": "Cloudflare Workers",
+      "uid": "cloudflare-workers",
+      "version": 1,
+      "weekStart": "",
+      "panels": [
+        {
+          "type": "row",
+          "title": "Invocations",
+          "id": 1,
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 0
+          },
+          "panels": []
+        },
+        {
+          "type": "stat",
+          "title": "Invocations",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(cloudflare.workers.invocations{\"service.name\"=~\"$worker\"}[$__range]))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "id": 2,
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 1
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Failed",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(cloudflare.workers.invocations{\"service.name\"=~\"$worker\", \"cloudflare.outcome\"!=\"ok\"}[$__range]))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "description": "Invocations whose outcome is not ok.",
+          "id": 3,
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 6,
+            "y": 1
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Failure ratio",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(cloudflare.workers.invocations{\"service.name\"=~\"$worker\", \"cloudflare.outcome\"!=\"ok\"}[$__range])) / sum(sum_over_time(cloudflare.workers.invocations{\"service.name\"=~\"$worker\"}[$__range]))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 2
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "id": 4,
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 12,
+            "y": 1
+          }
+        },
+        {
+          "type": "stat",
+          "title": "CPU time p95",
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le) (sum_over_time(cloudflare.workers.cpu_time_bucket{\"service.name\"=~\"$worker\"}[$__range])))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "id": 5,
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 18,
+            "y": 1
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Invocations by Worker",
+          "targets": [
+            {
+              "expr": "sum by (\"service.name\") (sum_over_time(cloudflare.workers.invocations{\"service.name\"=~\"$worker\"}[$__interval]))",
+              "legendFormat": "{{service.name}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "id": 6,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 5
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Invocations by outcome",
+          "targets": [
+            {
+              "expr": "sum by (\"cloudflare.outcome\") (sum_over_time(cloudflare.workers.invocations{\"service.name\"=~\"$worker\"}[$__interval]))",
+              "legendFormat": "{{cloudflare.outcome}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "ok, exception, exceededCpu, exceededMemory, and so on.",
+          "id": 7,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 5
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "CPU time",
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.5, sum by (le, \"service.name\") (sum_over_time(cloudflare.workers.cpu_time_bucket{\"service.name\"=~\"$worker\"}[$__rate_interval])))",
+              "legendFormat": "p50 {{service.name}}",
+              "refId": "A"
+            },
+            {
+              "expr": "histogram_quantile(0.95, sum by (le, \"service.name\") (sum_over_time(cloudflare.workers.cpu_time_bucket{\"service.name\"=~\"$worker\"}[$__rate_interval])))",
+              "legendFormat": "p95 {{service.name}}",
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "mean",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "id": 8,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 13
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Wall time",
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.5, sum by (le, \"service.name\") (sum_over_time(cloudflare.workers.wall_time_bucket{\"service.name\"=~\"$worker\"}[$__rate_interval])))",
+              "legendFormat": "p50 {{service.name}}",
+              "refId": "A"
+            },
+            {
+              "expr": "histogram_quantile(0.95, sum by (le, \"service.name\") (sum_over_time(cloudflare.workers.wall_time_bucket{\"service.name\"=~\"$worker\"}[$__rate_interval])))",
+              "legendFormat": "p95 {{service.name}}",
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "mean",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "id": 9,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 13
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Span duration p95",
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le, \"service.name\", \"span.name\") (rate(traces.span.metrics.duration_bucket{\"service.name\"=~\"$worker\"}[$__rate_interval])))",
+              "legendFormat": "{{service.name}} {{span.name}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "mean",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "Every span of the Workers: handlers, fetch() calls and bindings (KV, D1, R2, ...).",
+          "id": 10,
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 21
+          }
+        },
+        {
+          "type": "row",
+          "title": "Logs and traces",
+          "id": 11,
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 29
+          },
+          "panels": []
+        },
+        {
+          "type": "timeseries",
+          "title": "Log lines by severity",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VLOGS}"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "${DS_VLOGS}"
+              },
+              "query": "{service.name=~\"${worker:regex}\"} | stats by (severity_text) count() as lines",
+              "queryType": "statsRange",
+              "legendFormat": "{{severity_text}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                },
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "id": 12,
+          "gridPos": {
+            "h": 7,
+            "w": 24,
+            "x": 0,
+            "y": 30
+          }
+        },
+        {
+          "type": "logs",
+          "title": "Worker logs",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VLOGS}"
+          },
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending",
+            "enableLogDetails": true,
+            "dedupStrategy": "none"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "${DS_VLOGS}"
+              },
+              "query": "{service.name=~\"${worker:regex}\"}",
+              "refId": "A"
+            }
+          ],
+          "description": "Invocation logs and console.log output of the Workers.",
+          "id": 13,
+          "gridPos": {
+            "h": 12,
+            "w": 24,
+            "x": 0,
+            "y": 37
+          }
+        },
+        {
+          "type": "traces",
+          "title": "Recent invocations",
+          "datasource": {
+            "type": "tempo",
+            "uid": "${DS_VTRACES}"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "tempo",
+                "uid": "${DS_VTRACES}"
+              },
+              "query": "{resource_attr:service.name=~\"${worker:regex}\" && span_attr:cloudflare.outcome=~\".+\"}",
+              "queryType": "traceql",
+              "refId": "A",
+              "limit": 30
+            }
+          ],
+          "description": "Root spans of Worker invocations.",
+          "id": 14,
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 49
+          }
+        }
+      ]
+    }

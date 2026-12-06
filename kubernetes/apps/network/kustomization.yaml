@@ -12,6 +12,7 @@ resources:
   - ./cloudflare-dns/ks.yaml
   - ./external-dns-omada/ks.yaml
   - ./omada-dashboards/ks.yaml
+  - ./cloudflare-workers/ks.yaml
   - ./omada-cert-sync/ks.yaml
   - ./external-dns-pihole/ks.yaml
   - ./blocky/ks.yaml

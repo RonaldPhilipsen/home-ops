@@ -1,0 +1,891 @@
+---
+# Claude API usage, from the spans that the Anthropic tracing destination
+# sends to the public OTLP receiver (otlp/external).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: claude-platform
+  annotations:
+    # The dashboard JSON holds Grafana variables such as ${DS_VTRACES}, so
+    # Flux postBuild substitution must leave this resource alone.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  # Grafana runs in the observability namespace: without this, the
+  # operator skips a dashboard from another namespace.
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  datasources:
+    - datasourceName: prometheus
+      inputName: DS_PROMETHEUS
+    - datasourceName: victoria-traces
+      inputName: DS_VTRACES
+    - datasourceName: victoria-logs
+      inputName: DS_VLOGS
+  json: |
+    {
+      "annotations": {
+        "list": []
+      },
+      "description": "Claude API usage from the Anthropic tracing destination (service.name claude-platform). Token metrics come from the signal_to_metrics connector of the gateway collector.",
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 1,
+      "links": [],
+      "liveNow": false,
+      "preload": false,
+      "refresh": "1m",
+      "schemaVersion": 39,
+      "tags": [
+        "claude",
+        "anthropic",
+        "otel"
+      ],
+      "templating": {
+        "list": [
+          {
+            "name": "model",
+            "label": "Model",
+            "type": "query",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${DS_PROMETHEUS}"
+            },
+            "definition": "label_values(claude.requests, \"gen_ai.request.model\")",
+            "query": {
+              "query": "label_values(claude.requests, \"gen_ai.request.model\")",
+              "refId": "PrometheusVariableQueryEditor-VariableQuery",
+              "qryType": 1
+            },
+            "refresh": 2,
+            "includeAll": true,
+            "allValue": ".*",
+            "multi": true,
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": [
+                "All"
+              ],
+              "value": [
+                "$__all"
+              ]
+            }
+          },
+          {
+            "name": "workspace",
+            "label": "Workspace",
+            "type": "query",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${DS_PROMETHEUS}"
+            },
+            "definition": "label_values(claude.requests, \"anthropic.workspace.id\")",
+            "query": {
+              "query": "label_values(claude.requests, \"anthropic.workspace.id\")",
+              "refId": "PrometheusVariableQueryEditor-VariableQuery",
+              "qryType": 1
+            },
+            "refresh": 2,
+            "includeAll": true,
+            "allValue": ".*",
+            "multi": true,
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": [
+                "All"
+              ],
+              "value": [
+                "$__all"
+              ]
+            }
+          }
+        ]
+      },
+      "time": {
+        "from": "now-24h",
+        "to": "now"
+      },
+      "timepicker": {},
+      "timezone": "browser",
+      "title": "Claude Platform",
+      "uid": "claude-platform",
+      "version": 1,
+      "weekStart": "",
+      "panels": [
+        {
+          "type": "row",
+          "title": "Usage",
+          "id": 1,
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 0
+          },
+          "panels": []
+        },
+        {
+          "type": "stat",
+          "title": "Requests",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(claude.requests{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__range]))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "description": "Messages API requests (the API's anthropic.messages.create SERVER spans).",
+          "id": 2,
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 0,
+            "y": 1
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Input tokens",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(claude.usage.input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__range]))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "description": "Cache reads and cache writes included.",
+          "id": 3,
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 4,
+            "y": 1
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Output tokens",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(claude.usage.output_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__range]))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "id": 4,
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 8,
+            "y": 1
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Cache reads",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(claude.usage.cache_read_input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__range]))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "id": 5,
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 12,
+            "y": 1
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Cache writes",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(claude.usage.cache_write_input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__range]))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "id": 6,
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 16,
+            "y": 1
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Cache hit ratio",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(claude.usage.cache_read_input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__range])) / sum(sum_over_time(claude.usage.input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__range]))",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 1
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "description": "Share of input tokens read from the prompt cache.",
+          "id": 7,
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 20,
+            "y": 1
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Input tokens by model",
+          "targets": [
+            {
+              "expr": "sum by (\"gen_ai.request.model\") (sum_over_time(claude.usage.input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval]))",
+              "legendFormat": "{{gen_ai.request.model}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "id": 8,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 5
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Output tokens by model",
+          "targets": [
+            {
+              "expr": "sum by (\"gen_ai.request.model\") (sum_over_time(claude.usage.output_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval]))",
+              "legendFormat": "{{gen_ai.request.model}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "id": 9,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 5
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Tokens by workspace",
+          "targets": [
+            {
+              "expr": "sum by (\"anthropic.workspace.id\") (sum_over_time(claude.usage.input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval]) + sum_over_time(claude.usage.output_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval]))",
+              "legendFormat": "{{anthropic.workspace.id}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "Input plus output tokens.",
+          "id": 10,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 13
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Prompt cache",
+          "targets": [
+            {
+              "expr": "sum(sum_over_time(claude.usage.cache_read_input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval]))",
+              "legendFormat": "read",
+              "refId": "A"
+            },
+            {
+              "expr": "sum(sum_over_time(claude.usage.cache_write_input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval]))",
+              "legendFormat": "written",
+              "refId": "B"
+            },
+            {
+              "expr": "sum(sum_over_time(claude.usage.input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval])) - sum(sum_over_time(claude.usage.cache_read_input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval])) - sum(sum_over_time(claude.usage.cache_write_input_tokens{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval]))",
+              "legendFormat": "not cached",
+              "refId": "C"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "Input tokens split by how they used the prompt cache.",
+          "id": 11,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 13
+          }
+        },
+        {
+          "type": "row",
+          "title": "Requests",
+          "id": 12,
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 21
+          },
+          "panels": []
+        },
+        {
+          "type": "timeseries",
+          "title": "Requests by stop reason",
+          "targets": [
+            {
+              "expr": "sum by (\"anthropic.message.stop_reason\") (sum_over_time(claude.requests{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval]))",
+              "legendFormat": "{{anthropic.message.stop_reason}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "A refusal or max_tokens stop is worth a look.",
+          "id": 13,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 22
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Requests by HTTP status",
+          "targets": [
+            {
+              "expr": "sum by (\"http.response.status_code\") (sum_over_time(claude.requests{\"gen_ai.request.model\"=~\"$model\", \"anthropic.workspace.id\"=~\"$workspace\"}[$__interval]))",
+              "legendFormat": "{{http.response.status_code}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "id": 14,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 22
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Time to first token",
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.5, sum by (le, \"gen_ai.request.model\") (sum_over_time(claude.time_to_first_chunk_bucket{\"gen_ai.request.model\"=~\"$model\"}[$__rate_interval])))",
+              "legendFormat": "p50 {{gen_ai.request.model}}",
+              "refId": "A"
+            },
+            {
+              "expr": "histogram_quantile(0.95, sum by (le, \"gen_ai.request.model\") (sum_over_time(claude.time_to_first_chunk_bucket{\"gen_ai.request.model\"=~\"$model\"}[$__rate_interval])))",
+              "legendFormat": "p95 {{gen_ai.request.model}}",
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "mean",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "Streamed requests only: seconds until the first chunk.",
+          "id": 15,
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 22
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Span duration p95",
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le, \"span.name\") (rate(traces.span.metrics.duration_bucket{\"service.name\"=\"claude-platform\", \"span.name\"!=\"anthropic.test\"}[$__rate_interval])))",
+              "legendFormat": "{{span.name}}",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "mean",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "From the spanmetrics connector, for every span name.",
+          "id": 16,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 30
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Tool calls and errors",
+          "targets": [
+            {
+              "expr": "sum by (\"span.name\") (increase(traces.span.metrics.calls{\"service.name\"=\"claude-platform\", \"span.name\"=~\"anthropic\\\\.(mcp_)?tool_use .*\"}[$__interval]))",
+              "legendFormat": "{{span.name}}",
+              "refId": "A"
+            },
+            {
+              "expr": "sum by (\"span.name\") (increase(traces.span.metrics.calls{\"service.name\"=\"claude-platform\", \"status.code\"=\"STATUS_CODE_ERROR\"}[$__interval]))",
+              "legendFormat": "error {{span.name}}",
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "sum"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "description": "Server and MCP tool spans, and spans with status ERROR.",
+          "id": 17,
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 30
+          }
+        },
+        {
+          "type": "row",
+          "title": "Traces",
+          "id": 18,
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 38
+          },
+          "panels": []
+        },
+        {
+          "type": "traces",
+          "title": "Recent requests",
+          "datasource": {
+            "type": "tempo",
+            "uid": "${DS_VTRACES}"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "tempo",
+                "uid": "${DS_VTRACES}"
+              },
+              "query": "{resource_attr:service.name=\"claude-platform\" && name=\"anthropic.messages.create\"}",
+              "queryType": "traceql",
+              "refId": "A",
+              "limit": 30
+            }
+          ],
+          "description": "The API's request spans. Open a trace for its model requests and tools.",
+          "id": 19,
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 39
+          }
+        }
+      ]
+    }
