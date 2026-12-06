@@ -11,6 +11,9 @@ spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: home-ops-runner
+      # Only the pods that run jobs. The listener pod has the same name
+      # label, and it needs the Kubernetes API to start runners.
+      app.kubernetes.io/component: runner
   egressDeny:
     # The nodes (kubelet, Talos API), the Kubernetes API and the gateways.
     # The workflows run without job containers, so the runner does not
