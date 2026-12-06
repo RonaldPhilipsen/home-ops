@@ -93,6 +93,7 @@ spec:
                 - immich
                 - jellyfin
                 - media
+                - observability
                 - renovate
                 - security
 ---
