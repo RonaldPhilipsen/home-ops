@@ -76,15 +76,9 @@ authentication_backend:
     password: "{{ .LLDAP_PASSWORD }}"
 access_control:
   default_policy: deny
-  networks:
-    - name: internal
-      networks:
-        # pods
-        - 10.42.0.0/16
-        # Kubernetes nodes, gateways and the NAS
-        - 172.16.20.0/23
-        # default LAN
-        - 192.168.0.0/24
+  # No rule trusts a network. Authelia takes the client address from
+  # X-Forwarded-For, which a caller on the internet can set to any address,
+  # so a bypass for "internal" networks skips the login for everybody.
   rules:
     # OIDC protocol endpoints are authenticated at the protocol level
     # (client credentials, access tokens, interactive 2FA), so no IP-based
@@ -95,19 +89,13 @@ access_control:
         - "^/oidc/"
       policy: bypass
     # Restfox (default/restfox) is behind forward auth at the gateway and has
-    # no login of its own. This rule must stay above the network bypass:
-    # Authelia takes the client address from X-Forwarded-For, which a caller
-    # on the internet can set to an "internal" address.
+    # no login of its own. Only administrators get in.
     - domain: "restfox.rphilipsen.nl"
       policy: two_factor
       subject:
         - "group:lldap_admin"
     - domain: "restfox.rphilipsen.nl"
       policy: deny
-    - domain: "*.rphilipsen.nl"
-      policy: bypass
-      networks:
-        - internal
     - domain: "*.rphilipsen.nl"
       policy: two_factor
 session:
