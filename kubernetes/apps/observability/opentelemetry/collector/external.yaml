@@ -1,0 +1,132 @@
+---
+# Public OTLP endpoint for senders outside the cluster, such as the Anthropic
+# API tracing destination. Every request needs "Authorization: Bearer <token>";
+# the gateway collector checks it (receiver otlp/external in gateway.yaml).
+#   OTLP/HTTP: https://otlp.rphilipsen.nl/v1/{traces,metrics,logs}
+#   OTLP/gRPC: otlp-grpc.rphilipsen.nl:443
+# gRPC has its own hostname: the Gateway API does not allow an HTTPRoute and
+# a GRPCRoute with the same hostname on one listener.
+# yaml-language-server: $schema=https://k8s-schemas.bjw-s.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: otlp-external-token
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: otlp-external-token
+  data:
+    - secretKey: token
+      remoteRef:
+        key: otlp-external
+        property: password
+---
+# Backend TLS for the public receiver, issued by the internal CA. The
+# collector reloads the files every 24h (tls.reload_interval).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: otlp-external-tls
+spec:
+  secretName: otlp-external-tls
+  dnsNames:
+    - otlp-external.observability.svc.cluster.local
+    - otlp-external.observability.svc
+    - otlp-external.observability
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
+---
+# Own Service with fixed port names, so that the BackendTLSPolicy does not
+# depend on the port names the operator generates for gateway-collector.
+# yaml-language-server: $schema=https://kubernetesjsonschema.dev/v1.10.3-standalone/service-v1.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: otlp-external
+spec:
+  type: ClusterIP
+  ports:
+    - name: https
+      port: 4319
+      protocol: TCP
+      targetPort: 4319
+    - name: grpc
+      port: 4320
+      protocol: TCP
+      targetPort: 4320
+  selector:
+    app.kubernetes.io/component: opentelemetry-collector
+    app.kubernetes.io/instance: observability.gateway
+    app.kubernetes.io/managed-by: opentelemetry-operator
+    app.kubernetes.io/part-of: opentelemetry
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/backendtlspolicy_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: otlp-external
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: otlp-external
+      sectionName: https
+    - group: ""
+      kind: Service
+      name: otlp-external
+      sectionName: grpc
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: internal-ca
+    hostname: otlp-external.observability.svc.cluster.local
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: otlp-external
+  labels:
+    expose: public
+spec:
+  hostnames: ["otlp.rphilipsen.nl"]
+  parentRefs:
+    - name: external
+      namespace: kube-system
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: otlp-external
+          port: 4319
+---
+# The tunnel reaches the gateway over HTTP/2 (http2Origin), and Cloudflare
+# passes gRPC only when gRPC is on in the zone's Network settings.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/grpcroute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: GRPCRoute
+metadata:
+  name: otlp-external
+  labels:
+    expose: public
+spec:
+  hostnames: ["otlp-grpc.rphilipsen.nl"]
+  parentRefs:
+    - name: external
+      namespace: kube-system
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: otlp-external
+          port: 4320

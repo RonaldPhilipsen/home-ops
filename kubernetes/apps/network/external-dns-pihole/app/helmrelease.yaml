@@ -51,6 +51,7 @@ spec:
     # resolver; the omada server is best-effort and not guaranteed up.
     sources:
       - "gateway-httproute"
+      - "gateway-grpcroute"
       - "gateway-tcproute"
       - "gateway-udproute"
       - "service"
