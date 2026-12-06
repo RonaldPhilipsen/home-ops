@@ -15,12 +15,23 @@ spec:
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword-connect
+  # One token per sender, so that each one can be revoked on its own. The
+  # extension reads one token per line; the rest of the line is a comment.
   target:
     name: otlp-external-token
+    template:
+      data:
+        token: |
+          {{ .anthropic }} anthropic
+          {{ .cloudflare }} cloudflare
   data:
-    - secretKey: token
+    - secretKey: anthropic
       remoteRef:
-        key: otlp-external
+        key: otlp-external-anthropic
+        property: password
+    - secretKey: cloudflare
+      remoteRef:
+        key: otlp-external-cloudflare
         property: password
 ---
 # Backend TLS for the public receiver, issued by the internal CA. The
