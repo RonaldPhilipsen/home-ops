@@ -42,7 +42,7 @@ spec:
           data-owner:
             image:
               repository: ghcr.io/nesquena/hermes-webui
-              tag: 0.52.782@sha256:26c02f28e8a5d0ef8de964f12018501e959f0326044789f526f1ae88a4a39ed5
+              tag: 0.52.789@sha256:9d9559c46d7824dfa496d44787ed170a6bd9216963c818817473b6b2a08b7347
             command: ["sh", "-c"]
             args:
               - >-
@@ -102,7 +102,7 @@ spec:
           app-seed:
             image:
               repository: ghcr.io/nesquena/hermes-webui
-              tag: 0.52.782@sha256:26c02f28e8a5d0ef8de964f12018501e959f0326044789f526f1ae88a4a39ed5
+              tag: 0.52.789@sha256:9d9559c46d7824dfa496d44787ed170a6bd9216963c818817473b6b2a08b7347
             command: ["sh", "-c"]
             args:
               - cd /apptoo && cp -a $(ls -A) /app/
@@ -121,7 +121,7 @@ spec:
           app:
             image:
               repository: ghcr.io/nesquena/hermes-webui
-              tag: 0.52.782@sha256:26c02f28e8a5d0ef8de964f12018501e959f0326044789f526f1ae88a4a39ed5
+              tag: 0.52.789@sha256:9d9559c46d7824dfa496d44787ed170a6bd9216963c818817473b6b2a08b7347
             env:
               TZ: Europe/Amsterdam
               # UID 2000 has no passwd entry in the image, so set the home
