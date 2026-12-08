@@ -13,6 +13,7 @@
           "deleteUntagged": true,
           "keepTags": [
             { "patterns": ["^latest$"] },
+            { "patterns": ["^[0-9]+\\.[0-9]+\\.[0-9]+$"] },
             { "patterns": ["^[0-9a-f]{40}$"], "mostRecentlyPushedCount": 100 }
           ]
         },
@@ -115,6 +116,19 @@
     "sync": {
       "enable": true,
       "registries": [
+        {
+          "urls": ["https://registry-cluster.rphilipsen.nl"],
+          "onDemand": false,
+          "pollInterval": "1m",
+          "maxRetries": 1,
+          "retryDelay": "5s",
+          "content": [
+            {
+              "prefix": "home-ops/manifests",
+              "tags": { "regex": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+            }
+          ]
+        },
         {
           "urls": ["https://registry-1.docker.io"],
           "onDemand": true,
