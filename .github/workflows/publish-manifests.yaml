@@ -74,8 +74,8 @@ jobs:
     env:
       # Zot on the NAS, see opentofu/. The runner can reach only this port there.
       NAS: registry.rphilipsen.nl:8443
-      # Zot in the cluster, see kubernetes/apps/storage/zot
-      CLUSTER: registry-cluster.rphilipsen.nl
+      # Zot in the cluster, through the internal gateway, see kubernetes/apps/storage/zot
+      CLUSTER: registry-push.rphilipsen.nl
       REPOSITORY: home-ops/manifests
       VERSION: ${{ needs.version.outputs.version }}
     steps:
