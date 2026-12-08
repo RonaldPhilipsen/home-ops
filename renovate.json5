@@ -105,6 +105,16 @@
       groupName: 'certbot',
     },
     {
+      // The operator needs the CRDs of the same version
+      description: ['Group the ToolHive operator and its CRDs'],
+      matchDatasources: ['docker'],
+      matchPackageNames: [
+        'ghcr.io/stacklok/toolhive/toolhive-operator',
+        'ghcr.io/stacklok/toolhive/toolhive-operator-crds',
+      ],
+      groupName: 'ToolHive operator',
+    },
+    {
       // A merge changes the NAS. The LAN, the nodes and Flux depend on it.
       // The Garage pods use the same image as the NAS. Separate branches keep their
       // updates apart, so that the nodes do not restart at the same time.
