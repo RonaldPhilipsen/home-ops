@@ -1,0 +1,260 @@
+{
+  "distSpecVersion": "1.1.1",
+  "storage": {
+    "rootDirectory": "/var/lib/zot",
+    "gc": true,
+    "gcDelay": "2h",
+    "gcInterval": "24h",
+    "retention": {
+      "delay": "24h",
+      "policies": [
+        {
+          "repositories": [
+            "home-ops/manifests"
+          ],
+          "deleteUntagged": true,
+          "keepTags": [
+            {
+              "patterns": [
+                "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+              ]
+            },
+            {
+              "patterns": [
+                "^[0-9a-f]{40}$"
+              ],
+              "mostRecentlyPushedCount": 100
+            }
+          ]
+        },
+        {
+          "repositories": [
+            "docker.io/**",
+            "ghcr.io/**",
+            "quay.io/**",
+            "registry.k8s.io/**"
+          ],
+          "deleteReferrers": true,
+          "deleteUntagged": true,
+          "keepTags": [
+            {
+              "patterns": [
+                ".*"
+              ],
+              "pulledWithin": "720h"
+            }
+          ],
+          "keepUntagged": {
+            "pulledWithin": "720h"
+          }
+        }
+      ]
+    }
+  },
+  "http": {
+    "address": "0.0.0.0",
+    "port": "5000",
+    "externalUrl": "https://registry-cluster.rphilipsen.nl",
+    "realm": "registry",
+    "compat": [
+      "docker2s2"
+    ],
+    "writeTimeout": "30m",
+    "auth": {
+      "htpasswd": {
+        "path": "/etc/zot/auth/htpasswd"
+      },
+      "failDelay": 2,
+      "bearer": {
+        "oidc": [
+          {
+            "issuer": "https://token.actions.githubusercontent.com",
+            "audiences": [
+              "registry.rphilipsen.nl"
+            ],
+            "claimMapping": {
+              "validations": [
+                {
+                  "expression": "claims.workflow_ref == 'RonaldPhilipsen/home-ops/.github/workflows/publish-manifests.yaml@refs/heads/main'",
+                  "message": "only the publish workflow on main can log in"
+                }
+              ],
+              "username": "'github:home-ops'"
+            }
+          }
+        ]
+      }
+    },
+    "accessControl": {
+      "repositories": {
+        "docker.io/**": {
+          "policies": [
+            {
+              "users": [
+                "cache"
+              ],
+              "actions": [
+                "read"
+              ]
+            }
+          ]
+        },
+        "ghcr.io/**": {
+          "policies": [
+            {
+              "users": [
+                "cache"
+              ],
+              "actions": [
+                "read"
+              ]
+            }
+          ]
+        },
+        "quay.io/**": {
+          "policies": [
+            {
+              "users": [
+                "cache"
+              ],
+              "actions": [
+                "read"
+              ]
+            }
+          ]
+        },
+        "registry.k8s.io/**": {
+          "policies": [
+            {
+              "users": [
+                "cache"
+              ],
+              "actions": [
+                "read"
+              ]
+            }
+          ]
+        },
+        "home-ops/**": {
+          "anonymousPolicy": [
+            "read"
+          ],
+          "defaultPolicy": [
+            "read"
+          ]
+        },
+        "home-ops/manifests": {
+          "anonymousPolicy": [
+            "read"
+          ],
+          "defaultPolicy": [
+            "read"
+          ],
+          "policies": [
+            {
+              "users": [
+                "github:home-ops"
+              ],
+              "actions": [
+                "read",
+                "create",
+                "update"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "tls": {
+      "cert": "/etc/zot/tls/tls.crt",
+      "key": "/etc/zot/tls/tls.key"
+    }
+  },
+  "log": {
+    "level": "info"
+  },
+  "extensions": {
+    "sync": {
+      "enable": true,
+      "registries": [
+        {
+          "urls": [
+            "https://registry.rphilipsen.nl"
+          ],
+          "onDemand": false,
+          "pollInterval": "1m",
+          "maxRetries": 1,
+          "retryDelay": "5s",
+          "content": [
+            {
+              "prefix": "home-ops/manifests",
+              "tags": {
+                "regex": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+              }
+            }
+          ]
+        },
+        {
+          "urls": [
+            "https://registry-1.docker.io"
+          ],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [
+            {
+              "prefix": "**",
+              "destination": "/docker.io"
+            }
+          ]
+        },
+        {
+          "urls": [
+            "https://ghcr.io"
+          ],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [
+            {
+              "prefix": "**",
+              "destination": "/ghcr.io"
+            }
+          ]
+        },
+        {
+          "urls": [
+            "https://quay.io"
+          ],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [
+            {
+              "prefix": "**",
+              "destination": "/quay.io"
+            }
+          ]
+        },
+        {
+          "urls": [
+            "https://registry.k8s.io"
+          ],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [
+            {
+              "prefix": "**",
+              "destination": "/registry.k8s.io"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

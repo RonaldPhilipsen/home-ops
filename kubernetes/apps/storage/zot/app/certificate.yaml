@@ -1,0 +1,20 @@
+---
+# Zot serves TLS itself, so that Flux and the publish workflow do not need the gateway
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: zot-tls
+spec:
+  secretName: zot-tls
+  dnsNames:
+    - registry-cluster.rphilipsen.nl
+    - manifests.rphilipsen.nl
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-production

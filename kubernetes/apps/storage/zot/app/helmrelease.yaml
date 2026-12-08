@@ -1,0 +1,125 @@
+---
+# The second OCI registry. It and Zot on the NAS (see opentofu/) copy the versions
+# of home-ops/manifests from each other, so that one of them can be down.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: zot
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.3.0
+        digest: sha256:0e13b145656490310ada364d8eb708e5f4f6384c7deb60d3f5f0fa56950ff63a
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  maxHistory: 2
+  install:
+    remediation:
+      retries: 0
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 0
+  uninstall:
+    keepHistory: false
+
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 2000
+        runAsGroup: 2000
+        runAsNonRoot: true
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+
+    controllers:
+      zot:
+        type: statefulset
+        annotations:
+          reloader.stakater.com/auto: "true"
+        statefulset:
+          volumeClaimTemplates:
+            # A local disk is enough: the NAS has the manifests too, and Zot can
+            # download the cached images again
+            - name: data
+              accessMode: ReadWriteOnce
+              size: 100Gi
+              storageClass: local-hostpath
+              globalMounts:
+                - path: /var/lib/zot
+        pod:
+          nodeSelector:
+            kubernetes.io/hostname: k8s-neo-alpha
+        containers:
+          app:
+            image:
+              repository: ghcr.io/project-zot/zot
+              tag: v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030
+            probes:
+              liveness: &probe
+                enabled: true
+                type: TCP
+                port: &port 5000
+              readiness: *probe
+              startup:
+                enabled: true
+                type: TCP
+                port: *port
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 20m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+
+    service:
+      app:
+        forceRename: zot
+        controller: zot
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 172.16.21.92
+        ports:
+          https:
+            port: 443
+            targetPort: *port
+
+    persistence:
+      config:
+        type: configMap
+        name: zot-config
+        globalMounts:
+          - path: /etc/zot/config.json
+            subPath: config.json
+            readOnly: true
+      auth:
+        type: secret
+        name: zot-htpasswd
+        globalMounts:
+          - path: /etc/zot/auth
+            readOnly: true
+      tls:
+        type: secret
+        name: zot-tls
+        globalMounts:
+          - path: /etc/zot/tls
+            readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

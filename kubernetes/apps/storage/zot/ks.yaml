@@ -1,0 +1,51 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: zot
+  namespace: &namespace storage
+spec:
+  path: ./kubernetes/apps/storage/zot/app
+  dependsOn:
+    - name: democratic-csi
+      namespace: *namespace
+    - name: onepassword-connect
+      namespace: external-secrets
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: *namespace
+  wait: true
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: zot-route
+  namespace: &namespace storage
+spec:
+  path: ./kubernetes/apps/storage/zot/route
+  dependsOn:
+    - name: zot
+      namespace: *namespace
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: *namespace
+  # The login of the image cache must stay out of git
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: zot-cache-auth
+  wait: true
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m

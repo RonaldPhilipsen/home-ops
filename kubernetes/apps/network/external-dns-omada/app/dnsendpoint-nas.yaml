@@ -1,15 +1,29 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
-# The OCI registry that Flux syncs from runs on the NAS (see opentofu/). The
-# record must point at the NAS itself and not at a gateway, so that Flux can
-# fetch a fix when the gateway is broken. Pi-hole keeps the record (upsert-only)
-# when the cluster is down.
+# The two OCI registries: Zot on the NAS (see opentofu/) and Zot in the cluster (see
+# storage/zot). Flux must not need a gateway to fetch a fix, so manifests points at
+# the registries themselves. Pi-hole keeps the records (upsert-only) when the cluster
+# is down. Pi-hole runs on the NAS, so cloudflare-dns-private also publishes them in
+# the public zone. The nodes ask that zone when the NAS is down.
 ---
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:
   name: nas
+  labels:
+    dns.rphilipsen.nl/public: "true"
 spec:
   endpoints:
     - dnsName: "registry.rphilipsen.nl"
       recordType: A
       targets: ["172.16.20.7"]
+    - dnsName: "registry-cluster.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.21.92"]
+    # Flux reads the manifests from the one that answers
+    - dnsName: "manifests.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.20.7", "172.16.21.92"]
+    # The HTTPRoute of storage/zot on the internal gateway
+    - dnsName: "image-cache.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.21.31"]
