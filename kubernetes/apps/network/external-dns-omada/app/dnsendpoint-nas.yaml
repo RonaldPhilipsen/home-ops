@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
-# The OCI registry that Flux syncs from runs on the NAS (see nas/registry). The
+# The OCI registry that Flux syncs from runs on the NAS (see nas/). The
 # record must point at the NAS itself and not at a gateway, so that Flux can
 # fetch a fix when the gateway is broken. Pi-hole keeps the record (upsert-only)
 # when the cluster is down.
