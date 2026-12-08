@@ -137,7 +137,7 @@ tofu -chdir=host apply
 
 If you lost the state of `pihole`, but Pi-hole still has its lists, add `-var import_pihole=true` to the first `apply`. Make sure that the plan shows only imports. Do not use the import for a new Pi-hole, because it fails for a list that Pi-hole does not have.
 
-Renovate opens pull requests for new versions of Zot, Garage, Pi-hole and the OpenTofu providers. After you merge one, the cluster applies it. If the pull request changes `host`, pull `main` and apply `host` yourself. Run `init` first.
+Renovate opens pull requests for new versions of Zot, Garage, Pi-hole, certbot and the OpenTofu providers. After you merge one, the cluster applies it. If the pull request changes `host`, pull `main` and apply `host` yourself. Run `init` first.
 
 The name `registry.rphilipsen.nl` comes from `dnsendpoint-nas.yaml` in the cluster. If you build a new Pi-hole and a new cluster at the same time, add the record to Pi-hole by hand first.
 
