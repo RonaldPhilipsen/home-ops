@@ -189,12 +189,3 @@ jobs:
           for registry in ${REGISTRIES}; do
             flux tag artifact "oci://${registry}/${REPOSITORY}@${DIGEST}" --tag "${VERSION}"
           done
-
-      # Flux follows this tag on the NAS until it uses the versions. Only the NAS gets
-      # it, because the registries must not copy a tag that moves.
-      - name: Tag as latest on the NAS
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          set -euo pipefail
-          [[ " ${REGISTRIES} " != *" ${NAS} "* ]] || flux tag artifact "oci://${NAS}/${REPOSITORY}@${DIGEST}" --tag latest
