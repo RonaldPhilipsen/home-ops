@@ -67,7 +67,7 @@
           "defaultPolicy": ["read"],
           "policies": [
             {
-              "users": ["flux-publisher", "github:home-ops"],
+              "users": ["github:home-ops"],
               "actions": ["read", "create", "update"]
             }
           ]
