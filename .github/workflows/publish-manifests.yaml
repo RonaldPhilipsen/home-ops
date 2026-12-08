@@ -79,9 +79,8 @@ jobs:
             --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
             --certificate-identity="${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}"
 
-      # Flux still follows latest, which the NAS publishes. This tag is for the test
-      # of the signature. It moves only after the artifact has a valid signature.
-      - name: Tag as signed
+      # Flux follows this tag. Move it only after the artifact has a valid signature.
+      - name: Tag as latest
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: flux tag artifact "oci://${ARTIFACT}@${DIGEST}" --tag signed
+        run: flux tag artifact "oci://${ARTIFACT}@${DIGEST}" --tag latest
