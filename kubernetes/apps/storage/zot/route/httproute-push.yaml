@@ -1,0 +1,28 @@
+---
+# The publish workflow pushes the manifests here. The network policy of the Actions
+# runner lets it use only these paths of Zot. This route adds no login.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: registry-push
+  annotations:
+    # dnsendpoint-nas.yaml has the record, because it must also be in Cloudflare
+    external-dns.kubernetes.io/controller: none
+spec:
+  hostnames: ["registry-push.rphilipsen.nl"]
+  parentRefs:
+    - name: internal
+      namespace: kube-system
+      sectionName: https
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /v2/
+        - path:
+            type: PathPrefix
+            value: /v2/home-ops/manifests/
+      backendRefs:
+        - name: zot
+          port: 443

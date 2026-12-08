@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - ./backendtlspolicy.yaml
   - ./httproute.yaml
+  - ./httproute-push.yaml
