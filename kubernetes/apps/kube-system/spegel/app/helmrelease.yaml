@@ -26,8 +26,10 @@ spec:
       containerdSock: /run/containerd/containerd.sock
       # Talos reads containerd registry hosts from here, not /etc/containerd/certs.d.
       containerdRegistryConfigPath: /etc/cri/conf.d/hosts
-      # The image cache on the NAS. containerd asks it when no node has the image.
+      # The image caches on the NAS and in storage/zot. containerd asks them in this
+      # order when no node has the image.
       additionalMirrorTargets:
         - https://registry.rphilipsen.nl
+        - https://image-cache.rphilipsen.nl
     serviceMonitor:
       enabled: true
