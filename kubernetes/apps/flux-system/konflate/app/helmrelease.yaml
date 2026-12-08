@@ -17,6 +17,9 @@ spec:
   values:
     config:
       repo: github://RonaldPhilipsen/home-ops
+      # The only Flux entry point. From the repository root, konflate finds three
+      # clusters when Flux syncs from an OCIRepository.
+      clusterPath: kubernetes/flux/cluster
       prComments: true
       statusChecks: true
       publicUrl: "https://konflate.rphilipsen.nl"
