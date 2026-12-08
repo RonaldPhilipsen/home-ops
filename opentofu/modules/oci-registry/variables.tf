@@ -10,6 +10,13 @@ variable "sudo_password" {
   sensitive   = true
 }
 
+variable "oidc_client_secret" {
+  description = "Secret of the zot client in Authelia"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
 variable "arch" {
   description = "Architecture of the release binaries"
   type        = string

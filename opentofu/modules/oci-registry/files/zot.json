@@ -22,10 +22,22 @@
   "http": {
     "address": "127.0.0.1",
     "port": "5000",
+    "externalUrl": "https://registry.rphilipsen.nl",
     "realm": "registry",
     "auth": {
       "htpasswd": { "path": "/etc/zot/htpasswd" },
-      "failDelay": 2
+      "failDelay": 2,
+      "apikey": true,
+      "openid": {
+        "providers": {
+          "oidc": {
+            "name": "Authelia",
+            "issuer": "https://auth.rphilipsen.nl",
+            "credentialsFile": "/etc/zot/oidc-credentials.json",
+            "scopes": ["openid", "profile", "email", "groups"]
+          }
+        }
+      }
     },
     "accessControl": {
       "repositories": {
@@ -42,6 +54,7 @@
       },
       "adminPolicy": {
         "users": ["admin"],
+        "groups": ["lldap_admin"],
         "actions": ["read", "create", "update", "delete"]
       }
     }

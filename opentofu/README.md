@@ -72,7 +72,13 @@ tofu apply -replace=module.oci_registry.terraform_data.install
 
 ## Log in to the web page
 
-Reading needs no login. For full access, create the `admin` user on the NAS, and then restart Zot:
+Reading needs no login. For full access, open `https://registry.rphilipsen.nl` and sign in with Authelia. Members of the `lldap_admin` group are administrators. Other users can only read.
+
+Command-line clients cannot use the Authelia login. Create an API key on the web page after you sign in. Then run `docker login registry.rphilipsen.nl` with your email address as the username and the key as the password.
+
+The `password` field of the `zot` item in the `Kubernetes` vault holds the client secret. Authelia and Zot both use it. OpenTofu does not detect a new secret. If you change it, install the registry again with the command in "Repair manual changes".
+
+Authelia runs in the cluster. If the cluster is down, use a local `admin` user. Create it on the NAS before you need it, and then restart Zot:
 
 ```sh
 sudo htpasswd -B /etc/zot/htpasswd admin

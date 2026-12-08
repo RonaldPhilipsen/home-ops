@@ -7,6 +7,12 @@ ephemeral "onepassword_item" "pihole" {
   title = "pihole"
 }
 
+# In the Kubernetes vault, because Authelia needs the same client secret
+ephemeral "onepassword_item" "zot" {
+  vault = "Kubernetes"
+  title = "zot"
+}
+
 # Not in the Kubernetes vault, because the cluster can read that vault
 ephemeral "onepassword_item" "nas" {
   vault = "Personal"
