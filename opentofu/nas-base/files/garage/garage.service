@@ -1,0 +1,26 @@
+[Unit]
+Description=Garage Data Store
+After=network-online.target
+Wants=network-online.target
+# /var/lib/garage/data and /var/lib/garage/meta are links to /exports/data/garage
+RequiresMountsFor=/exports/data
+
+[Service]
+User=garage
+Group=garage
+Environment='RUST_LOG=garage=info' 'RUST_BACKTRACE=1'
+ExecStart=/usr/local/bin/garage server
+Restart=on-failure
+RestartSec=5
+StateDirectory=garage
+LimitNOFILE=42000
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/exports/data/garage
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

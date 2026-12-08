@@ -26,7 +26,7 @@ Zot has no credentials for the original registries, so the cache holds only publ
 
 ## nginx
 
-`nas-base` is a separate OpenTofu root for the parts of the NAS that need root. It makes all of nginx run as the user `nginx`. To apply it, prepare your workstation as in "Secrets and state", and then run these commands:
+`nas-base` is a separate OpenTofu root for the parts of the NAS that need root. It makes all of nginx run as the user `nginx`, and Garage as the user `garage`. To apply it, prepare your workstation as in "Secrets and state", and then run these commands:
 
 ```sh
 cd opentofu/nas-base
@@ -39,6 +39,14 @@ The script compares the answers of all sites before and after the change. If the
 Only root can read the certificates of certbot. After each renewal, a certbot hook copies them to `/etc/nginx/tls` and reloads nginx. A new site must use the paths in that directory.
 
 To test a changed site, run `sudo systemctl reload nginx`. The service tests the sites first, and it keeps the old ones if the test fails. `nas-base` does not manage the other sites yet, only their certificate paths.
+
+## Garage
+
+`nas-base` manages the systemd unit of Garage and the owner of its files. It does not manage the Garage version or `/etc/garage.toml`, only the permissions of that file.
+
+The NAS is one of three Garage nodes, and the other two are pods in the cluster. The script stops before any change if a node is not healthy. If Garage is not healthy after the restart, it restores the previous unit.
+
+Only root and `garage` can read `/etc/garage.toml`, because it holds secrets. To use the command line, run `sudo -u garage garage status`.
 
 ## Pi-hole
 
