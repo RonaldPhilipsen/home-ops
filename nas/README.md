@@ -24,7 +24,7 @@ tofu apply
 set --erase SUDO_PASSWORD
 ```
 
-Before the first install, the plan warns that the NAS differs from the repository. This is normal.
+The first plan shows the warning `Check block assertion known after apply`. This is normal, because OpenTofu can compare the NAS only after the install.
 
 To update Zot or the Flux CLI, change the version and the checksum in `main.tf`, and then apply again.
 
