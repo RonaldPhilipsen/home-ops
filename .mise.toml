@@ -25,6 +25,7 @@ TALOS_DIR = "{{config_root}}/talos"
 "github:cloudnative-pg/cloudnative-pg" = { version = "1.30.2", asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz", bin = "kubectl-cnpg" }
 "aqua:siderolabs/talos" = "1.14.7"
 "aqua:opentofu/opentofu" = "1.13.11"
+"aqua:terraform-linters/tflint" = "0.66.0"
 "aqua:nklmilojevic/sofka" = "0.42.2"
 "aqua:yannh/kubeconform" = "0.8.0"
 cosign = "latest"
