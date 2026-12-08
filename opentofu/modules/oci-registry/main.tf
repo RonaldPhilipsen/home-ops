@@ -38,16 +38,15 @@ resource "terraform_data" "install" {
     # The secrets are sensitive, so OpenTofu hides the output of deploy.sh. If the
     # script fails, the error still shows the output. Never print a secret there.
     environment = {
-      SUDO_PASSWORD           = var.sudo_password
-      ZOT_OIDC_CLIENT_SECRET  = var.oidc_client_secret
-      GITHUB_ACTIONS_PASSWORD = var.github_actions_password
-      NAS_HOST                = var.host
-      FILES                   = local.files
-      ARCH                    = var.arch
-      ZOT_VERSION             = var.zot.version
-      ZOT_SHA256              = var.zot.sha256
-      FLUX_VERSION            = var.flux.version
-      FLUX_SHA256             = var.flux.sha256
+      SUDO_PASSWORD          = var.sudo_password
+      ZOT_OIDC_CLIENT_SECRET = var.oidc_client_secret
+      NAS_HOST               = var.host
+      FILES                  = local.files
+      ARCH                   = var.arch
+      ZOT_VERSION            = var.zot.version
+      ZOT_SHA256             = var.zot.sha256
+      FLUX_VERSION           = var.flux.version
+      FLUX_SHA256            = var.flux.sha256
     }
   }
 }
