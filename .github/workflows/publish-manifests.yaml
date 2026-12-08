@@ -68,7 +68,6 @@ jobs:
             --path="${tree}" \
             --source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" \
             --revision="main@sha1:${GITHUB_SHA}" \
-            --reproducible \
             --output=json | jq -er .digest)
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
 
