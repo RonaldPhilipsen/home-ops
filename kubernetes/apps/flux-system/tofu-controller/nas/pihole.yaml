@@ -5,7 +5,7 @@ kind: Terraform
 metadata:
   name: pihole
 spec:
-  planOnly: true
+  approvePlan: auto
   storeReadablePlan: human
   interval: 1h
   retryInterval: 15m

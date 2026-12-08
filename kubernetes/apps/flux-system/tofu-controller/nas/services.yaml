@@ -6,7 +6,7 @@ kind: Terraform
 metadata:
   name: services
 spec:
-  planOnly: true
+  approvePlan: auto
   storeReadablePlan: human
   interval: 1h
   # A failed run restarts services on the NAS, so do not repeat it quickly
