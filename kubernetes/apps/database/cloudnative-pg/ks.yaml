@@ -15,7 +15,7 @@ spec:
   path: ./kubernetes/apps/database/cloudnative-pg/operator
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   targetNamespace: *namespace
@@ -42,7 +42,7 @@ spec:
   path: ./kubernetes/apps/database/cloudnative-pg/barman
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   wait: true
@@ -68,7 +68,7 @@ spec:
   path: ./kubernetes/apps/database/cloudnative-pg/cluster
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   targetNamespace: *namespace

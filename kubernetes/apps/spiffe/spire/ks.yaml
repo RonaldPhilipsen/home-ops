@@ -10,7 +10,7 @@ spec:
   path: ./kubernetes/apps/spiffe/spire/app
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   targetNamespace: spiffe

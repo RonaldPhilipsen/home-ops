@@ -26,7 +26,7 @@ spec:
       NAMESPACE: media
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   wait: true

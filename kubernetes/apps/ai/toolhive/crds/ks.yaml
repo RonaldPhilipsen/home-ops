@@ -10,7 +10,7 @@ spec:
   path: ./kubernetes/apps/ai/toolhive/crds
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   wait: true

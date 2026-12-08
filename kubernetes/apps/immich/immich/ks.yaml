@@ -18,7 +18,7 @@ spec:
   path: ./kubernetes/apps/immich/immich/app
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   wait: true
@@ -43,7 +43,7 @@ spec:
   path: ./kubernetes/apps/immich/immich/db
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   wait: true

@@ -38,9 +38,10 @@ spec:
         - helm-controller
         - notification-controller
       sync:
-        kind: GitRepository
-        url: "https://github.com/RonaldPhilipsen/home-ops.git"
-        ref: "refs/heads/main"
+        kind: OCIRepository
+        # The NAS publishes main here every minute, see opentofu/
+        url: "oci://registry.rphilipsen.nl/home-ops/manifests"
+        ref: "latest"
         path: kubernetes/flux/cluster
       commonMetadata:
         labels:

@@ -12,7 +12,7 @@ spec:
   prune: false
   retryInterval: 2m
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   # Flux repositories under this need flux-system hardcoded as namespace for Renovate lookups
@@ -35,7 +35,7 @@ spec:
   prune: false
   retryInterval: 2m
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   timeout: 5m

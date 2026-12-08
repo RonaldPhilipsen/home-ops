@@ -13,7 +13,7 @@ spec:
   path: ./kubernetes/apps/observability/opentelemetry/operator
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   targetNamespace: *namespace
@@ -36,7 +36,7 @@ spec:
   path: ./kubernetes/apps/observability/opentelemetry/collector
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   targetNamespace: *namespace
