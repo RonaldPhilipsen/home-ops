@@ -12,7 +12,7 @@
           "repositories": ["home-ops/manifests"],
           "deleteUntagged": true,
           "keepTags": [
-            { "patterns": ["^latest$"] },
+            { "patterns": ["^latest$", "^signed$"] },
             { "patterns": ["^[0-9a-f]{40}$"], "mostRecentlyPushedCount": 100 }
           ]
         }
@@ -43,10 +43,14 @@
       "repositories": {
         "home-ops/**": {
           "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"]
+        },
+        "home-ops/manifests": {
+          "anonymousPolicy": ["read"],
           "defaultPolicy": ["read"],
           "policies": [
             {
-              "users": ["flux-publisher"],
+              "users": ["flux-publisher", "github-actions"],
               "actions": ["read", "create", "update"]
             }
           ]

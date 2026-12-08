@@ -4,11 +4,11 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. It man
 
 ## Registry and publisher
 
-Zot is the registry. It listens on 127.0.0.1:5000, and nginx serves it as `https://registry.rphilipsen.nl`. Everyone on the LAN can read `home-ops/**`, because the Git repository is public. Only the `flux-publisher` user can write there.
+Zot is the registry. It listens on 127.0.0.1:5000, and nginx serves it as `https://registry.rphilipsen.nl`. Everyone on the LAN can read `home-ops/**`, because the Git repository is public. Only the `flux-publisher` and `github-actions` users can write, and only to `home-ops/manifests`.
 
 A systemd timer runs `flux-publish` every minute. If `main` on GitHub has a new commit, the script pushes the `kubernetes/` directory to `home-ops/manifests`. It tags the artifact with the commit hash, and then it moves the `latest` tag. The registry keeps the 100 newest commits.
 
-The NAS fetches from GitHub, and GitHub Actions does not push to the NAS. The Actions runner executes code from public pull requests, so its network policy blocks the LAN. Do not open that policy for this registry.
+GitHub Actions can push to port 8443 as the `github-actions` user. The Actions runner also executes code from public pull requests, so nginx serves only `home-ops/manifests` on that port. The network policy of the runner blocks all other ports on the NAS and the rest of the LAN.
 
 OpenTofu copies the files to the NAS with your SSH client and runs `install.sh` there with sudo. The publisher password is created on the NAS and stays there.
 
@@ -35,6 +35,8 @@ Prepare your workstation once:
 2. Set `OP_ACCOUNT` to the ID of your account. In fish, run `set -Ux OP_ACCOUNT (op account list --format json | jq -r '.[0].account_uuid')`.
 
 Create a login item with the name `nas` in the `Personal` vault, and store your sudo password for the NAS in its `password` field. Do not put it in the `Kubernetes` vault, because the cluster can read that vault.
+
+Create a login item with the name `zot-github-actions` in the `Personal` vault, with a generated password. GitHub needs the same password as the secret `REGISTRY_PASSWORD` in the environment `registry`. Only the `main` branch can use that environment. If you change the password, also install the registry again with the command in "Repair manual changes".
 
 The state is a local file, and Git ignores it. If you lose it, do the first install again. The registry keeps its password and its artifacts, and OpenTofu adopts the Pi-hole settings.
 
