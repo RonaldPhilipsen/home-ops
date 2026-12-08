@@ -8,7 +8,8 @@ metadata:
 spec:
   interval: 1h
   path: ./kubernetes/flux/meta
-  prune: true
+  # Temporary: keep everything while Flux moves to the OCI source (#3348)
+  prune: false
   retryInterval: 2m
   sourceRef:
     kind: OCIRepository
@@ -30,7 +31,8 @@ spec:
       namespace: flux-system
   interval: 1h
   path: ./kubernetes/apps
-  prune: true
+  # Temporary: keep everything while Flux moves to the OCI source (#3348)
+  prune: false
   retryInterval: 2m
   sourceRef:
     kind: OCIRepository
