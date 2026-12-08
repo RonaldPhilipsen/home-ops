@@ -67,6 +67,17 @@ module "garage" {
   depends_on = [module.zot]
 }
 
+# Last, because it restarts services that the other modules install
+module "log2ram" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/log2ram"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.garage]
+}
+
 moved {
   from = terraform_data.nginx
   to   = module.nginx.terraform_data.install

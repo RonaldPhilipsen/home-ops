@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each s
 
 | Directory | Content | Access to the NAS |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 
@@ -74,6 +74,12 @@ certbot runs as the user `certbot`. The timer of Debian starts it twice a day, a
 certbot proves the ownership of a name with a DNS record at Cloudflare. It uses `CLOUDFLARE_DNS_TOKEN` from the item `cloudflare` in the `Kubernetes` vault. Debian updates certbot.
 
 To see the last run, use `systemctl status certbot` on the NAS. Do not run `certbot` as root, because it then uses other directories.
+
+## Logs
+
+log2ram keeps `/var/log` in memory, because frequent writes wear out the eMMC. It copies the logs to the eMMC each night and at shutdown. After a power failure, the logs since the last copy are lost.
+
+The limit is 512 MB. If `/var/log` is larger, log2ram does not start at the next boot, and the logs go directly to the eMMC. Compressed copies of old logs are in `/mnt/storage/old-logs`.
 
 ## Garage
 

@@ -44,14 +44,12 @@ While the NAS is down, the cluster cannot get new manifests, NFS files or S3 obj
 
 3. Make sure that your own user exists and can use `sudo` with a password.
 4. If the password is new, change it in the item `nas` in the `Personal` vault of 1Password.
-5. Install the packages. log2ram keeps the logs in memory, because frequent writes wear out the eMMC.
+5. Install the packages:
 
     ```sh
-    sudo wget -O /usr/share/keyrings/azlux-archive-keyring.gpg https://azlux.fr/repo.gpg
-    echo "deb [signed-by=/usr/share/keyrings/azlux-archive-keyring.gpg] http://packages.azlux.fr/debian/ trixie main" | sudo tee /etc/apt/sources.list.d/azlux.list
     sudo apt update
     sudo apt full-upgrade
-    sudo apt install nfs-kernel-server rpcbind mdadm btrfs-progs log2ram nginx curl jq sudo dnsutils unattended-upgrades
+    sudo apt install nfs-kernel-server rpcbind mdadm btrfs-progs rsyslog nginx curl jq sudo dnsutils unattended-upgrades
     ```
 
 ### Set the address
@@ -188,7 +186,7 @@ After the installation, run `sudo pihole -g` on the NAS to download the block li
 
 ### Make sure that the NAS operates
 
-1. On the NAS, run `systemctl --failed`. The list must be empty.
+1. On the NAS, run `systemctl --failed`. The list must be empty, except for `lightdm`. The NAS does not need this graphical login screen.
 2. On your workstation, run `dig @172.16.20.7 registry.rphilipsen.nl +short`. The answer must be `172.16.20.7`.
 3. Run `curl -I https://registry.rphilipsen.nl/v2/`. The status must be 200.
 4. On the NAS, run `garage status`. If the cluster operates, the list must show three healthy nodes.
