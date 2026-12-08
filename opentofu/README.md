@@ -27,7 +27,12 @@ The provider has its own default for each DNS setting that `pihole_config_dns` d
 
 ## Secrets and state
 
-`op run` reads the secrets from 1Password and gives them to OpenTofu as environment variables. `op.env` holds only the references. The secrets are not in the plan or the state.
+The 1Password provider reads the secrets from the 1Password desktop app each time you run OpenTofu. They are ephemeral values, so they are not in the plan or the state. `onepassword.tf` names the items.
+
+Prepare your workstation once:
+
+1. In the 1Password app, open Settings > Developer, and turn on "Integrate with 1Password SDKs".
+2. Set `OP_ACCOUNT` to the ID of your account. In fish, run `set -Ux OP_ACCOUNT (op account list --format json | jq -r '.[0].account_uuid')`.
 
 Create a login item with the name `nas` in the `Personal` vault, and store your sudo password for the NAS in its `password` field. Do not put it in the `Kubernetes` vault, because the cluster can read that vault.
 
@@ -35,12 +40,12 @@ The state is a local file, and Git ignores it. If you lose it, do the first inst
 
 ## Install or update
 
-You need `jq`, the 1Password CLI, and an SSH key that the NAS accepts. For the first install, run these commands:
+You need `jq`, the 1Password desktop app, and an SSH key that the NAS accepts. For the first install, run these commands:
 
 ```sh
 cd opentofu
 tofu init
-op run --env-file=op.env -- tofu apply -var import_pihole=true
+tofu apply -var import_pihole=true
 ```
 
 Make sure that the plan shows no changes to Pi-hole, only imports. The first plan also shows the warning `Check block assertion known after apply`. This is normal, because OpenTofu can compare the NAS only after the install.
@@ -48,7 +53,7 @@ Make sure that the plan shows no changes to Pi-hole, only imports. The first pla
 For later changes, leave out the import, because it fails for a list that Pi-hole does not have yet:
 
 ```sh
-op run --env-file=op.env -- tofu apply
+tofu apply
 ```
 
 To update Zot or the Flux CLI, change the version and the checksum in `main.tf`, and then apply again.
@@ -62,7 +67,7 @@ The name `registry.rphilipsen.nl` comes from `dnsendpoint-nas.yaml` in the clust
 For the registry, each plan compares the installed files and services with this directory. If they differ, the plan shows a warning with the names. To install the registry again, run this command:
 
 ```sh
-op run --env-file=op.env -- tofu apply -replace=module.oci_registry.terraform_data.install
+tofu apply -replace=module.oci_registry.terraform_data.install
 ```
 
 ## Log in to the web page

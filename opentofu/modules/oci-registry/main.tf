@@ -35,16 +35,17 @@ resource "terraform_data" "install" {
   provisioner "local-exec" {
     command = "${path.module}/deploy.sh"
 
-    # deploy.sh also reads SUDO_PASSWORD from the environment of tofu. It is not
-    # a variable, so it is never in the plan or the state.
+    # A sensitive value here hides all output of the installer. deploy.sh never
+    # prints the password, and the value stays ephemeral.
     environment = {
-      NAS_HOST     = var.host
-      FILES        = local.files
-      ARCH         = var.arch
-      ZOT_VERSION  = var.zot.version
-      ZOT_SHA256   = var.zot.sha256
-      FLUX_VERSION = var.flux.version
-      FLUX_SHA256  = var.flux.sha256
+      SUDO_PASSWORD = nonsensitive(var.sudo_password)
+      NAS_HOST      = var.host
+      FILES         = local.files
+      ARCH          = var.arch
+      ZOT_VERSION   = var.zot.version
+      ZOT_SHA256    = var.zot.sha256
+      FLUX_VERSION  = var.flux.version
+      FLUX_SHA256   = var.flux.sha256
     }
   }
 }

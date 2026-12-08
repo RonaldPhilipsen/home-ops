@@ -3,6 +3,13 @@ variable "host" {
   type        = string
 }
 
+variable "sudo_password" {
+  description = "Sudo password of the SSH user on the host"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
 variable "arch" {
   description = "Architecture of the release binaries"
   type        = string

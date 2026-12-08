@@ -5,7 +5,7 @@ variable "nas_host" {
 }
 
 variable "pihole_url" {
-  description = "Base URL of Pi-hole. The password comes from PIHOLE_PASSWORD."
+  description = "Base URL of Pi-hole."
   type        = string
   default     = "https://pihole.rphilipsen.nl"
 }

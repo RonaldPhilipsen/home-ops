@@ -1,7 +1,8 @@
 module "oci_registry" {
   source = "./modules/oci-registry"
 
-  host = var.nas_host
+  host          = var.nas_host
+  sudo_password = ephemeral.onepassword_item.nas.password
 
   zot = {
     version = "2.1.24"

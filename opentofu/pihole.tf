@@ -3,7 +3,8 @@
 # change kubernetes/apps/network/blocky/app/resources/config.yml.
 
 provider "pihole" {
-  url = var.pihole_url
+  url      = var.pihole_url
+  password = local.pihole_fields["PIHOLE_PASSWORD"]
 }
 
 locals {
