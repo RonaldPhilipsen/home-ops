@@ -4,18 +4,15 @@ locals {
   # Installed path => source file. The check block compares these.
   installed = {
     "/etc/zot/config.json"                              = "zot.json"
-    "/etc/zot/cache.json"                               = "zot-cache.json"
     "/etc/systemd/system/zot.service"                   = "zot.service"
-    "/etc/systemd/system/zot-cache.service"             = "zot-cache.service"
     "/etc/nginx/sites-available/registry.rphilipsen.nl" = "registry.rphilipsen.nl.conf"
   }
 
   expected = merge(
     { for path, file in local.installed : path => filesha256("${local.files}/${file}") },
     {
-      "/usr/local/bin/zot"     = var.zot.sha256
-      "unit:zot.service"       = "active"
-      "unit:zot-cache.service" = "active"
+      "/usr/local/bin/zot" = var.zot.sha256
+      "unit:zot.service"   = "active"
     },
   )
 }

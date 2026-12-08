@@ -15,6 +15,13 @@
             { "patterns": ["^latest$"] },
             { "patterns": ["^[0-9a-f]{40}$"], "mostRecentlyPushedCount": 100 }
           ]
+        },
+        {
+          "repositories": ["docker.io/**", "ghcr.io/**", "quay.io/**", "registry.k8s.io/**"],
+          "deleteReferrers": true,
+          "deleteUntagged": true,
+          "keepTags": [{ "patterns": [".*"], "pulledWithin": "2160h" }],
+          "keepUntagged": { "pulledWithin": "2160h" }
         }
       ]
     }
@@ -24,6 +31,8 @@
     "port": "5000",
     "externalUrl": "https://registry.rphilipsen.nl",
     "realm": "registry",
+    "compat": ["docker2s2"],
+    "writeTimeout": "30m",
     "auth": {
       "htpasswd": { "path": "/etc/zot/htpasswd" },
       "failDelay": 2,
@@ -58,6 +67,22 @@
     },
     "accessControl": {
       "repositories": {
+        "docker.io/**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"]
+        },
+        "ghcr.io/**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"]
+        },
+        "quay.io/**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"]
+        },
+        "registry.k8s.io/**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"]
+        },
         "home-ops/**": {
           "anonymousPolicy": ["read"],
           "defaultPolicy": ["read"]
@@ -86,6 +111,43 @@
       "enable": true,
       "cve": { "updateInterval": "24h" }
     },
-    "ui": { "enable": true }
+    "ui": { "enable": true },
+    "sync": {
+      "enable": true,
+      "registries": [
+        {
+          "urls": ["https://registry-1.docker.io"],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [{ "prefix": "**", "destination": "/docker.io" }]
+        },
+        {
+          "urls": ["https://ghcr.io"],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [{ "prefix": "**", "destination": "/ghcr.io" }]
+        },
+        {
+          "urls": ["https://quay.io"],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [{ "prefix": "**", "destination": "/quay.io" }]
+        },
+        {
+          "urls": ["https://registry.k8s.io"],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [{ "prefix": "**", "destination": "/registry.k8s.io" }]
+        }
+      ]
+    }
   }
 }

@@ -34,14 +34,13 @@ if [[ -d /var/lib/zot && ! -d /mnt/storage/zot ]]; then
     cp -a /var/lib/zot /mnt/storage/zot.tmp
     mv -T /mnt/storage/zot.tmp /mnt/storage/zot
 fi
-install -d -m 0750 -o zot -g zot /mnt/storage/zot /mnt/storage/zot-cache
+install -d -m 0750 -o zot -g zot /mnt/storage/zot
 
 install -m 0755 "${tmp}/zot" /usr/local/bin/
 install -d -m 0755 /etc/zot
 # deploy.sh creates this file from 1Password
 install -m 0640 -o root -g zot oidc-credentials.json /etc/zot/oidc-credentials.json
 install -m 0644 zot.json /etc/zot/config.json
-install -m 0644 zot-cache.json /etc/zot/cache.json
 
 # Earlier versions published the manifests from the NAS. The timer file goes last,
 # so that an interrupted cleanup starts again.
@@ -59,13 +58,12 @@ touch /etc/zot/htpasswd
 chown root:zot /etc/zot/htpasswd
 chmod 0640 /etc/zot/htpasswd
 
-install -m 0644 zot.service zot-cache.service /etc/systemd/system/
+install -m 0644 zot.service /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable zot.service zot-cache.service
-systemctl restart zot.service zot-cache.service
-# Any HTTP answer means that the registry and the cache listen
+systemctl enable zot.service
+systemctl restart zot.service
+# Any HTTP answer means that the registry listens
 curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:5000/v2/
-curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:5001/v2/
 # The registry now runs from the data disk
 rm -rf /var/lib/zot
 
@@ -73,5 +71,14 @@ install -m 0644 registry.rphilipsen.nl.conf /etc/nginx/sites-available/registry.
 ln -sfn ../sites-available/registry.rphilipsen.nl /etc/nginx/sites-enabled/registry.rphilipsen.nl
 nginx -t
 systemctl reload nginx
+
+# Earlier versions ran the image cache as a second service. The registry downloads
+# the images again. The unit file goes last, so that an interrupted cleanup starts again.
+if [[ -f /etc/systemd/system/zot-cache.service ]]; then
+    systemctl disable --now zot-cache.service
+    rm -rf /mnt/storage/zot-cache
+    rm -f /etc/zot/cache.json /etc/systemd/system/zot-cache.service
+    systemctl daemon-reload
+fi
 
 echo "registry is running"
