@@ -166,6 +166,28 @@ sudo htpasswd -B /etc/zot/htpasswd admin
 sudo systemctl restart zot
 ```
 
+## Maintenance of the NAS
+
+If the workflow publishes while the NAS is off, the NAS returns with an older version. Until it copies the new version, Flux can apply the old one and delete apps that you added. Before you turn the NAS on, stop Flux from reading new versions:
+
+```sh
+kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite
+flux suspend source oci flux-system
+```
+
+Turn the NAS on. Wait until this command shows the newest version:
+
+```sh
+curl -s https://registry.rphilipsen.nl/v2/home-ops/manifests/tags/list | jq -r '.tags[]' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1
+```
+
+Then continue:
+
+```sh
+flux resume source oci flux-system
+kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=enabled --overwrite
+```
+
 ## Publish when GitHub is down
 
 Flux accepts only artifacts that the workflow signed. Turn off this check first:
@@ -184,13 +206,14 @@ repository=oci://registry.rphilipsen.nl/home-ops/manifests
 git tag "v$version"
 tree=$(mktemp -d)
 git archive HEAD kubernetes opentofu | tar -x -C "$tree"
+chmod -R u=rwX,go=rX,g-s "$tree"
 flux push artifact "$repository:$commit" --path="$tree" \
     --source=https://github.com/RonaldPhilipsen/home-ops.git --revision="main@sha1:$commit" \
     --annotations="org.opencontainers.image.created=$(git show -s --format=%cI HEAD)"
 flux tag artifact "$repository:$commit" --tag "$version"
 ```
 
-The Zot in the cluster copies the version. Do not leave out the date, because the workflow must later get the same digest.
+The Zot in the cluster copies the version. Do not leave out `chmod` or the date, because the workflow must later get the same digest.
 
 When GitHub is available again, push the Git tag first. Then push the same commits, without a squash or a rebase. The workflow finds the tag, and it adds the signature to the version. Then turn the check on again:
 
