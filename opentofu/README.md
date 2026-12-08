@@ -5,12 +5,12 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each s
 | Directory | Content | Access to the NAS |
 | --- | --- | --- |
 | `host` | Users, sudo rules, systemd units, `nginx.conf`, directories | Your SSH user and your sudo password |
-| `services` | Zot and Garage with their configuration, the nginx sites, updates of Pi-hole | SSH user `tofu` |
+| `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 
 ## The user tofu
 
-`services` logs in to the NAS as `tofu`. This user owns only the files that `services` installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, and the files in `/etc/zot`, `/etc/garage` and `/etc/nginx/sites-enabled`. It can run four commands as root, see `host/files/tofu/sudoers`.
+`services` logs in to the NAS as `tofu`. This user owns only the files that `services` installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, and the files in `/etc/zot`, `/etc/garage`, `/etc/certbot` and `/etc/nginx/sites-enabled`. It can run five commands as root, see `host/files/tofu/sudoers`.
 
 Never run the binaries of Zot or Garage as root, because `tofu` can replace them. The command `garage` on the NAS always runs as the user `garage`, also with sudo. Also never run `nginx -t` as root, because it opens the files that the sites name.
 
@@ -40,9 +40,17 @@ Zot has no credentials for the original registries, so the cache holds only publ
 
 The sites are in `services/files/nginx`. A deployment deletes all other sites. All of nginx runs as the user `nginx`.
 
-Only root can read the certificates of certbot. After each renewal, a certbot hook copies them to `/etc/nginx/tls` and reloads nginx. A new site must use the paths in that directory.
-
 The service tests the sites at each reload, and it keeps the old ones if the test fails.
+
+## Certificates
+
+Each site has its own certificate and its own key from Let's Encrypt. The name of a file in `services/files/nginx` is also the name in the certificate. If you add a site, `services` requests its certificate before it installs the site. The site must use the files in `/etc/nginx/tls/<name of the site>`.
+
+certbot runs as the user `certbot`. The timer of Debian starts it twice a day, and it renews a certificate that is almost expired. Then it copies the certificates to `/etc/nginx/tls`, and systemd reloads nginx. If one renewal fails, the other sites still get their certificates, and `certbot.service` fails.
+
+certbot proves the ownership of a name with a DNS record at Cloudflare. It uses `CLOUDFLARE_DNS_TOKEN` from the item `cloudflare` in the `Kubernetes` vault. Debian updates certbot.
+
+To see the last run, use `systemctl status certbot` on the NAS. Do not run `certbot` as root, because it then uses other directories.
 
 ## Garage
 
@@ -74,11 +82,11 @@ The secrets come from 1Password, and they are not in the plan or the state. Prep
 
 `host` reads your sudo password from the `password` field of the login item `nas` in the `Personal` vault. Do not put it in the `Kubernetes` vault, because the cluster can read that vault. The SSH key of `tofu` is the item `nas-tofu` in the `Kubernetes` vault.
 
-The state is a local file in each directory, and Git ignores it. If you lose the state of `host` or `services`, apply again. The services keep their data. If you lose the state of `pihole`, import the settings again.
+The state is a local file in each directory, and Git ignores it. If you lose the state of `host` or `services`, apply again. The services keep their data. If you lose the state of `pihole`, follow "Install or update".
 
 ## Install or update
 
-For a new NAS, apply the directories in this order. For a later change, apply only the directory that changed. The script `workstation.sh` gets the secrets for `services` and `pihole`.
+For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change, apply only the directory that changed. The script `workstation.sh` gets the secrets for `services` and `pihole`.
 
 ```sh
 cd opentofu
@@ -87,10 +95,10 @@ tofu -chdir=host apply
 ./workstation.sh services init
 ./workstation.sh services apply
 ./workstation.sh pihole init
-./workstation.sh pihole apply -var import_pihole=true
+./workstation.sh pihole apply
 ```
 
-Make sure that the first plan of `pihole` shows only imports. For later changes, leave out the import, because it fails for a list that Pi-hole does not have yet.
+If you lost the state of `pihole`, but Pi-hole still has its lists, add `-var import_pihole=true` to the first `apply`. Make sure that the plan shows only imports. Do not use the import for a new Pi-hole, because it fails for a list that Pi-hole does not have.
 
 Renovate opens pull requests for new versions of Zot, Garage, Pi-hole and the OpenTofu providers. After you merge one, pull `main` and apply again. If the pull request changes a provider, run `init` first.
 
