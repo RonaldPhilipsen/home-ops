@@ -21,7 +21,7 @@ spec:
       app.kubernetes.io/name: *app
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   wait: true

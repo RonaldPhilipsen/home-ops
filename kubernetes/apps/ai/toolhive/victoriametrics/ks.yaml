@@ -13,7 +13,7 @@ spec:
   path: ./kubernetes/apps/ai/toolhive/victoriametrics
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   wait: true

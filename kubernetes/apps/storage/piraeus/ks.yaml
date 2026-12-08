@@ -12,7 +12,7 @@ spec:
   path: ./kubernetes/apps/storage/piraeus/operator
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   wait: true
@@ -35,7 +35,7 @@ spec:
   path: ./kubernetes/apps/storage/piraeus/cluster
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   wait: true

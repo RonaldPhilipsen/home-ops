@@ -15,7 +15,7 @@ spec:
   path: ./kubernetes/apps/jellyfin/jellyfin/app
   prune: true
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
     namespace: flux-system
   targetNamespace: jellyfin
