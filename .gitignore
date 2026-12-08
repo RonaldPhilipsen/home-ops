@@ -24,3 +24,8 @@ Thumbs.db
 talos/clusterconfig/k8s-neo-beta.yaml
 talos/clusterconfig/k8s-neo-charlie.yaml
 talos/clusterconfig/k8s-neo-alpha.yaml
+# OpenTofu
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
