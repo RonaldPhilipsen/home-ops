@@ -8,6 +8,22 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each s
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 
+## Runs in the cluster
+
+tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/flux-system/tofu-controller`. It reads `services` and `pihole` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password.
+
+Both resources are in plan-only mode now. The controller makes a plan, but it changes nothing. Until you turn on apply, use your workstation as described in "Install or update". To read the plans, run these commands:
+
+```sh
+kubectl -n flux-system get terraforms
+kubectl -n flux-system get configmap tfplan-default-services -o jsonpath='{.data.tfplan}'
+kubectl -n flux-system get configmap tfplan-default-pihole -o jsonpath='{.data.tfplan}'
+```
+
+The controller has its own state in the cluster, and it starts empty. The first plan of `services` creates all modules. An apply of that plan installs the same files again and restarts Zot and Garage. The first plan of `pihole` must show only imports.
+
+Do not use your workstation for `services` or `pihole` after you turn on apply in the cluster. The two states do not know about each other.
+
 ## The user tofu
 
 `services` logs in to the NAS as `tofu`. This user owns only the files that `services` installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, and the files in `/etc/zot`, `/etc/garage`, `/etc/certbot` and `/etc/nginx/sites-enabled`. It can run five commands as root, see `host/files/tofu/sudoers`.
@@ -20,7 +36,7 @@ The deployment scripts run on the NAS and keep the previous files. If a service 
 
 Zot is the registry. It listens on 127.0.0.1:5000, and nginx serves it as `https://registry.rphilipsen.nl`. Everyone on the LAN can read `home-ops/**`, because the Git repository is public. Only the publish workflow on GitHub and the administrators can write.
 
-When `kubernetes/` changes on `main`, the workflow `publish-manifests.yaml` pushes that directory to `home-ops/manifests` and signs it. Flux refuses artifacts without that signature. It tags the artifact with the commit hash, and then it moves the `latest` tag. The registry keeps the 100 newest commits.
+When `kubernetes/` or `opentofu/` changes on `main`, the workflow `publish-manifests.yaml` pushes both directories to `home-ops/manifests` and signs it. Flux refuses artifacts without that signature. It tags the artifact with the commit hash, and then it moves the `latest` tag. The registry keeps the 100 newest commits.
 
 The workflow pushes to port 8443. The job logs in with a short-lived identity token from GitHub, so there is no password. Zot accepts the token only from `publish-manifests.yaml` on `main`. The Actions runner also executes code from public pull requests, so nginx serves only `home-ops/manifests` on that port. The network policy of the runner blocks all other ports on the NAS and the rest of the LAN.
 
@@ -142,7 +158,7 @@ Log in to the registry as an administrator, see "Log in to the web page". Then r
 
 ```sh
 tree=$(mktemp -d)
-git archive HEAD kubernetes | tar -x -C "$tree"
+git archive HEAD kubernetes opentofu | tar -x -C "$tree"
 flux push artifact "oci://registry.rphilipsen.nl/home-ops/manifests:$(git rev-parse HEAD)" --path="$tree" \
     --source=https://github.com/RonaldPhilipsen/home-ops.git --revision="main@sha1:$(git rev-parse HEAD)"
 flux tag artifact "oci://registry.rphilipsen.nl/home-ops/manifests:$(git rev-parse HEAD)" --tag latest

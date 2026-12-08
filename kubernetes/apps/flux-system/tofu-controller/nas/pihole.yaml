@@ -1,0 +1,26 @@
+---
+# The Pi-hole settings, see opentofu/README.md
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: pihole
+spec:
+  planOnly: true
+  storeReadablePlan: human
+  interval: 1h
+  retryInterval: 15m
+  path: ./opentofu/pihole
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+  # A destroy deletes the lists and the upstream servers, and DNS stops
+  destroyResourcesOnDeletion: false
+  vars:
+    # Only for the first apply, when the state is empty
+    - name: import_pihole
+      value: true
+  runnerPodTemplate:
+    spec:
+      envFrom:
+        - secretRef:
+            name: tofu-pihole

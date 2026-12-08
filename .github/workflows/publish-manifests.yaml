@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - kubernetes/**
+      - opentofu/**
       - .github/workflows/publish-manifests.yaml
 
 concurrency:
@@ -63,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           tree=$(mktemp -d)
-          git archive "${GITHUB_SHA}" kubernetes | tar -x -C "${tree}"
+          git archive "${GITHUB_SHA}" kubernetes opentofu | tar -x -C "${tree}"
           digest=$(flux push artifact "oci://${ARTIFACT}:${GITHUB_SHA}" \
             --path="${tree}" \
             --source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" \

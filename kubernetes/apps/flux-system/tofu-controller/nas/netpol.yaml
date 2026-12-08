@@ -1,0 +1,17 @@
+---
+# The other pods in this namespace cannot use SSH to the NAS
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-tofu-services-ssh-to-nas
+spec:
+  endpointSelector:
+    matchLabels:
+      tofu.home-ops/ssh-to-nas: "true"
+  egress:
+    - toCIDR:
+        - 172.16.20.7/32
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP

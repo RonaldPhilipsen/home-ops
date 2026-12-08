@@ -180,7 +180,7 @@ After the installation, run `sudo pihole -g` on the NAS to download the block li
 4. On the NAS, run `garage status`. If the cluster operates, the list must show three healthy nodes.
 5. If the cluster operates, run `flux get sources oci -A` on your workstation. The source `flux-system` must be ready.
 
-The host key of the NAS is new. If the repository contains the old host key, replace it.
+The host key of the NAS is new. Read it with `ssh-keyscan -t ed25519 172.16.20.7` and replace the old key in `kubernetes/apps/flux-system/tofu-controller/nas/externalsecret.yaml`. Until then, OpenTofu in the cluster cannot log in to the NAS.
 
 ## Restore the cluster
 
@@ -197,6 +197,8 @@ The NAS must operate first.
 4. Build the configuration with step 3 of stage 4 in `Setup.md`.
 5. Follow stage 5 in `Setup.md`, but skip the step that pushes to Git. The last command, `bash scripts/bootstrap-apps.sh`, starts Flux.
 6. When the Garage pods run, follow "Restore Garage" immediately. The databases cannot start without it.
+
+The OpenTofu state in the cluster is lost too. tofu-controller makes new plans with an empty state. Before you turn on apply for `pihole`, make sure that `import_pihole` is `true` in `kubernetes/apps/flux-system/tofu-controller/nas/pihole.yaml`.
 
 ### Restore Garage
 
@@ -242,7 +244,7 @@ These steps are for the loss of both pods. If only one pod lost its data, replac
     garage repair -a --yes blocks
     ```
 
-8. Do not stop or change Garage on the NAS on the same day. Garage copies the objects in the background, and the NAS has the only complete copy until then. In the test, the copy was not complete one minute after step 7.
+8. Wait at least 15 minutes, and then run `garage stats -a`. Garage starts to copy the objects about ten minutes after step 7. The copy is complete when the `resync queue length` of each node is 0 or close to 0. Do not stop Garage on the NAS before that, because it has the only complete copy.
 
 The [Garage documentation](https://garagehq.deuxfleurs.fr/documentation/operations/recovering/) describes the replacement of one node. It does not describe step 6.
 

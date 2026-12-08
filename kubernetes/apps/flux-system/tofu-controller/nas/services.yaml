@@ -1,0 +1,38 @@
+---
+# Zot, Garage, the certificates, the nginx sites and updates of Pi-hole on the
+# NAS, see opentofu/README.md
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: services
+spec:
+  planOnly: true
+  storeReadablePlan: human
+  interval: 1h
+  # A failed run restarts services on the NAS, so do not repeat it quickly
+  retryInterval: 1h
+  path: ./opentofu/services
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+  # Deletion of this resource must never change the NAS
+  destroyResourcesOnDeletion: false
+  # Not as TF_VAR_ in the environment, because the runner refuses these names
+  varsFrom:
+    - kind: Secret
+      name: tofu-services-vars
+  fileMappings:
+    - location: home
+      path: .ssh/id_ed25519
+      secretRef:
+        name: tofu-services-ssh
+        key: id_ed25519
+    - location: home
+      path: .ssh/known_hosts
+      secretRef:
+        name: tofu-services-ssh
+        key: known_hosts
+  runnerPodTemplate:
+    metadata:
+      labels:
+        tofu.home-ops/ssh-to-nas: "true"
