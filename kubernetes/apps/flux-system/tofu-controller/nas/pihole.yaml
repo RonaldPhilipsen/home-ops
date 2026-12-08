@@ -16,9 +16,10 @@ spec:
   # A destroy deletes the lists and the upstream servers, and DNS stops
   destroyResourcesOnDeletion: false
   vars:
-    # Only for the first apply, when the state is empty
+    # Set this to true when the state is empty, for example after a cluster rebuild.
+    # Set it to false after the first run, because the import fails for a new list.
     - name: import_pihole
-      value: true
+      value: false
   runnerPodTemplate:
     spec:
       envFrom:
