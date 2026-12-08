@@ -16,10 +16,14 @@ ephemeral "onepassword_item" "nas" {
   title = "nas"
 }
 
-resource "terraform_data" "install" {
+locals {
+  files = { for service in ["nginx", "garage"] : service => "${path.module}/files/${service}" }
+}
+
+resource "terraform_data" "nginx" {
   triggers_replace = {
     host  = var.nas_host
-    files = { for file in fileset("${path.module}/files", "*") : file => filesha256("${path.module}/files/${file}") }
+    files = { for file in fileset(local.files.nginx, "*") : file => filesha256("${local.files.nginx}/${file}") }
   }
 
   provisioner "local-exec" {
@@ -30,7 +34,32 @@ resource "terraform_data" "install" {
     environment = {
       SUDO_PASSWORD = ephemeral.onepassword_item.nas.password
       NAS_HOST      = var.nas_host
-      FILES         = "${path.module}/files"
+      FILES         = local.files.nginx
     }
   }
+}
+
+moved {
+  from = terraform_data.install
+  to   = terraform_data.nginx
+}
+
+resource "terraform_data" "garage" {
+  triggers_replace = {
+    host  = var.nas_host
+    files = { for file in fileset(local.files.garage, "*") : file => filesha256("${local.files.garage}/${file}") }
+  }
+
+  provisioner "local-exec" {
+    command = "${path.module}/deploy.sh"
+
+    environment = {
+      SUDO_PASSWORD = ephemeral.onepassword_item.nas.password
+      NAS_HOST      = var.nas_host
+      FILES         = local.files.garage
+    }
+  }
+
+  # One service at a time
+  depends_on = [terraform_data.nginx]
 }
