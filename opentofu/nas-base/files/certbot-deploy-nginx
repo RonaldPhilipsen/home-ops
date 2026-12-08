@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Certbot runs this after each renewal. Only root can read the certificates of
+# certbot, so copy them to a directory that nginx can read.
+set -Eeuo pipefail
+
+install -d -m 0750 -o root -g nginx /etc/nginx/tls
+for lineage in /etc/letsencrypt/live/*/; do
+    name=$(basename "${lineage}")
+    install -d -m 0750 -o root -g nginx "/etc/nginx/tls/${name}"
+    for file in fullchain.pem privkey.pem; do
+        install -m 0640 -o root -g nginx "${lineage}${file}" "/etc/nginx/tls/${name}/${file}"
+    done
+done
+systemctl reload nginx.service

@@ -24,6 +24,22 @@ Spegel configures the cache on the nodes. containerd, the container runtime on t
 
 Zot has no credentials for the original registries, so the cache holds only public images. Everyone on the LAN can read them.
 
+## nginx
+
+`nas-base` is a separate OpenTofu root for the parts of the NAS that need root. It makes all of nginx run as the user `nginx`. To apply it, prepare your workstation as in "Secrets and state", and then run these commands:
+
+```sh
+cd opentofu/nas-base
+tofu init
+tofu apply
+```
+
+The script compares the answers of all sites before and after the change. If they differ, it restores the previous setup.
+
+Only root can read the certificates of certbot. After each renewal, a certbot hook copies them to `/etc/nginx/tls` and reloads nginx. A new site must use the paths in that directory.
+
+To test a changed site, run `sudo systemctl reload nginx`. The service tests the sites first, and it keeps the old ones if the test fails. `nas-base` does not manage the other sites yet, only their certificate paths.
+
 ## Pi-hole
 
 `pihole.tf` holds the upstream servers, the block and allow lists, the single domains, and the main DNS settings. These parts stay outside OpenTofu:
