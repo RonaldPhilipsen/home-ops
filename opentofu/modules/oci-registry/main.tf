@@ -35,11 +35,11 @@ resource "terraform_data" "install" {
   provisioner "local-exec" {
     command = "${path.module}/deploy.sh"
 
-    # A sensitive value here hides all output of the installer. deploy.sh never
-    # prints the secrets, and the values stay ephemeral.
+    # The secrets are sensitive, so OpenTofu hides the output of deploy.sh. If the
+    # script fails, the error still shows the output. Never print a secret there.
     environment = {
-      SUDO_PASSWORD          = nonsensitive(var.sudo_password)
-      ZOT_OIDC_CLIENT_SECRET = nonsensitive(var.oidc_client_secret)
+      SUDO_PASSWORD          = var.sudo_password
+      ZOT_OIDC_CLIENT_SECRET = var.oidc_client_secret
       NAS_HOST               = var.host
       FILES                  = local.files
       ARCH                   = var.arch
