@@ -126,6 +126,15 @@
       matchStrings: [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*version\\s*=\\s*\"(?<currentValue>[^\"]+)\"\\n\\s*sha256\\s*=\\s*\"(?<currentDigest>[a-f0-9]{64})\""
       ]
+    },
+    {
+      // Same rule as above for the env of a workflow step
+      description: "Annotated release versions with a SHA-256 in workflows",
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\w+_VERSION: (?<currentValue>\\S+)\\n\\s*\\w+_SHA256: (?<currentDigest>[a-f0-9]{64})"
+      ]
     }
   ],
 }

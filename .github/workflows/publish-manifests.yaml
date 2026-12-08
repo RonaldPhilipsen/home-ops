@@ -43,8 +43,21 @@ jobs:
         with:
           version: 2.10.1
 
+      # Not sigstore/cosign-installer: it needs envsubst, which the runner does not have
       - name: Install Cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        env:
+          # renovate: datasource=github-release-attachments depName=sigstore/cosign
+          COSIGN_VERSION: v3.1.6
+          COSIGN_SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+        run: |
+          set -euo pipefail
+          bin="${RUNNER_TEMP}/cosign-bin"
+          mkdir -p "${bin}"
+          curl -fsSL --retry 3 -o "${bin}/cosign" \
+            "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "${COSIGN_SHA256}  ${bin}/cosign" | sha256sum --check --quiet
+          chmod +x "${bin}/cosign"
+          echo "${bin}" >> "${GITHUB_PATH}"
 
       # Zot accepts this token only from this workflow on main, see opentofu/. It is
       # valid for a few minutes, so get it after the installs.
