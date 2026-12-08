@@ -39,8 +39,10 @@ spec:
         - notification-controller
       sync:
         kind: OCIRepository
-        # publish-manifests.yaml pushes main here, see opentofu/
-        url: "oci://registry.rphilipsen.nl/home-ops/manifests"
+        # publish-manifests.yaml pushes main here. The name has the addresses of both
+        # registries: Zot on the NAS (see opentofu/) and Zot in storage/zot.
+        url: "oci://manifests.rphilipsen.nl/home-ops/manifests"
+        # FluxInstance accepts only a tag. The patch below replaces it.
         ref: "latest"
         path: kubernetes/flux/cluster
       commonMetadata:
@@ -48,8 +50,13 @@ spec:
           app.kubernetes.io/name: flux
       kustomize:
         patches:
-          - # Accept only manifests that the publish workflow on main signed
+          - # Follow the highest version, and accept only manifests that the publish
+            # workflow on main signed
             patch: |
+              - op: replace
+                path: /spec/ref
+                value:
+                  semver: ">=6.0.0"
               - op: add
                 path: /spec/verify
                 value:
