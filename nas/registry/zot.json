@@ -1,0 +1,54 @@
+{
+  "distSpecVersion": "1.1.1",
+  "storage": {
+    "rootDirectory": "/var/lib/zot",
+    "gc": true,
+    "gcDelay": "2h",
+    "gcInterval": "24h",
+    "retention": {
+      "delay": "24h",
+      "policies": [
+        {
+          "repositories": ["home-ops/manifests"],
+          "deleteUntagged": true,
+          "keepTags": [
+            { "patterns": ["^latest$"] },
+            { "patterns": ["^[0-9a-f]{40}$"], "mostRecentlyPushedCount": 100 }
+          ]
+        }
+      ]
+    }
+  },
+  "http": {
+    "address": "127.0.0.1",
+    "port": "5000",
+    "realm": "registry",
+    "auth": {
+      "htpasswd": { "path": "/etc/zot/htpasswd" },
+      "failDelay": 2
+    },
+    "accessControl": {
+      "repositories": {
+        "home-ops/**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"],
+          "policies": [
+            {
+              "users": ["flux-publisher"],
+              "actions": ["read", "create", "update"]
+            }
+          ]
+        }
+      },
+      "adminPolicy": {
+        "users": ["admin"],
+        "actions": ["read", "create", "update", "delete"]
+      }
+    }
+  },
+  "log": { "level": "info" },
+  "extensions": {
+    "search": { "enable": true },
+    "ui": { "enable": true }
+  }
+}

@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./dnsendpoint.yaml
   - ./dnsendpoint-l4.yaml
+  - ./dnsendpoint-nas.yaml
   - ./externalsecret.yaml
   - ./grafanadashboard.yaml
   - ./helmrelease.yaml

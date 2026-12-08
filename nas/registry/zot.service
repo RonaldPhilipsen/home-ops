@@ -1,0 +1,23 @@
+[Unit]
+Description=Zot OCI registry
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=zot
+Group=zot
+ExecStart=/usr/local/bin/zot serve /etc/zot/config.json
+Restart=on-failure
+RestartSec=5
+StateDirectory=zot
+StateDirectoryMode=0750
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
