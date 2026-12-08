@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare the registry: user, directories and unit. The root "nas" installs the
+# Prepare the registry: user, directories and unit. nas-services installs the
 # binary and the configuration. OpenTofu runs this as root. Safe to run again.
 set -Eeuo pipefail
 

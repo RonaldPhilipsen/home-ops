@@ -1,16 +1,16 @@
 # OpenTofu
 
-This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each directory is a root, which is a configuration with its own state:
+This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each subdirectory is a separate configuration with its own state:
 
-| Root | Content | Access to the NAS |
+| Directory | Content | Access to the NAS |
 | --- | --- | --- |
 | `nas-base` | Users, sudo rules, systemd units, `nginx.conf`, directories | Your SSH user and your sudo password |
-| `nas` | Zot and Garage with their configuration, the nginx sites, updates of Pi-hole | SSH user `tofu` |
+| `nas-services` | Zot and Garage with their configuration, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 
 ## The user tofu
 
-The root `nas` logs in to the NAS as `tofu`. This user owns only the files that the root installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, and the files in `/etc/zot`, `/etc/garage` and `/etc/nginx/sites-enabled`. It can run four commands as root, see `nas-base/files/tofu/sudoers`.
+`nas-services` logs in to the NAS as `tofu`. This user owns only the files that `nas-services` installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, and the files in `/etc/zot`, `/etc/garage` and `/etc/nginx/sites-enabled`. It can run four commands as root, see `nas-base/files/tofu/sudoers`.
 
 Never run the binaries of Zot or Garage as root, because `tofu` can replace them. The command `garage` on the NAS always runs as the user `garage`, also with sudo. Also never run `nginx -t` as root, because it opens the files that the sites name.
 
@@ -38,7 +38,7 @@ Zot has no credentials for the original registries, so the cache holds only publ
 
 ## nginx
 
-The sites are in `nas/files/nginx`. The root `nas` deletes all other sites. All of nginx runs as the user `nginx`.
+The sites are in `nas-services/files/nginx`. A deployment deletes all other sites. All of nginx runs as the user `nginx`.
 
 Only root can read the certificates of certbot. After each renewal, a certbot hook copies them to `/etc/nginx/tls` and reloads nginx. A new site must use the paths in that directory.
 
@@ -48,7 +48,7 @@ The service tests the sites at each reload, and it keeps the old ones if the tes
 
 The NAS is one of three Garage nodes, and the other two are pods in the cluster. The scripts stop before any change if a node is not healthy.
 
-The root `nas` takes the binary from the container image of Garage. If a patch update fails, the script restores the previous version. After a failed minor update, it does not go back, because the metadata format can differ. It refuses a major update. For that, follow the migration guide of Garage.
+`nas-services` takes the binary from the container image of Garage. If a patch update fails, the script restores the previous version. After a failed minor update, it does not go back, because the metadata format can differ. It refuses a major update. For that, follow the migration guide of Garage.
 
 ## Pi-hole
 
@@ -63,7 +63,7 @@ Pi-hole downloads a new list at the next weekly update. To use it immediately, r
 
 The provider writes its own default for each DNS setting that `pihole_config_dns` does not name. For this reason, the resource names all settings.
 
-The root `nas` holds the versions of Pi-hole. If an installed version is older, the script runs `pihole -up`. This command always installs the newest release, and there is no way back.
+`nas-services` holds the versions of Pi-hole. If an installed version is older, the script runs `pihole -up`. This command always installs the newest release, and there is no way back.
 
 ## Secrets and state
 
@@ -74,18 +74,18 @@ The secrets come from 1Password, and they are not in the plan or the state. Prep
 
 `nas-base` reads your sudo password from the `password` field of the login item `nas` in the `Personal` vault. Do not put it in the `Kubernetes` vault, because the cluster can read that vault. The SSH key of `tofu` is the item `nas-tofu` in the `Kubernetes` vault.
 
-The state is a local file in each root, and Git ignores it. If you lose the state of `nas-base` or `nas`, apply again. The services keep their data. If you lose the state of `pihole`, import the settings again.
+The state is a local file in each directory, and Git ignores it. If you lose the state of `nas-base` or `nas-services`, apply again. The services keep their data. If you lose the state of `pihole`, import the settings again.
 
 ## Install or update
 
-For a new NAS, apply the roots in this order. For a later change, apply only the root that changed. The script `workstation.sh` gets the secrets for `nas` and `pihole`.
+For a new NAS, apply the directories in this order. For a later change, apply only the directory that changed. The script `workstation.sh` gets the secrets for `nas-services` and `pihole`.
 
 ```sh
 cd opentofu
 tofu -chdir=nas-base init
 tofu -chdir=nas-base apply
-./workstation.sh nas init
-./workstation.sh nas apply
+./workstation.sh nas-services init
+./workstation.sh nas-services apply
 ./workstation.sh pihole init
 ./workstation.sh pihole apply -var import_pihole=true
 ```
@@ -103,7 +103,7 @@ Never run `destroy` for `pihole`. It deletes the lists, domains and upstream ser
 OpenTofu does not detect manual changes to the files on the NAS. To install the files of a service again, replace its resource. This example installs Zot:
 
 ```sh
-./workstation.sh nas apply -replace=module.zot.terraform_data.deploy
+./workstation.sh nas-services apply -replace=module.zot.terraform_data.deploy
 ```
 
 ## Log in to the web page
@@ -112,7 +112,7 @@ Reading needs no login. For full access, open `https://registry.rphilipsen.nl` a
 
 Command-line clients cannot use the Authelia login. Create an API key on the web page after you sign in. Then run `docker login registry.rphilipsen.nl` with your email address as the username and the key as the password.
 
-The `password` field of the `zot` item in the `Kubernetes` vault holds the client secret. Authelia and Zot both use it. OpenTofu does not detect a new secret. If you change a secret, raise `secrets_revision` in `nas/main.tf`.
+The `password` field of the `zot` item in the `Kubernetes` vault holds the client secret. Authelia and Zot both use it. OpenTofu does not detect a new secret. If you change a secret, raise `secrets_revision` in `nas-services/main.tf`.
 
 Authelia runs in the cluster. If the cluster is down, use a local `admin` user. Create it on the NAS before you need it, and then restart Zot:
 
