@@ -9,6 +9,9 @@ operational() { curl -sS --max-time 5 http://127.0.0.1:3903/health 2>/dev/null |
 healthy() {
     local _
     for _ in {1..60}; do
+        # The first installation cannot wait for the pods. If the cluster is new too,
+        # they start only after Flux can read the registry behind nginx.
+        if [[ -z ${installed} && $(http_status http://127.0.0.1:3903/health 2>/dev/null) != 000 ]]; then return 0; fi
         if operational; then return 0; fi
         sleep 2
     done
