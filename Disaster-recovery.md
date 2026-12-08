@@ -145,8 +145,15 @@ The groups and clients of Pi-hole are not in this repository. If you use them, c
 
 ### Install the services
 
-1. On your workstation, go to the directory `opentofu` in this repository.
-2. Move the old state of `host` and `services` away. With the old state, OpenTofu reports no changes and installs nothing.
+1. If the cluster operates, stop OpenTofu in the cluster first, so that it does not run at the same time:
+
+    ```sh
+    flux suspend kustomization tofu-nas
+    kubectl -n flux-system patch terraform services pihole --type=merge -p '{"spec":{"suspend":true}}'
+    ```
+
+2. On your workstation, go to the directory `opentofu` in this repository.
+3. Move the old state of `host` and `services` away. With the old state, OpenTofu reports no changes and installs nothing.
 
     ```sh
     mkdir -p ~/old-tofu-state/host ~/old-tofu-state/services
@@ -154,8 +161,8 @@ The groups and clients of Pi-hole are not in this repository. If you use them, c
     mv services/terraform.tfstate* ~/old-tofu-state/services/
     ```
 
-3. Keep the state of `pihole`. OpenTofu compares it with the new Pi-hole and creates what is missing.
-4. Apply the three directories in this order:
+4. Keep the state of `pihole`. OpenTofu compares it with the new Pi-hole and creates what is missing.
+5. Apply the three directories in this order. If the cluster operates, leave out the two `pihole` commands, because the cluster restores Pi-hole in the next step.
 
     ```sh
     tofu -chdir=host init
@@ -164,6 +171,13 @@ The groups and clients of Pi-hole are not in this repository. If you use them, c
     ./workstation.sh services apply
     ./workstation.sh pihole init
     ./workstation.sh pihole apply
+    ```
+
+6. If the cluster operates, start OpenTofu in the cluster again:
+
+    ```sh
+    kubectl -n flux-system patch terraform services pihole --type=merge -p '{"spec":{"suspend":false}}'
+    flux resume kustomization tofu-nas
     ```
 
 `host` creates the users and the systemd units. `services` installs Zot and Garage, requests a certificate for each site, and installs the nginx sites. The certificates take about six minutes. The existing data of Zot and Garage stays.
@@ -198,7 +212,7 @@ The NAS must operate first.
 5. Follow stage 5 in `Setup.md`, but skip the step that pushes to Git. The last command, `bash scripts/bootstrap-apps.sh`, starts Flux.
 6. When the Garage pods run, follow "Restore Garage" immediately. The databases cannot start without it.
 
-The OpenTofu state in the cluster is lost too. tofu-controller makes new plans with an empty state. Before you turn on apply for `pihole`, make sure that `import_pihole` is `true` in `kubernetes/apps/flux-system/tofu-controller/nas/pihole.yaml`.
+The OpenTofu state in the cluster is lost too. tofu-controller starts with an empty state and applies `services` again, which changes no data. For `pihole`, set `import_pihole` to `true` in `kubernetes/apps/flux-system/tofu-controller/nas/pihole.yaml` before you start Flux. After the first run, set it to `false` again.
 
 ### Restore Garage
 

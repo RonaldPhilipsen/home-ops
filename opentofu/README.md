@@ -12,7 +12,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each s
 
 tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/flux-system/tofu-controller`. It reads `services` and `pihole` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password.
 
-Both resources are in plan-only mode now. The controller makes a plan, but it changes nothing. Until you turn on apply, use your workstation as described in "Install or update". To read the plans, run these commands:
+After a merge to `main`, the controller makes a plan and applies it without approval. If a run fails, the Flux Kustomization `tofu-nas` fails and sends an alert. To see the state and the last plan, run these commands:
 
 ```sh
 kubectl -n flux-system get terraforms
@@ -20,9 +20,16 @@ kubectl -n flux-system get configmap tfplan-default-services -o jsonpath='{.data
 kubectl -n flux-system get configmap tfplan-default-pihole -o jsonpath='{.data.tfplan}'
 ```
 
-The controller has its own state in the cluster, and it starts empty. The first plan of `services` creates all modules. An apply of that plan installs the same files again and restarts Zot and Garage. The first plan of `pihole` must show only imports.
+The controller has its own state in the cluster. Use your workstation for `services` only for a repair or when the cluster is down. Use it for `pihole` only when the cluster is down. The state on your workstation does not know the changes from the cluster.
 
-Do not use your workstation for `services` or `pihole` after you turn on apply in the cluster. The two states do not know about each other.
+To stop the controller, for example during work on the NAS, suspend both levels. Flux otherwise removes the suspension from the `Terraform` resource.
+
+```sh
+flux suspend kustomization tofu-nas
+kubectl -n flux-system patch terraform services --type=merge -p '{"spec":{"suspend":true}}'
+```
+
+To continue, set `suspend` to `false` in the second command, and then run `flux resume kustomization tofu-nas`.
 
 ## The user tofu
 
@@ -102,7 +109,7 @@ The state is a local file in each directory, and Git ignores it. If you lose the
 
 ## Install or update
 
-For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change, apply only the directory that changed. The script `workstation.sh` gets the secrets for `services` and `pihole`.
+For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change to `host`, apply only `host`. The cluster applies later changes to the other directories. The script `workstation.sh` gets the secrets for `services` and `pihole`.
 
 ```sh
 cd opentofu
@@ -116,7 +123,7 @@ tofu -chdir=host apply
 
 If you lost the state of `pihole`, but Pi-hole still has its lists, add `-var import_pihole=true` to the first `apply`. Make sure that the plan shows only imports. Do not use the import for a new Pi-hole, because it fails for a list that Pi-hole does not have.
 
-Renovate opens pull requests for new versions of Zot, Garage, Pi-hole and the OpenTofu providers. After you merge one, pull `main` and apply again. If the pull request changes a provider, run `init` first.
+Renovate opens pull requests for new versions of Zot, Garage, Pi-hole and the OpenTofu providers. After you merge one, the cluster applies it. If the pull request changes `host`, pull `main` and apply `host` yourself. Run `init` first.
 
 The name `registry.rphilipsen.nl` comes from `dnsendpoint-nas.yaml` in the cluster. If you build a new Pi-hole and a new cluster at the same time, add the record to Pi-hole by hand first.
 
