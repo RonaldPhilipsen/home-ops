@@ -180,7 +180,7 @@ After the installation, run `sudo pihole -g` on the NAS to download the block li
 4. On the NAS, run `garage status`. If the cluster operates, the list must show three healthy nodes.
 5. If the cluster operates, run `flux get sources oci -A` on your workstation. The source `flux-system` must be ready.
 
-The host key of the NAS is new. If the repository contains the old host key, replace it.
+The host key of the NAS is new. Read it with `ssh-keyscan -t ed25519 172.16.20.7` and replace the old key in `kubernetes/apps/flux-system/tofu-controller/nas/externalsecret.yaml`. Until then, OpenTofu in the cluster cannot log in to the NAS.
 
 ## Restore the cluster
 
@@ -197,6 +197,8 @@ The NAS must operate first.
 4. Build the configuration with step 3 of stage 4 in `Setup.md`.
 5. Follow stage 5 in `Setup.md`, but skip the step that pushes to Git. The last command, `bash scripts/bootstrap-apps.sh`, starts Flux.
 6. When the Garage pods run, follow "Restore Garage" immediately. The databases cannot start without it.
+
+The OpenTofu state in the cluster is lost too. tofu-controller makes new plans with an empty state. Before you turn on apply for `pihole`, make sure that `import_pihole` is `true` in `kubernetes/apps/flux-system/tofu-controller/nas/pihole.yaml`.
 
 ### Restore Garage
 

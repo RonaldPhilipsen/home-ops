@@ -15,15 +15,11 @@ case "${directory}" in
         op read 'op://Kubernetes/nas-tofu/private key?ssh-format=openssh' | ssh-add -q -
         TF_VAR_zot_oidc_client_secret=$(op read op://Kubernetes/zot/password)
         TF_VAR_cloudflare_api_token=$(op read op://Kubernetes/cloudflare/CLOUDFLARE_DNS_TOKEN)
-        TF_VAR_garage_secrets=$(op inject <<'JSON'
-{
-  "rpc_secret": "{{ op://Kubernetes/garage/GARAGE_RPC_SECRET }}",
-  "admin_token": "{{ op://Kubernetes/garage/GARAGE_ADMIN_TOKEN }}",
-  "metrics_token": "{{ op://Kubernetes/garage/GARAGE_METRICS_TOKEN }}"
-}
-JSON
-        )
-        export TF_VAR_zot_oidc_client_secret TF_VAR_cloudflare_api_token TF_VAR_garage_secrets
+        TF_VAR_garage_rpc_secret=$(op read op://Kubernetes/garage/GARAGE_RPC_SECRET)
+        TF_VAR_garage_admin_token=$(op read op://Kubernetes/garage/GARAGE_ADMIN_TOKEN)
+        TF_VAR_garage_metrics_token=$(op read op://Kubernetes/garage/GARAGE_METRICS_TOKEN)
+        export TF_VAR_zot_oidc_client_secret TF_VAR_cloudflare_api_token \
+            TF_VAR_garage_rpc_secret TF_VAR_garage_admin_token TF_VAR_garage_metrics_token
         ;;
     pihole)
         PIHOLE_PASSWORD=$(op read op://Kubernetes/pihole/PIHOLE_PASSWORD)

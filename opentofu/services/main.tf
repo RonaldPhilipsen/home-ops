@@ -18,9 +18,24 @@ variable "zot_oidc_client_secret" {
   sensitive   = true
 }
 
-variable "garage_secrets" {
-  description = "Secrets that all Garage nodes share"
-  type        = object({ rpc_secret = string, admin_token = string, metrics_token = string })
+# tofu-controller can pass only strings from a secret
+variable "garage_rpc_secret" {
+  description = "RPC secret that all Garage nodes share"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
+variable "garage_admin_token" {
+  description = "Token for the admin API of Garage"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
+variable "garage_metrics_token" {
+  description = "Token for the metrics of Garage"
+  type        = string
   ephemeral   = true
   sensitive   = true
 }
@@ -73,7 +88,11 @@ module "garage" {
     version = "v2.6.0"
     digest  = "sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013"
   }
-  secrets = var.garage_secrets
+  secrets = {
+    rpc_secret    = var.garage_rpc_secret
+    admin_token   = var.garage_admin_token
+    metrics_token = var.garage_metrics_token
+  }
 
   depends_on = [module.zot]
 }
