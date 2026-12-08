@@ -58,6 +58,15 @@ spec:
       spec:
         serviceAccountName: runner
 
+        # Balance the runners of all scale sets across the nodes
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/component: runner
+
         containers:
           - name: runner
             image: ghcr.io/ronaldphilipsen/actions-runner:2.338.2@sha256:c1f75b4bb89f29ea8e134a409bbb0d8f565d75c118c9e37bd81f622a111203de
@@ -67,6 +76,10 @@ spec:
                 value: "false"
               - name: npm_config_cache
                 value: /tmp/.npm
+            resources:
+              requests:
+                cpu: 500m
+                memory: 512Mi
             securityContext:
               privileged: false
               allowPrivilegeEscalation: false
