@@ -1,0 +1,52 @@
+---
+# Publishes LAN addresses in the public zone, for names that must resolve when
+# Pi-hole is down. It is separate from cloudflare-dns, which sends all its names
+# through the Cloudflare proxy, and the proxy does not accept private addresses.
+# It reads only DNSEndpoints with the label below.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app cloudflare-dns-private
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 1.24.0
+        digest: sha256:1273036048cd516dfd077a27b653c15c28aba69b676ec3b081e00be90abec8a5
+      url: oci://registry.k8s.io/external-dns/charts/external-dns
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    fullnameOverride: *app
+    provider: cloudflare
+    env:
+      - name: CF_API_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: &secret cloudflare-dns-secret
+            key: api-token
+    extraArgs:
+      - --cloudflare-dns-records-per-page=1000
+    triggerLoopOnEvent: true
+    # It deletes only records with its own owner ID
+    policy: sync
+    sources: ["crd"]
+    labelFilter: dns.rphilipsen.nl/public=true
+    managedRecordTypes: ["A"]
+    txtPrefix: "k8s-%{record_type}."
+    txtOwnerId: private
+    domainFilters: ["rphilipsen.nl"]
+    serviceMonitor:
+      enabled: true
+    podAnnotations:
+      secret.reloader.stakater.com/reload: *secret

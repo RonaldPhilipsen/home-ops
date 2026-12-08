@@ -39,6 +39,16 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+    # The registry in the cluster. Cilium checks the pod and its port, not the
+    # address of the LoadBalancer service.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            app.kubernetes.io/name: zot
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
     - toEntities:
         - world
       toPorts:

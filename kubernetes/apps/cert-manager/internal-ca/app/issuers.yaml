@@ -81,3 +81,17 @@ spec:
   target:
     configMap:
       key: ca-certificates.crt
+---
+# Public CAs only, as ConfigMap public-ca (key ca.crt, the only key that Cilium
+# reads) in every namespace. For a BackendTLSPolicy to a Let's Encrypt backend.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/trust.cert-manager.io/bundle_v1alpha1.json
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: public-ca
+spec:
+  sources:
+    - useDefaultCAs: true
+  target:
+    configMap:
+      key: ca.crt

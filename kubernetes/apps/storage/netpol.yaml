@@ -90,3 +90,27 @@ spec:
         - ports:
             - port: "3902"
               protocol: TCP
+---
+# Flux reads the manifests from Zot, and the publish workflow pushes them. The
+# runner also executes code from pull requests of a public repository. Without a
+# login, Zot gives it only read access to home-ops.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-zot-clients
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: zot
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: actions-runner-system
+            app.kubernetes.io/name: home-ops-runner
+            app.kubernetes.io/component: runner
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP

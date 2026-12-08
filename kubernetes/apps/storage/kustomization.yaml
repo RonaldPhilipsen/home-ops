@@ -13,3 +13,4 @@ resources:
   - ./democratic-csi/ks.yaml
   - ./piraeus/ks.yaml
   - ./garage/ks.yaml
+  - ./zot/ks.yaml
