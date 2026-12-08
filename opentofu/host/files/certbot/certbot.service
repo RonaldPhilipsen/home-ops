@@ -1,9 +1,13 @@
-# Drop-in for the certbot.service of Debian, which certbot.timer starts twice a
-# day. tofu can change the configuration, so only the reload of nginx runs as root.
+# tofu installs certbot and its configuration, so only the reload of nginx runs as
+# root
 [Unit]
-ConditionPathExists=/etc/certbot/cli.ini
+Description=Get and renew the certificates of nginx
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/certbot/venv
 
 [Service]
+Type=oneshot
 User=certbot
 Group=certbot
 UMask=0027
@@ -12,7 +16,6 @@ StateDirectoryMode=0700
 RuntimeDirectory=certbot
 # If one certificate fails, nginx still gets the others. The last command makes
 # the failure visible.
-ExecStart=
 ExecStart=/usr/local/lib/certbot-sites
 ExecStart=+/usr/bin/systemctl try-reload-or-restart nginx.service
 ExecStart=/usr/bin/test ! -e /run/certbot/failed
@@ -21,5 +24,6 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/etc/nginx/tls
 ProtectHome=true
+PrivateTmp=true
 PrivateDevices=true
 CapabilityBoundingSet=

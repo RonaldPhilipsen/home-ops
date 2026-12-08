@@ -33,9 +33,9 @@ To continue, set `suspend` to `false` in the second command, and then run `flux 
 
 ## The user tofu
 
-`services` logs in to the NAS as `tofu`. This user owns only the files that `services` installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, and the files in `/etc/zot`, `/etc/garage`, `/etc/certbot` and `/etc/nginx/sites-enabled`. It can run five commands as root, see `host/files/tofu/sudoers`.
+`services` logs in to the NAS as `tofu`. This user owns only the files that `services` installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, certbot in `/opt/certbot`, and the files in `/etc/zot`, `/etc/garage`, `/etc/certbot` and `/etc/nginx/sites-enabled`. It can run five commands as root, see `host/files/tofu/sudoers`.
 
-Never run the binaries of Zot or Garage as root, because `tofu` can replace them. The command `garage` on the NAS always runs as the user `garage`, also with sudo. Also never run `nginx -t` as root, because it opens the files that the sites name.
+Never run certbot or the binaries of Zot or Garage as root, because `tofu` can replace them. The command `garage` on the NAS always runs as the user `garage`, also with sudo. Also never run `nginx -t` as root, because it opens the files that the sites name.
 
 The deployment scripts run on the NAS and keep the previous files. If a service is not healthy after a change, the script restores them.
 
@@ -77,11 +77,19 @@ The service tests the sites at each reload, and it keeps the old ones if the tes
 
 Each site has its own certificate and its own key from Let's Encrypt. The name of a file in `services/files/nginx` is also the name in the certificate. If you add a site, `services` requests its certificate before it installs the site. The site must use the files in `/etc/nginx/tls/<name of the site>`.
 
-certbot runs as the user `certbot`. The timer of Debian starts it twice a day, and it renews a certificate that is almost expired. Then it copies the certificates to `/etc/nginx/tls`, and systemd reloads nginx. If one renewal fails, the other sites still get their certificates, and `certbot.service` fails.
+certbot runs as the user `certbot`. `certbot.timer` starts it twice a day, and it renews a certificate that is almost expired. Then it copies the certificates to `/etc/nginx/tls`, and systemd reloads nginx. If one renewal fails, the other sites still get their certificates, and `certbot.service` fails.
 
-certbot proves the ownership of a name with a DNS record at Cloudflare. It uses `CLOUDFLARE_DNS_TOKEN` from the item `cloudflare` in the `Kubernetes` vault. Debian updates certbot.
+certbot proves the ownership of a name with a DNS record at Cloudflare. It uses `CLOUDFLARE_DNS_TOKEN` from the item `cloudflare` in the `Kubernetes` vault.
 
-To see the last run, use `systemctl status certbot` on the NAS. Do not run `certbot` as root, because it then uses other directories.
+`services` installs certbot from PyPI in `/opt/certbot`, with the versions and hashes in `services/files/certbot/requirements.lock`. Before it uses a new version, it requests a test certificate from the staging server of Let's Encrypt. If the test fails, the NAS keeps the previous version. Renovate updates `requirements.in` and the lock file together. To update the lock file yourself, run this command in `services/files/certbot`:
+
+```sh
+mise exec -- uv pip compile --generate-hashes --universal --python-version=3.13 --output-file=requirements.lock requirements.in
+```
+
+If a new Debian release has another Python version, change `--python-version` and make a new lock file.
+
+To see the last run, use `systemctl status certbot` on the NAS.
 
 ## Logs
 
@@ -137,7 +145,7 @@ tofu -chdir=host apply
 
 If you lost the state of `pihole`, but Pi-hole still has its lists, add `-var import_pihole=true` to the first `apply`. Make sure that the plan shows only imports. Do not use the import for a new Pi-hole, because it fails for a list that Pi-hole does not have.
 
-Renovate opens pull requests for new versions of Zot, Garage, Pi-hole and the OpenTofu providers. After you merge one, the cluster applies it. If the pull request changes `host`, pull `main` and apply `host` yourself. Run `init` first.
+Renovate opens pull requests for new versions of Zot, Garage, Pi-hole, certbot and the OpenTofu providers. After you merge one, the cluster applies it. If the pull request changes `host`, pull `main` and apply `host` yourself. Run `init` first.
 
 The name `registry.rphilipsen.nl` comes from `dnsendpoint-nas.yaml` in the cluster. If you build a new Pi-hole and a new cluster at the same time, add the record to Pi-hole by hand first.
 
