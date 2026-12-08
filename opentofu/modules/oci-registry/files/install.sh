@@ -17,10 +17,10 @@ trap 'rm -rf "${tmp}"' EXIT
 command -v htpasswd >/dev/null || apt-get install -y apache2-utils
 
 curl -fsSL -o "${tmp}/zot" \
-    "https://github.com/project-zot/zot/releases/download/v${ZOT_VERSION}/zot-linux-${ARCH}"
+    "https://github.com/project-zot/zot/releases/download/${ZOT_VERSION}/zot-linux-${ARCH}"
 echo "${ZOT_SHA256}  ${tmp}/zot" | sha256sum --check --quiet
 curl -fsSL -o "${tmp}/flux.tar.gz" \
-    "https://github.com/fluxcd/flux2/releases/download/v${FLUX_VERSION}/flux_${FLUX_VERSION}_linux_${ARCH}.tar.gz"
+    "https://github.com/fluxcd/flux2/releases/download/${FLUX_VERSION}/flux_${FLUX_VERSION#v}_linux_${ARCH}.tar.gz"
 echo "${FLUX_SHA256}  ${tmp}/flux.tar.gz" | sha256sum --check --quiet
 tar -xzf "${tmp}/flux.tar.gz" -C "${tmp}" flux
 

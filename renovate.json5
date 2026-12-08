@@ -117,7 +117,15 @@
       ],
       depTypeTemplate: "HelmChart",
       datasourceTemplate: "docker"
+    },
+    {
+      // This datasource finds the asset by its checksum, so the version must be the exact release tag
+      description: "Annotated release versions with a SHA-256 in OpenTofu files",
+      customType: "regex",
+      managerFilePatterns: ["/\\.tf$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*version\\s*=\\s*\"(?<currentValue>[^\"]+)\"\\n\\s*sha256\\s*=\\s*\"(?<currentDigest>[a-f0-9]{64})\""
+      ]
     }
-
   ],
 }

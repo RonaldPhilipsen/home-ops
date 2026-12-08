@@ -56,7 +56,7 @@ For later changes, leave out the import, because it fails for a list that Pi-hol
 tofu apply
 ```
 
-To update Zot or the Flux CLI, change the version and the checksum in `main.tf`, and then apply again.
+Renovate opens pull requests for new versions of Zot, the Flux CLI and the OpenTofu providers. After you merge one, pull `main` and apply again. If the pull request changes a provider, run `tofu init` first. Renovate does not update Pi-hole itself. To update it, run `sudo pihole -up` on the NAS.
 
 The name `registry.rphilipsen.nl` comes from `dnsendpoint-nas.yaml` in the cluster. If you build a new Pi-hole and a new cluster at the same time, add the record to Pi-hole by hand first.
 
