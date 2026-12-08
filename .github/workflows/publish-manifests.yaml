@@ -23,11 +23,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: home-ops-runner
     timeout-minutes: 10
-    # Holds REGISTRY_PASSWORD. Only main can use it.
-    environment: registry
     permissions:
       contents: read
-      # Cosign signs with the identity of this workflow, so there is no key to keep
+      # The registry login and the signature both use the identity of this workflow,
+      # so there is no password and no key to keep
       id-token: write
     env:
       # The only port on the NAS that the runner can reach, see opentofu/
@@ -47,10 +46,17 @@ jobs:
       - name: Install Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
+      # Zot accepts this token only from this workflow on main, see opentofu/. It is
+      # valid for a few minutes, so get it after the installs.
       - name: Log in to the registry
-        env:
-          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
-        run: cosign login "${REGISTRY}" --username github-actions --password-stdin <<<"${REGISTRY_PASSWORD}"
+        run: |
+          set -euo pipefail
+          token=$(curl -fsS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=registry.rphilipsen.nl" | jq -er .value)
+          echo "::add-mask::${token}"
+          umask 077
+          mkdir -p ~/.docker
+          TOKEN="${token}" jq -n '{auths: {(env.REGISTRY): {registrytoken: env.TOKEN}}}' > ~/.docker/config.json
 
       - name: Push
         id: push
