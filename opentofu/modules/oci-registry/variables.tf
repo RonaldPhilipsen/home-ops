@@ -17,11 +17,11 @@ variable "arch" {
 }
 
 variable "zot" {
-  description = "Zot release and the SHA-256 of zot-linux-<arch>"
+  description = "Zot release tag and the SHA-256 of zot-linux-<arch>"
   type        = object({ version = string, sha256 = string })
 }
 
 variable "flux" {
-  description = "Flux CLI release and the SHA-256 of flux_<version>_linux_<arch>.tar.gz"
+  description = "Flux CLI release tag and the SHA-256 of flux_<version>_linux_<arch>.tar.gz"
   type        = object({ version = string, sha256 = string })
 }
