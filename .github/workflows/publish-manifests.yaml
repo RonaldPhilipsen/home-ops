@@ -128,6 +128,8 @@ jobs:
           set -euo pipefail
           tree=$(mktemp -d)
           git archive "${GITHUB_SHA}" kubernetes opentofu | tar -x -C "${tree}"
+          # The artifact holds the file modes, and they differ between computers
+          chmod -R u=rwX,go=rX,g-s "${tree}"
           created=$(git show -s --format=%cI "${GITHUB_SHA}")
           digest=
           for registry in ${REGISTRIES}; do
@@ -189,12 +191,3 @@ jobs:
           for registry in ${REGISTRIES}; do
             flux tag artifact "oci://${registry}/${REPOSITORY}@${DIGEST}" --tag "${VERSION}"
           done
-
-      # Flux follows this tag on the NAS until it uses the versions. Only the NAS gets
-      # it, because the registries must not copy a tag that moves.
-      - name: Tag as latest on the NAS
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          set -euo pipefail
-          [[ " ${REGISTRIES} " != *" ${NAS} "* ]] || flux tag artifact "oci://${NAS}/${REPOSITORY}@${DIGEST}" --tag latest

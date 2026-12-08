@@ -43,9 +43,17 @@ The deployment scripts run on the NAS and keep the previous files. If a service 
 
 Zot is the registry. It listens on 127.0.0.1:5000, and nginx serves it as `https://registry.rphilipsen.nl`. Everyone on the LAN can read `home-ops/**`, because the Git repository is public. Only the publish workflow on GitHub and the administrators can write.
 
-When `kubernetes/` or `opentofu/` changes on `main`, the workflow `publish-manifests.yaml` pushes both directories to `home-ops/manifests` and signs it. Flux refuses artifacts without that signature. It tags the artifact with the commit hash, and then it moves the `latest` tag. The registry keeps the 100 newest commits.
+When `kubernetes/` or `opentofu/` changes on `main`, the workflow `publish-manifests.yaml` pushes both directories to `home-ops/manifests` and signs it. Flux refuses artifacts without that signature. It tags the artifact with the commit hash and then with a version, for example `6.3.0`. The registry keeps all versions and the 100 newest commits.
 
-The workflow pushes to port 8443. The job logs in with a short-lived identity token from GitHub, so there is no password. Zot accepts the token only from `publish-manifests.yaml` on `main`. The Actions runner also executes code from public pull requests, so nginx serves only `home-ops/manifests` on that port. The network policy of the runner blocks all other ports on the NAS and the rest of the LAN.
+semVersie calculates the version from the title of the pull request. `feat!:` raises the major number, `feat:` the minor number, and `fix:` the patch number. For titles such as `chore:`, the workflow raises the patch number. The workflow also sets the Git tag, for example `v6.3.0`. A version never moves to a different commit.
+
+A second Zot runs in the cluster, see `kubernetes/apps/storage/zot`. The workflow pushes to both. If one does not answer, the workflow shows a warning and uses the other one. Each Zot looks for new versions in the other every minute, and it copies them with their signatures.
+
+Flux reads the highest version from `manifests.rphilipsen.nl`. This name has the addresses of both registries, so Flux also works when the NAS is down. The names of the registries are also in the public DNS zone, because Pi-hole runs on the NAS.
+
+Zot looks at every version in each copy run. After about 2000 versions, limit the copy to newer ones. First change the pattern in `sync` on both registries. Then change `keepTags` on both, so that they keep all versions in that pattern and the 100 newest others. The other order does not work, because each registry copies the deleted versions back.
+
+The workflow pushes to port 8443 on the NAS and to `registry-push.rphilipsen.nl` in the cluster. The job logs in with a short-lived identity token from GitHub, so there is no password. Zot accepts the token only from `publish-manifests.yaml` on `main`. The Actions runner also executes code from public pull requests, so nginx serves only `home-ops/manifests` on that port. The network policy of the runner blocks all other ports on the NAS and the rest of the LAN. In the cluster, it allows only the same paths of Zot.
 
 Zot scans container images for known vulnerabilities and shows the results on the web page. It cannot scan the Flux manifests. The vulnerability databases use about 3.5 GB.
 
@@ -55,7 +63,7 @@ The registry stores all its data in `/mnt/storage/zot` on the data disk, because
 
 Zot also keeps copies of images from `docker.io`, `ghcr.io`, `quay.io` and `registry.k8s.io`. It downloads an image when a client first asks for it. It stores the image under the name of the original registry, for example `ghcr.io/home-operations/prowlarr`. It deletes an image that nobody pulled for 90 days.
 
-Spegel configures the cache on the nodes. containerd, the container runtime on the nodes, adds the name of the original registry to each request, for example `?ns=ghcr.io`. nginx puts that name in the path. If Zot does not have the image and cannot download it, containerd uses the original registry.
+Spegel configures the cache on the nodes. containerd, the container runtime on the nodes, adds the name of the original registry to each request, for example `?ns=ghcr.io`. nginx puts that name in the path. If Zot does not have the image and cannot download it, containerd asks the Zot in the cluster through `image-cache.rphilipsen.nl`. After that, it uses the original registry. The two caches do not copy from each other.
 
 Zot has no credentials for the original registries, so the cache holds only public images. Everyone on the LAN can read them.
 
@@ -158,6 +166,28 @@ sudo htpasswd -B /etc/zot/htpasswd admin
 sudo systemctl restart zot
 ```
 
+## Maintenance of the NAS
+
+If the workflow publishes while the NAS is off, the NAS returns with an older version. Until it copies the new version, Flux can apply the old one and delete apps that you added. Before you turn the NAS on, stop Flux from reading new versions:
+
+```sh
+kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite
+flux suspend source oci flux-system
+```
+
+Turn the NAS on. Wait until this command shows the newest version:
+
+```sh
+curl -s https://registry.rphilipsen.nl/v2/home-ops/manifests/tags/list | jq -r '.tags[]' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1
+```
+
+Then continue:
+
+```sh
+flux resume source oci flux-system
+kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=enabled --overwrite
+```
+
 ## Publish when GitHub is down
 
 Flux accepts only artifacts that the workflow signed. Turn off this check first:
@@ -167,17 +197,25 @@ kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconci
 kubectl -n flux-system patch ocirepository flux-system --type=json -p '[{"op":"remove","path":"/spec/verify"}]'
 ```
 
-Log in to the registry as an administrator, see "Log in to the web page". Then run these commands in a clean checkout of the commit:
+Log in to the registry as an administrator, see "Log in to the web page". Commit the change on your local `main`. Select the next version, which must be higher than all others. Then run these commands in a clean checkout of the commit, with the Flux version from `.mise.toml`:
 
 ```sh
+version=6.3.1
+commit=$(git rev-parse HEAD)
+repository=oci://registry.rphilipsen.nl/home-ops/manifests
+git tag "v$version"
 tree=$(mktemp -d)
 git archive HEAD kubernetes opentofu | tar -x -C "$tree"
-flux push artifact "oci://registry.rphilipsen.nl/home-ops/manifests:$(git rev-parse HEAD)" --path="$tree" \
-    --source=https://github.com/RonaldPhilipsen/home-ops.git --revision="main@sha1:$(git rev-parse HEAD)"
-flux tag artifact "oci://registry.rphilipsen.nl/home-ops/manifests:$(git rev-parse HEAD)" --tag latest
+chmod -R u=rwX,go=rX,g-s "$tree"
+flux push artifact "$repository:$commit" --path="$tree" \
+    --source=https://github.com/RonaldPhilipsen/home-ops.git --revision="main@sha1:$commit" \
+    --annotations="org.opencontainers.image.created=$(git show -s --format=%cI HEAD)"
+flux tag artifact "$repository:$commit" --tag "$version"
 ```
 
-Push the same commits to GitHub when it is available again. When the workflow has published them, turn the check on again:
+The Zot in the cluster copies the version. Do not leave out `chmod` or the date, because the workflow must later get the same digest.
+
+When GitHub is available again, push the Git tag first. Then push the same commits, without a squash or a rebase. The workflow finds the tag, and it adds the signature to the version. Then turn the check on again:
 
 ```sh
 kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=enabled --overwrite
@@ -185,8 +223,4 @@ kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconci
 
 ## Roll back
 
-Revert the commit on `main`. If GitHub is down, log in to the registry as an administrator and move the tag. The tag stays there until the workflow publishes again.
-
-```sh
-flux tag artifact oci://registry.rphilipsen.nl/home-ops/manifests:<commit> --tag latest
-```
+Revert the commit on `main`. The workflow publishes the old content as a new version. If GitHub is down, revert the commit on your local `main` and follow "Publish when GitHub is down".
