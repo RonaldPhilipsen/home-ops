@@ -51,9 +51,15 @@ id garage &>/dev/null \
 install -m 0644 "${unit}" "${backup}"
 trap rollback ERR
 
-# It holds the RPC secret and the admin token
-chown root:garage /etc/garage.toml
-chmod 0640 /etc/garage.toml
+# tofu owns the binary and the configuration. The configuration holds the RPC
+# secret and the admin token. New files in /etc/garage get the group garage.
+install -d -m 0755 -o root -g root /opt/garage
+install -d -m 0755 -o tofu -g tofu /opt/garage/bin
+install -d -m 2750 -o tofu -g garage /etc/garage
+[[ -f /etc/garage/garage.toml ]] \
+    || install -m 0640 -o tofu -g garage /etc/garage.toml /etc/garage/garage.toml
+[[ -x /opt/garage/bin/garage ]] \
+    || install -m 0755 -o tofu -g tofu /usr/local/bin/garage /opt/garage/bin/garage
 
 # Most of the work happens while Garage runs. The second run gets the new files.
 chown -R -h garage:garage "${data}"
@@ -70,5 +76,11 @@ systemctl start garage.service
 healthy 60
 pgrep -u garage -x garage >/dev/null
 [[ -z $(pgrep -u root -x garage || true) ]]
+
+# The command line. Root must not run a binary that tofu can replace.
+trap - ERR
+rm -f /usr/local/bin/garage
+install -m 0755 garage-cli /usr/local/bin/garage
+rm -f /etc/garage.toml
 
 echo "Garage runs as the user garage"

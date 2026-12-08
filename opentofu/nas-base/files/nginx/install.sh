@@ -60,7 +60,7 @@ id nginx &>/dev/null \
 # Everyone could replace the certificates
 chmod go-w /etc/letsencrypt/live /etc/letsencrypt/live/*/
 
-paths=(etc/nginx/nginx.conf etc/nginx/sites-available etc/logrotate.d/nginx)
+paths=(etc/nginx/nginx.conf etc/nginx/sites-available etc/nginx/sites-enabled etc/logrotate.d/nginx)
 [[ ! -f ${drop_in} ]] || paths+=("${drop_in#/}")
 (umask 077; tar -C / -cpf "${backup}" "${paths[@]}")
 trap rollback ERR
@@ -68,7 +68,14 @@ trap rollback ERR
 install -m 0755 certbot-deploy-nginx /etc/letsencrypt/renewal-hooks/deploy/nginx
 /etc/letsencrypt/renewal-hooks/deploy/nginx
 
-sed -i 's#/etc/letsencrypt/live/#/etc/nginx/tls/#' /etc/nginx/sites-available/*.rphilipsen.nl
+# tofu owns the sites. The root "nas" installs them. Replace the links to
+# sites-available with the files.
+rm -f /etc/nginx/sites-enabled/default
+for site in /etc/nginx/sites-enabled/*; do
+    [[ ! -L ${site} ]] || cp --remove-destination "$(readlink -f "${site}")" "${site}"
+done
+chown -R -h tofu:tofu /etc/nginx/sites-enabled
+
 systemctl stop nginx.service
 install -m 0644 nginx.conf /etc/nginx/nginx.conf
 install -m 0644 nginx-logrotate /etc/logrotate.d/nginx
@@ -84,5 +91,6 @@ echo "after:  ${after}"
 pgrep -u nginx -x nginx >/dev/null
 [[ -z $(pgrep -u root -x nginx || true) ]]
 systemctl reload nginx.service
+rm -f /etc/nginx/sites-available/*.rphilipsen.nl
 
 echo "nginx runs as the user nginx"

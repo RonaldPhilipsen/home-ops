@@ -346,7 +346,7 @@ identity_providers:
         grant_types:
           - "authorization_code"
         token_endpoint_auth_method: client_secret_post
-      # Zot, the OCI registry on the NAS (opentofu/modules/oci-registry). It
+      # Zot, the OCI registry on the NAS (opentofu/nas). It
       # reads email and groups from the userinfo endpoint. It does not use PKCE
       # when it has a client secret.
       - client_id: zot

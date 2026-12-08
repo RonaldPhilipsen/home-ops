@@ -16,50 +16,52 @@ ephemeral "onepassword_item" "nas" {
   title = "nas"
 }
 
-locals {
-  files = { for service in ["nginx", "garage"] : service => "${path.module}/files/${service}" }
+# The modules depend on each other, so that only one service changes at a time.
+# All of them need the user tofu.
+module "tofu" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/tofu"
+  sudo_password = ephemeral.onepassword_item.nas.password
 }
 
-resource "terraform_data" "nginx" {
-  triggers_replace = {
-    host  = var.nas_host
-    files = { for file in fileset(local.files.nginx, "*") : file => filesha256("${local.files.nginx}/${file}") }
-  }
+module "nginx" {
+  source = "./service"
 
-  provisioner "local-exec" {
-    command = "${path.module}/deploy.sh"
+  host          = var.nas_host
+  files         = "${path.module}/files/nginx"
+  sudo_password = ephemeral.onepassword_item.nas.password
 
-    # The password is sensitive, so OpenTofu hides the output of deploy.sh. If the
-    # script fails, the error still shows the output. Never print a secret there.
-    environment = {
-      SUDO_PASSWORD = ephemeral.onepassword_item.nas.password
-      NAS_HOST      = var.nas_host
-      FILES         = local.files.nginx
-    }
-  }
+  depends_on = [module.tofu]
+}
+
+module "zot" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/zot"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.nginx]
+}
+
+module "garage" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/garage"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.zot]
 }
 
 moved {
-  from = terraform_data.install
-  to   = terraform_data.nginx
+  from = terraform_data.nginx
+  to   = module.nginx.terraform_data.install
 }
 
-resource "terraform_data" "garage" {
-  triggers_replace = {
-    host  = var.nas_host
-    files = { for file in fileset(local.files.garage, "*") : file => filesha256("${local.files.garage}/${file}") }
-  }
-
-  provisioner "local-exec" {
-    command = "${path.module}/deploy.sh"
-
-    environment = {
-      SUDO_PASSWORD = ephemeral.onepassword_item.nas.password
-      NAS_HOST      = var.nas_host
-      FILES         = local.files.garage
-    }
-  }
-
-  # One service at a time
-  depends_on = [terraform_data.nginx]
+moved {
+  from = terraform_data.garage
+  to   = module.garage.terraform_data.install
 }

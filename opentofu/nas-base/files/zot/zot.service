@@ -7,7 +7,7 @@ RequiresMountsFor=/mnt/storage
 [Service]
 User=zot
 Group=zot
-ExecStart=/usr/local/bin/zot serve /etc/zot/config.json
+ExecStart=/opt/zot/bin/zot serve /etc/zot/config.json
 Restart=on-failure
 RestartSec=5
 LimitNOFILE=65536

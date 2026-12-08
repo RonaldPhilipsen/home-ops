@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Run OpenTofu for the root "nas" or "pihole" with the secrets from 1Password.
+# Usage: workstation.sh <nas|pihole> <arguments of tofu>...
+set -Eeuo pipefail
+
+root="${1:?nas or pihole}"
+shift
+cd "$(dirname "$(readlink -f "${0}")")/${root}"
+
+case "${root}" in
+    nas)
+        # The key of the user tofu stays in the memory of this agent
+        eval "$(ssh-agent -s)" >/dev/null
+        trap 'ssh-agent -k >/dev/null' EXIT
+        op read 'op://Kubernetes/nas-tofu/private key?ssh-format=openssh' | ssh-add -q -
+        TF_VAR_zot_oidc_client_secret=$(op read op://Kubernetes/zot/password)
+        TF_VAR_garage_secrets=$(op inject <<'JSON'
+{
+  "rpc_secret": "{{ op://Kubernetes/garage/GARAGE_RPC_SECRET }}",
+  "admin_token": "{{ op://Kubernetes/garage/GARAGE_ADMIN_TOKEN }}",
+  "metrics_token": "{{ op://Kubernetes/garage/GARAGE_METRICS_TOKEN }}"
+}
+JSON
+        )
+        export TF_VAR_zot_oidc_client_secret TF_VAR_garage_secrets
+        ;;
+    pihole)
+        PIHOLE_PASSWORD=$(op read op://Kubernetes/pihole/PIHOLE_PASSWORD)
+        export PIHOLE_PASSWORD
+        ;;
+    *)
+        echo "unknown root: ${root}" >&2
+        exit 1
+        ;;
+esac
+
+tofu "$@"

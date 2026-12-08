@@ -1,0 +1,101 @@
+# The parts of the NAS that the cluster manages. The scripts log in as the user
+# tofu, see nas-base.
+
+terraform {
+  required_version = ">= 1.11"
+}
+
+variable "nas_host" {
+  description = "SSH destination of the NAS. The SSH client supplies the key and the host key."
+  type        = string
+  default     = "tofu@172.16.20.7"
+}
+
+variable "zot_oidc_client_secret" {
+  description = "Secret of the zot client in Authelia"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
+variable "garage_secrets" {
+  description = "Secrets that all Garage nodes share"
+  type        = object({ rpc_secret = string, admin_token = string, metrics_token = string })
+  ephemeral   = true
+  sensitive   = true
+}
+
+locals {
+  files = "${path.module}/files"
+  arch  = "arm64"
+
+  # OpenTofu does not store the secrets, so it cannot see that one changed. Raise
+  # this number after you change a secret.
+  secrets_revision = "1"
+}
+
+# The modules depend on each other, so that only one service changes at a time
+module "zot" {
+  source = "./service"
+
+  host  = var.nas_host
+  name  = "zot"
+  files = local.files
+
+  settings = {
+    arch             = local.arch
+    secrets_revision = local.secrets_revision
+    # renovate: datasource=github-release-attachments depName=project-zot/zot
+    version = "v2.1.24"
+    sha256  = "274b2999fe584d44a8bd004ad60450141d07edbe8763dd840e5daa17dc5776e4"
+  }
+  secrets = { oidc_client_secret = var.zot_oidc_client_secret }
+}
+
+module "nginx" {
+  source = "./service"
+
+  host  = var.nas_host
+  name  = "nginx"
+  files = local.files
+
+  depends_on = [module.zot]
+}
+
+module "garage" {
+  source = "./service"
+
+  host  = var.nas_host
+  name  = "garage"
+  files = local.files
+
+  settings = {
+    arch             = local.arch
+    secrets_revision = local.secrets_revision
+    # renovate: datasource=docker depName=docker.io/dxflrs/garage
+    version = "v2.6.0"
+    digest  = "sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013"
+  }
+  secrets = var.garage_secrets
+
+  depends_on = [module.nginx]
+}
+
+module "pihole" {
+  source = "./service"
+
+  host  = var.nas_host
+  name  = "pihole"
+  files = local.files
+
+  settings = {
+    # renovate: datasource=github-releases depName=pi-hole/pi-hole
+    core = "v6.6"
+    # renovate: datasource=github-releases depName=pi-hole/web
+    web = "v6.6.1"
+    # renovate: datasource=github-releases depName=pi-hole/FTL
+    ftl = "v6.9"
+  }
+
+  depends_on = [module.garage]
+}

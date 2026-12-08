@@ -9,7 +9,7 @@ RequiresMountsFor=/exports/data
 User=garage
 Group=garage
 Environment='RUST_LOG=garage=info' 'RUST_BACKTRACE=1'
-ExecStart=/usr/local/bin/garage server
+ExecStart=/opt/garage/bin/garage -c /etc/garage/garage.toml server
 Restart=on-failure
 RestartSec=5
 StateDirectory=garage

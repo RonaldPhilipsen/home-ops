@@ -1,0 +1,29 @@
+# The deployment script replaces the names between underscores with the secrets.
+# replication_factor must be the same on every node, also in the cluster, see
+# kubernetes/apps/storage/garage/app/configmap.yaml.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+metadata_auto_snapshot_interval = "6h"
+
+replication_factor = 3
+compression_level = 2
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "172.16.20.7:3901"
+rpc_secret = "__RPC_SECRET__"
+
+[s3_api]
+s3_region = "us-east-1"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.rphilipsen.nl"
+
+[s3_web]
+bind_addr = "[::]:3902"
+root_domain = ".garage.rphilipsen.nl"
+add_host_to_metrics = true
+
+[admin]
+api_bind_addr = "[::]:3903"
+admin_token = "__ADMIN_TOKEN__"
+metrics_token = "__METRICS_TOKEN__"

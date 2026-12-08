@@ -2,9 +2,9 @@
 # Blocky mirrors the lists, domains and upstreams. When you change them, also
 # change kubernetes/apps/network/blocky/app/resources/config.yml.
 
+# The password comes from the environment variable PIHOLE_PASSWORD
 provider "pihole" {
-  url      = var.pihole_url
-  password = local.pihole_fields["PIHOLE_PASSWORD"]
+  url = var.pihole_url
 }
 
 locals {
@@ -74,18 +74,44 @@ locals {
   }
 }
 
-# The provider has its own default for every setting that is not listed here,
-# and it writes all of them. Read the plan before you apply a change.
+# The provider writes its own default for every setting that is not listed here.
+# An update of the provider can change a default, so list all settings.
 resource "pihole_config_dns" "this" {
-  listening_mode   = "ALL"
-  bogus_priv       = false
-  domain_name      = "rphilipsen.nl"
-  rate_limit_count = 5000
+  block_esni           = true
+  block_ttl            = 2
+  blocking_active      = true
+  blocking_mode        = "NULL"
+  bogus_priv           = false
+  cache_optimizer      = 3600
+  cache_size           = 10000
+  cname_deep_inspect   = true
+  dnssec               = false
+  domain_local         = true
+  domain_name          = "rphilipsen.nl"
+  domain_needed        = false
+  expand_hosts         = false
+  icloud_private_relay = true
+  interface            = ""
+  listening_mode       = "ALL"
+  mozilla_canary       = true
+  pihole_ptr           = "PI.HOLE"
+  port                 = 53
+  query_logging        = true
+  rate_limit_count     = 5000
+  rate_limit_interval  = 60
+  reply_when_busy      = "ALLOW"
 }
 
 resource "pihole_dns_upstream" "this" {
   for_each = toset(local.pihole_upstreams)
   upstream = each.value
+
+  lifecycle {
+    precondition {
+      condition     = length(local.pihole_upstreams) >= 2
+      error_message = "Pi-hole needs at least two upstream servers. The cluster and the LAN use it for DNS."
+    }
+  }
 }
 
 resource "pihole_list" "this" {
