@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Run OpenTofu in "nas-services" or "pihole" with the secrets from 1Password.
-# Usage: workstation.sh <nas-services|pihole> <arguments of tofu>...
+# Run OpenTofu in "services" or "pihole" with the secrets from 1Password.
+# Usage: workstation.sh <services|pihole> <arguments of tofu>...
 set -Eeuo pipefail
 
-directory="${1:?nas-services or pihole}"
+directory="${1:?services or pihole}"
 shift
 cd "$(dirname "$(readlink -f "${0}")")/${directory}"
 
 case "${directory}" in
-    nas-services)
+    services)
         # The key of the user tofu stays in the memory of this agent
         eval "$(ssh-agent -s)" >/dev/null
         trap 'ssh-agent -k >/dev/null' EXIT

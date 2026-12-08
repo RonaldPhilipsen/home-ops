@@ -68,7 +68,7 @@ trap rollback ERR
 install -m 0755 certbot-deploy-nginx /etc/letsencrypt/renewal-hooks/deploy/nginx
 /etc/letsencrypt/renewal-hooks/deploy/nginx
 
-# tofu owns the sites. OpenTofu in nas-services installs them. Replace the links to
+# tofu owns the sites. It also installs them. Replace the links to
 # sites-available with the files.
 rm -f /etc/nginx/sites-enabled/default
 for site in /etc/nginx/sites-enabled/*; do
