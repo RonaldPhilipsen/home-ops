@@ -5,18 +5,14 @@ locals {
   installed = {
     "/etc/zot/config.json"                              = "zot.json"
     "/etc/systemd/system/zot.service"                   = "zot.service"
-    "/etc/systemd/system/flux-publish.service"          = "flux-publish.service"
-    "/etc/systemd/system/flux-publish.timer"            = "flux-publish.timer"
     "/etc/nginx/sites-available/registry.rphilipsen.nl" = "registry.rphilipsen.nl.conf"
-    "/usr/local/bin/flux-publish"                       = "flux-publish.sh"
   }
 
   expected = merge(
     { for path, file in local.installed : path => filesha256("${local.files}/${file}") },
     {
-      "/usr/local/bin/zot"      = var.zot.sha256
-      "unit:zot.service"        = "active"
-      "unit:flux-publish.timer" = "active"
+      "/usr/local/bin/zot" = var.zot.sha256
+      "unit:zot.service"   = "active"
     },
   )
 }
@@ -28,7 +24,6 @@ resource "terraform_data" "install" {
     host  = var.host
     arch  = var.arch
     zot   = var.zot
-    flux  = var.flux
     files = { for file in fileset(local.files, "*") : file => filesha256("${local.files}/${file}") }
   }
 
@@ -45,8 +40,6 @@ resource "terraform_data" "install" {
       ARCH                   = var.arch
       ZOT_VERSION            = var.zot.version
       ZOT_SHA256             = var.zot.sha256
-      FLUX_VERSION           = var.flux.version
-      FLUX_SHA256            = var.flux.sha256
     }
   }
 }
