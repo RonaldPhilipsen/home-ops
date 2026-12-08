@@ -41,3 +41,16 @@ jobs:
           env: false
       - name: Lint
         run: scripts/lint_opentofu.sh
+
+  release-version:
+    name: release-version
+    runs-on: home-ops-runner
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the version rules
+        run: scripts/test_release_version.sh
