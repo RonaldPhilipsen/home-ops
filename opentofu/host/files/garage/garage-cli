@@ -1,0 +1,5 @@
+#!/bin/sh
+# The garage command line, always as the user garage
+set -- /opt/garage/bin/garage -c /etc/garage/garage.toml "$@"
+[ "$(id -un)" = garage ] || set -- sudo -u garage -- "$@"
+exec "$@"

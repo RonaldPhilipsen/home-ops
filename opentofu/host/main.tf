@@ -1,0 +1,78 @@
+# The parts of the NAS that need root. Apply this from your workstation, because
+# the cluster must not have your sudo password.
+
+variable "nas_host" {
+  description = "SSH destination of the NAS. Your SSH client supplies the user, the key and the host key."
+  type        = string
+  default     = "172.16.20.7"
+}
+
+# The provider talks to the 1Password desktop app. OP_ACCOUNT names the account.
+provider "onepassword" {}
+
+# Not in the Kubernetes vault, because the cluster can read that vault
+ephemeral "onepassword_item" "nas" {
+  vault = "Personal"
+  title = "nas"
+}
+
+# The modules depend on each other, so that only one service changes at a time.
+# All of them need the user tofu.
+module "tofu" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/tofu"
+  sudo_password = ephemeral.onepassword_item.nas.password
+}
+
+module "nginx" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/nginx"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.tofu]
+}
+
+# After nginx, because the certificate gets the group nginx
+module "certbot" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/certbot"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.nginx]
+}
+
+module "zot" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/zot"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.certbot]
+}
+
+module "garage" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/garage"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.zot]
+}
+
+moved {
+  from = terraform_data.nginx
+  to   = module.nginx.terraform_data.install
+}
+
+moved {
+  from = terraform_data.garage
+  to   = module.garage.terraform_data.install
+}

@@ -85,6 +85,22 @@
       matchDepTypes: ['HelmChart'],
       pinDigests: false,
     },
+    {
+      // "pihole -up" updates all parts together and installs the newest release
+      description: ['Group the parts of Pi-hole'],
+      matchPackageNames: ['pi-hole/**'],
+      groupName: 'Pi-hole',
+    },
+    {
+      // A merge changes the NAS. The LAN, the nodes and Flux depend on it.
+      // The Garage pods use the same image as the NAS. Separate branches keep their
+      // updates apart, so that the nodes do not restart at the same time.
+      description: ['Separate pull requests without automerge for the NAS'],
+      matchFileNames: ['opentofu/**'],
+      automerge: false,
+      additionalBranchPrefix: 'nas-',
+      commitMessageSuffix: 'on the NAS',
+    },
   ],
   customManagers: [
     {
@@ -125,6 +141,22 @@
       managerFilePatterns: ["/\\.tf$/"],
       matchStrings: [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*version\\s*=\\s*\"(?<currentValue>[^\"]+)\"\\n\\s*sha256\\s*=\\s*\"(?<currentDigest>[a-f0-9]{64})\""
+      ]
+    },
+    {
+      description: "Annotated image versions with a digest in OpenTofu files",
+      customType: "regex",
+      managerFilePatterns: ["/\\.tf$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>docker) depName=(?<depName>\\S+)\\n\\s*version\\s*=\\s*\"(?<currentValue>[^\"]+)\"\\n\\s*digest\\s*=\\s*\"(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ]
+    },
+    {
+      description: "Annotated Pi-hole versions in OpenTofu files",
+      customType: "regex",
+      managerFilePatterns: ["/\\.tf$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>github-releases) depName=(?<depName>pi-hole/\\S+)\\n\\s*\\w+\\s*=\\s*\"(?<currentValue>[^\"]+)\""
       ]
     }
   ],

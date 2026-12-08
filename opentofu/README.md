@@ -1,6 +1,20 @@
 # OpenTofu
 
-This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. It manages the OCI registry (a container registry that can also hold manifests) and the Pi-hole settings. It does not manage Garage, the other nginx sites, or the installation of Pi-hole itself.
+This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each subdirectory is a separate configuration with its own state:
+
+| Directory | Content | Access to the NAS |
+| --- | --- | --- |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories | Your SSH user and your sudo password |
+| `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
+| `pihole` | The Pi-hole settings | The Pi-hole API |
+
+## The user tofu
+
+`services` logs in to the NAS as `tofu`. This user owns only the files that `services` installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, and the files in `/etc/zot`, `/etc/garage`, `/etc/certbot` and `/etc/nginx/sites-enabled`. It can run five commands as root, see `host/files/tofu/sudoers`.
+
+Never run the binaries of Zot or Garage as root, because `tofu` can replace them. The command `garage` on the NAS always runs as the user `garage`, also with sudo. Also never run `nginx -t` as root, because it opens the files that the sites name.
+
+The deployment scripts run on the NAS and keep the previous files. If a service is not healthy after a change, the script restores them.
 
 ## Registry
 
@@ -14,8 +28,6 @@ Zot scans container images for known vulnerabilities and shows the results on th
 
 The registry stores all its data in `/mnt/storage/zot` on the data disk, because frequent writes wear out the eMMC. Zot does not start without `/mnt/storage`.
 
-OpenTofu copies the files to the NAS with your SSH client and runs `install.sh` there with sudo.
-
 ## Image cache
 
 Zot also keeps copies of images from `docker.io`, `ghcr.io`, `quay.io` and `registry.k8s.io`. It downloads an image when a client first asks for it. It stores the image under the name of the original registry, for example `ghcr.io/home-operations/prowlarr`. It deletes an image that nobody pulled for 90 days.
@@ -26,31 +38,29 @@ Zot has no credentials for the original registries, so the cache holds only publ
 
 ## nginx
 
-`nas-base` is a separate OpenTofu root for the parts of the NAS that need root. It makes all of nginx run as the user `nginx`, and Garage as the user `garage`. To apply it, prepare your workstation as in "Secrets and state", and then run these commands:
+The sites are in `services/files/nginx`. A deployment deletes all other sites. All of nginx runs as the user `nginx`.
 
-```sh
-cd opentofu/nas-base
-tofu init
-tofu apply
-```
+The service tests the sites at each reload, and it keeps the old ones if the test fails.
 
-The script compares the answers of all sites before and after the change. If they differ, it restores the previous setup.
+## Certificates
 
-Only root can read the certificates of certbot. After each renewal, a certbot hook copies them to `/etc/nginx/tls` and reloads nginx. A new site must use the paths in that directory.
+Each site has its own certificate and its own key from Let's Encrypt. The name of a file in `services/files/nginx` is also the name in the certificate. If you add a site, `services` requests its certificate before it installs the site. The site must use the files in `/etc/nginx/tls/<name of the site>`.
 
-To test a changed site, run `sudo systemctl reload nginx`. The service tests the sites first, and it keeps the old ones if the test fails. `nas-base` does not manage the other sites yet, only their certificate paths.
+certbot runs as the user `certbot`. The timer of Debian starts it twice a day, and it renews a certificate that is almost expired. Then it copies the certificates to `/etc/nginx/tls`, and systemd reloads nginx. If one renewal fails, the other sites still get their certificates, and `certbot.service` fails.
+
+certbot proves the ownership of a name with a DNS record at Cloudflare. It uses `CLOUDFLARE_DNS_TOKEN` from the item `cloudflare` in the `Kubernetes` vault. Debian updates certbot.
+
+To see the last run, use `systemctl status certbot` on the NAS. Do not run `certbot` as root, because it then uses other directories.
 
 ## Garage
 
-`nas-base` manages the systemd unit of Garage and the owner of its files. It does not manage the Garage version or `/etc/garage.toml`, only the permissions of that file.
+The NAS is one of three Garage nodes, and the other two are pods in the cluster. The scripts stop before any change if a node is not healthy.
 
-The NAS is one of three Garage nodes, and the other two are pods in the cluster. The script stops before any change if a node is not healthy. If Garage is not healthy after the restart, it restores the previous unit.
-
-Only root and `garage` can read `/etc/garage.toml`, because it holds secrets. To use the command line, run `sudo -u garage garage status`.
+`services` takes the binary from the container image of Garage. If a patch update fails, the script restores the previous version. After a failed minor update, it does not go back, because the metadata format can differ. It refuses a major update. For that, follow the migration guide of Garage.
 
 ## Pi-hole
 
-`pihole.tf` holds the upstream servers, the block and allow lists, the single domains, and the main DNS settings. These parts stay outside OpenTofu:
+`pihole/main.tf` holds the upstream servers, the block and allow lists, the single domains, and the main DNS settings. These parts stay outside OpenTofu:
 
 - The local DNS and CNAME records, because external-dns writes them.
 - The groups and clients.
@@ -59,51 +69,49 @@ Only root and `garage` can read `/etc/garage.toml`, because it holds secrets. To
 
 Pi-hole downloads a new list at the next weekly update. To use it immediately, run `sudo pihole -g` on the NAS. Blocky mirrors the lists, so also change `kubernetes/apps/network/blocky/app/resources/config.yml`.
 
-The provider has its own default for each DNS setting that `pihole_config_dns` does not name, and it writes all of them. Read the plan before you apply a change to that resource.
+The provider writes its own default for each DNS setting that `pihole_config_dns` does not name. For this reason, the resource names all settings.
+
+`services` holds the versions of Pi-hole. If an installed version is older, the script runs `pihole -up`. This command always installs the newest release, and there is no way back.
 
 ## Secrets and state
 
-The 1Password provider reads the secrets from the 1Password desktop app each time you run OpenTofu. They are ephemeral values, so they are not in the plan or the state. `onepassword.tf` names the items.
+The secrets come from 1Password, and they are not in the plan or the state. Prepare your workstation once:
 
-Prepare your workstation once:
-
-1. In the 1Password app, open Settings > Developer, and turn on "Integrate with 1Password SDKs".
+1. In the 1Password app, open Settings > Developer. Turn on "Integrate with 1Password SDKs" and "Integrate with 1Password CLI".
 2. Set `OP_ACCOUNT` to the ID of your account. In fish, run `set -Ux OP_ACCOUNT (op account list --format json | jq -r '.[0].account_uuid')`.
 
-Create a login item with the name `nas` in the `Personal` vault, and store your sudo password for the NAS in its `password` field. Do not put it in the `Kubernetes` vault, because the cluster can read that vault.
+`host` reads your sudo password from the `password` field of the login item `nas` in the `Personal` vault. Do not put it in the `Kubernetes` vault, because the cluster can read that vault. The SSH key of `tofu` is the item `nas-tofu` in the `Kubernetes` vault.
 
-The state is a local file, and Git ignores it. If you lose it, do the first install again. The registry keeps its users and its artifacts, and OpenTofu adopts the Pi-hole settings.
+The state is a local file in each directory, and Git ignores it. If you lose the state of `host` or `services`, apply again. The services keep their data. If you lose the state of `pihole`, follow "Install or update".
 
 ## Install or update
 
-You need `jq`, the 1Password desktop app, and an SSH key that the NAS accepts. For the first install, run these commands:
+For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change, apply only the directory that changed. The script `workstation.sh` gets the secrets for `services` and `pihole`.
 
 ```sh
 cd opentofu
-tofu init
-tofu apply -var import_pihole=true
+tofu -chdir=host init
+tofu -chdir=host apply
+./workstation.sh services init
+./workstation.sh services apply
+./workstation.sh pihole init
+./workstation.sh pihole apply
 ```
 
-Make sure that the plan shows no changes to Pi-hole, only imports. The first plan also shows the warning `Check block assertion known after apply`. This is normal, because OpenTofu can compare the NAS only after the install.
+If you lost the state of `pihole`, but Pi-hole still has its lists, add `-var import_pihole=true` to the first `apply`. Make sure that the plan shows only imports. Do not use the import for a new Pi-hole, because it fails for a list that Pi-hole does not have.
 
-For later changes, leave out the import, because it fails for a list that Pi-hole does not have yet:
-
-```sh
-tofu apply
-```
-
-Renovate opens pull requests for new versions of Zot and the OpenTofu providers. After you merge one, pull `main` and apply again. If the pull request changes a provider, run `tofu init` first. Renovate does not update Pi-hole itself. To update it, run `sudo pihole -up` on the NAS.
+Renovate opens pull requests for new versions of Zot, Garage, Pi-hole and the OpenTofu providers. After you merge one, pull `main` and apply again. If the pull request changes a provider, run `init` first.
 
 The name `registry.rphilipsen.nl` comes from `dnsendpoint-nas.yaml` in the cluster. If you build a new Pi-hole and a new cluster at the same time, add the record to Pi-hole by hand first.
 
-`tofu destroy` deletes the lists, domains and upstream servers from Pi-hole, so DNS stops working. It does not uninstall the registry.
+Never run `destroy` for `pihole`. It deletes the lists, domains and upstream servers from Pi-hole, so DNS stops working.
 
 ## Repair manual changes
 
-For the registry, each plan compares the installed files and services with this directory. If they differ, the plan shows a warning with the names. To install the registry again, run this command:
+OpenTofu does not detect manual changes to the files on the NAS. To install the files of a service again, replace its resource. This example installs Zot:
 
 ```sh
-tofu apply -replace=module.oci_registry.terraform_data.install
+./workstation.sh services apply -replace=module.zot.terraform_data.deploy
 ```
 
 ## Log in to the web page
@@ -112,7 +120,7 @@ Reading needs no login. For full access, open `https://registry.rphilipsen.nl` a
 
 Command-line clients cannot use the Authelia login. Create an API key on the web page after you sign in. Then run `docker login registry.rphilipsen.nl` with your email address as the username and the key as the password.
 
-The `password` field of the `zot` item in the `Kubernetes` vault holds the client secret. Authelia and Zot both use it. OpenTofu does not detect a new secret. If you change it, install the registry again with the command in "Repair manual changes".
+The `password` field of the `zot` item in the `Kubernetes` vault holds the client secret. Authelia and Zot both use it. OpenTofu does not detect a new secret. If you change a secret, raise `secrets_revision` in `services/main.tf`.
 
 Authelia runs in the cluster. If the cluster is down, use a local `admin` user. Create it on the NAS before you need it, and then restart Zot:
 

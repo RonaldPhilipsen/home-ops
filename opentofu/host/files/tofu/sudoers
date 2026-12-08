@@ -1,0 +1,7 @@
+# The only commands that OpenTofu in the cluster can run as root. Never add a
+# command that reads or runs a file that tofu can write.
+tofu ALL=(root) NOPASSWD: /usr/bin/systemctl restart zot.service
+tofu ALL=(root) NOPASSWD: /usr/bin/systemctl restart garage.service
+tofu ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx.service
+tofu ALL=(root) NOPASSWD: /usr/bin/systemctl start certbot.service
+tofu ALL=(root) NOPASSWD: /usr/local/bin/pihole -up

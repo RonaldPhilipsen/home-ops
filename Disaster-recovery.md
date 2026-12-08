@@ -1,82 +1,308 @@
-# PANIC
+# Disaster recovery
 
-say you fucked up the fileserver, follow the following steps to restore
+This document tells you how to restore the NAS and the cluster. Start with the part that you lost:
 
-## Initial startup
+- If the NAS does not start, but its data disks are good, follow "Restore the NAS".
+- If you lost the cluster, follow "Restore the cluster".
+- If you lost both, restore the NAS first. Flux reads its manifests from the registry on the NAS.
+- If you lost the data disks, read "If the data disks are lost" first.
 
-### disabling overlayfs
+Nobody tested a full recovery on the real hardware. The scripts in `opentofu` passed a test on an empty Debian 13 system. The Garage steps passed a test with three local containers.
 
-after reinstallation start by disabling overlayFS
+## Where the data is
 
-```bash
-sudo 'echo "overlayfs=disable" > /.init_wipedata'
-sudo reboot
-```
+The NAS is a FriendlyELEC CM3588 with the address 172.16.20.7. Its operating system is on the eMMC, the memory chip on the board. The data is on four NVMe disks in a RAID 5 array. The array continues to operate after the loss of one disk.
 
-### installing dependencies
+| Data | Location | After a new installation of the NAS |
+| --- | --- | --- |
+| Media, photos, shared files | `/mnt/storage/Media`, `Photos`, `config`, `data` | Still there |
+| Backups of the cluster volumes | `/mnt/storage/Volsync/kopia` | Still there |
+| S3 storage with the database backups | `/mnt/storage/data/garage` | Still there |
+| Registry with the Flux manifests | `/mnt/storage/zot` | Still there |
+| Configuration of nginx, Zot, Garage and certbot | eMMC | OpenTofu installs it |
+| Certificates | eMMC | certbot requests new ones |
+| Pi-hole configuration | eMMC | OpenTofu restores most of it |
+| RAID, mounts and NFS configuration | eMMC | You restore it with this document |
 
-after the system comes back online execute the following steps to install the necessary dependencies
+The secrets are in 1Password. The OpenTofu state is on your workstation, in `opentofu/host`, `opentofu/services` and `opentofu/pihole`.
 
-```bash
-sudo apt update
-sudo apt upgrade -y
-echo "deb [signed-by=/usr/share/keyrings/azlux-archive-keyring.gpg] http://packages.azlux.fr/debian/ bookworm main" | sudo tee /etc/apt/sources.list.d/azlux.list
-sudo wget -O /usr/share/keyrings/azlux-archive-keyring.gpg  https://azlux.fr/repo.gpg
+## Restore the NAS
 
-sudo apt update
-sudo apt install nfs-kernel-server rpcbind mdadm log2ram nano
-```
+You need a workstation with this repository, `mise` and access to 1Password. Prepare it as described in "Secrets and state" in [opentofu/README.md](opentofu/README.md).
 
-### bringing up the softraid array
+While the NAS is down, the cluster cannot get new manifests, NFS files or S3 objects. Pi-hole is also down. Set the DNS server of your workstation to `1.1.1.1` until Pi-hole operates again.
 
-now lets bring back up our softraid array, this isn´t ideal, but with lack of ZFS support back in the day it was the best we had
+### Install the operating system
 
-```bash
-sudo su
-mdadm --assemble --scan
-mdadm --detail --scan >> /etc/mdadm/mdadm.conf
-mkdir /mnt/storage
-echo "UUID=0f534007-59d8-42ee-b10e-c142cb46611a       /mnt/storage    btrfs   defaults        0       0" >> /etc/fstab
-mount -a
-```
+1. Install the Debian 13 image of FriendlyELEC for the CM3588 on the eMMC. Do not write to the NVMe disks, because they hold the data.
+2. Log in to the NAS and turn off the overlay file system. With the overlay, changes to the system are not on the normal partition.
 
-At this point it's probably a good idea to check all the files are still there. in /mnt/storage.
+    ```sh
+    echo "overlayfs=disable" | sudo tee /.init_wipedata
+    sudo reboot
+    ```
 
-### setting the default ip
+3. Make sure that your own user exists and can use `sudo` with a password.
+4. If the password is new, change it in the item `nas` in the `Personal` vault of 1Password.
+5. Install the packages. log2ram keeps the logs in memory, because frequent writes wear out the eMMC.
 
-The way the network is currently setup it's not segmented well.
-This is a todo for the next iteration.
+    ```sh
+    sudo wget -O /usr/share/keyrings/azlux-archive-keyring.gpg https://azlux.fr/repo.gpg
+    echo "deb [signed-by=/usr/share/keyrings/azlux-archive-keyring.gpg] http://packages.azlux.fr/debian/ trixie main" | sudo tee /etc/apt/sources.list.d/azlux.list
+    sudo apt update
+    sudo apt full-upgrade
+    sudo apt install nfs-kernel-server rpcbind mdadm btrfs-progs log2ram nginx curl jq sudo dnsutils unattended-upgrades
+    ```
 
-```bash
-sudo nmcli connection modify "Wired connection 1" \
-ipv4.method "manual" \
-ipv4.addresses "192.168.0.7/16" \
-ipv4.gateway "192.168.0.1" \
-ipv4.dns "1.1.1.1,1.0.0.1"
+### Set the address
 
-sudo systemctl restart NetworkManager
-reboot
-```
+The NAS gets its address from DHCP. The address must be 172.16.20.7, because the cluster nodes use it for DNS, NFS and the registry.
 
-## NFS
+1. On the NAS, run `ip address show eth0` and read the hardware address after `link/ether`.
+2. In the Omada controller, reserve 172.16.20.7 in the K8s network for that hardware address.
+3. Restart the NAS.
+4. On your workstation, remove the old host key with `ssh-keygen -R 172.16.20.7`.
+5. Install your SSH key with `ssh-copy-id 172.16.20.7`.
 
-right now, we use nfs instead of something fancy like ceph.
-this means we have to do some setup here
+### Mount the data disks
 
-```bash
-perl -pi -e 's/^OPTIONS/#OPTIONS/' /etc/default/rpcbind
+Do not create a new array or a new file system. Both commands destroy the data.
 
-echo "/exports *(ro,no_root_squash,no_subtree_check,fsid=0)" >> /etc/exports
-sudo mount -o bind /mnt/storage/Media /exports/Media
+1. On the NAS, start the existing array and read its state. The state must show four active disks, or three if one disk failed.
 
-echo "/exports/Media 192.168.0.0/16(rw,no_root_squash,no_subtree_check) 10.69.0.0/16(rw,no_root_squash,no_subtree_check)" >> /etc/exports
+    ```sh
+    sudo mdadm --assemble --scan
+    cat /proc/mdstat
+    ```
 
-sudo mount -o bind /mnt/storage/config /exports/config
-echo "/exports/config 192.168.0.0/16(rw,no_root_squash,no_subtree_check) 10.69.0.0/16(rw,no_root_squash,no_subtree_check)" >> /etc/exports
-exportfs -a
-reboot
-```
+2. Save the array in the configuration, so that it starts at boot. The UUID of the array is `311bbc25:596fb8e2:cf7da5ca:ffacb569`.
 
-This exports the required directories from the host.
+    ```sh
+    sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf
+    sudo update-initramfs -u
+    ```
 
-With this being done you should be able to follow the rest of [Getting started](./Getting-started.md)
+3. Add the file system and the NFS directories to `/etc/fstab`, and mount them.
+
+    ```sh
+    sudo mkdir -p /mnt/storage /exports/{config,Media,Photos,data,Volsync}
+    sudo tee -a /etc/fstab <<'EOF'
+    UUID=0f534007-59d8-42ee-b10e-c142cb46611a /mnt/storage btrfs defaults 0 0
+    /mnt/storage/config  /exports/config  none defaults,bind 0 0
+    /mnt/storage/Media   /exports/Media   none defaults,bind 0 0
+    /mnt/storage/Photos  /exports/Photos  none defaults,bind 0 0
+    /mnt/storage/data    /exports/data    none defaults,bind 0 0
+    /mnt/storage/Volsync /exports/Volsync none defaults,bind 0 0
+    EOF
+    sudo systemctl daemon-reload
+    sudo mount -a
+    ```
+
+4. Make sure that `ls /exports/*` shows your files.
+
+### Share the files with NFS
+
+1. On the NAS, add the shares and load them:
+
+    ```sh
+    echo "/exports *(ro,no_root_squash,no_subtree_check,fsid=0)" | sudo tee -a /etc/exports
+    for share in Media Photos config data Volsync; do
+        echo "/exports/$share 192.168.0.0/16(rw,no_root_squash,no_subtree_check) 172.16.20.0/16(rw,no_root_squash,no_subtree_check)" | sudo tee -a /etc/exports
+    done
+    sudo exportfs -ra
+    ```
+
+2. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
+3. Restart rpcbind with `sudo systemctl restart rpcbind`.
+4. On your workstation, run `showmount -e 172.16.20.7`. The list must show `/exports` and the five shares.
+
+### Install Pi-hole
+
+OpenTofu changes and updates Pi-hole, but it does not install it.
+
+1. Install Pi-hole with the [official instructions](https://docs.pi-hole.net/main/basic-install/). Select `eth0` and any upstream server, because OpenTofu replaces the upstream servers later.
+2. On the NAS, set the web port and the domain. nginx uses ports 80 and 443.
+
+    ```sh
+    sudo pihole-FTL --config webserver.port '81o,[::]:81o'
+    sudo pihole-FTL --config webserver.domain pihole.rphilipsen.nl
+    ```
+
+3. Run `sudo pihole setpassword`. Enter the value of `PIHOLE_PASSWORD` from the item `pihole` in the `Kubernetes` vault.
+4. Turn on conditional forwarding. Pi-hole then asks the router for the names of local devices.
+
+    ```sh
+    sudo pihole-FTL --config dns.revServers '["true,192.168.0.1/16,192.168.0.1","true,172.16.10.1/24,192.168.0.1"]'
+    ```
+
+5. Add the name of the registry. The cluster adds the other local names later, but it needs this name to start.
+
+    ```sh
+    sudo pihole-FTL --config dns.hosts '["172.16.20.7 registry.rphilipsen.nl"]'
+    ```
+
+The groups and clients of Pi-hole are not in this repository. If you use them, create them again on the web page.
+
+### Install the services
+
+1. On your workstation, go to the directory `opentofu` in this repository.
+2. Move the old state of `host` and `services` away. With the old state, OpenTofu reports no changes and installs nothing.
+
+    ```sh
+    mkdir -p ~/old-tofu-state/host ~/old-tofu-state/services
+    mv host/terraform.tfstate* ~/old-tofu-state/host/
+    mv services/terraform.tfstate* ~/old-tofu-state/services/
+    ```
+
+3. Keep the state of `pihole`. OpenTofu compares it with the new Pi-hole and creates what is missing.
+4. Apply the three directories in this order:
+
+    ```sh
+    tofu -chdir=host init
+    tofu -chdir=host apply
+    ./workstation.sh services init
+    ./workstation.sh services apply
+    ./workstation.sh pihole init
+    ./workstation.sh pihole apply
+    ```
+
+`host` creates the users and the systemd units. `services` installs Zot and Garage, requests a certificate for each site, and installs the nginx sites. The certificates take about six minutes. The existing data of Zot and Garage stays.
+
+If you also lost the state of `pihole`, apply it to the new Pi-hole without the variable `import_pihole`. That variable is only for a Pi-hole that still has its lists.
+
+After the installation, run `sudo pihole -g` on the NAS to download the block lists.
+
+### Make sure that the NAS operates
+
+1. On the NAS, run `systemctl --failed`. The list must be empty.
+2. On your workstation, run `dig @172.16.20.7 registry.rphilipsen.nl +short`. The answer must be `172.16.20.7`.
+3. Run `curl -I https://registry.rphilipsen.nl/v2/`. The status must be 200.
+4. On the NAS, run `garage status`. If the cluster operates, the list must show three healthy nodes.
+5. If the cluster operates, run `flux get sources oci -A` on your workstation. The source `flux-system` must be ready.
+
+The host key of the NAS is new. If the repository contains the old host key, replace it.
+
+## Restore the cluster
+
+The NAS must operate first.
+
+1. Start the Talos nodes in maintenance mode. In this mode, a node waits for its configuration. See stage 1 of [Setup.md](Setup.md).
+2. Prepare your workstation with steps 2 and 3 of stage 2 in `Setup.md`.
+3. Get the existing Talos secrets. Do not create new ones.
+
+    ```sh
+    op document get talsecret --vault Kubernetes --out-file talos/talsecret.yaml
+    ```
+
+4. Build the configuration with step 3 of stage 4 in `Setup.md`.
+5. Follow stage 5 in `Setup.md`, but skip the step that pushes to Git. The last command, `bash scripts/bootstrap-apps.sh`, starts Flux.
+6. When the Garage pods run, follow "Restore Garage" immediately. The databases cannot start without it.
+
+### Restore Garage
+
+Garage is the S3 storage. It keeps three copies of all data: one on the NAS, one in the pod `garage-0` and one in the pod `garage-1`. The pods use local disks, so a new cluster starts with two empty nodes. One node cannot answer requests alone, because Garage needs two of the three.
+
+These steps are for the loss of both pods. If only one pod lost its data, replace only that node, and leave out `--allow-missing-data` in step 6. Do not use that flag if an old node can still come back, because you can lose the newest data.
+
+1. On your workstation, read the IDs of the new nodes:
+
+    ```sh
+    for pod in garage-0 garage-1; do
+        kubectl -n storage exec $pod -c app -- /garage -c /etc/garage/garage.toml node id -q
+    done
+    ```
+
+2. On the NAS, connect to both nodes. Replace `<id-0>` and `<id-1>` with the part of each ID before the `@`.
+
+    ```sh
+    garage node connect <id-0>@172.16.21.90:3901
+    garage node connect <id-1>@172.16.21.91:3901
+    ```
+
+3. Run `garage status`. The new nodes show `NO ROLE ASSIGNED`. Write down the IDs of the two old nodes in the zones `alpha` and `beta`.
+4. Give the new nodes the place of the old nodes:
+
+    ```sh
+    garage layout assign <id-0> --replace <old-id-alpha> -z alpha -c 100G
+    garage layout assign <id-1> --replace <old-id-beta> -z beta -c 100G
+    garage layout show
+    ```
+
+5. Make sure that the new layout shows the zones `nas`, `alpha` and `beta`. Then run the `garage layout apply --version <number>` command that `garage layout show` printed.
+6. Tell Garage not to wait for the two old nodes. Use the same version number.
+
+    ```sh
+    garage layout skip-dead-nodes --version <number> --allow-missing-data
+    ```
+
+7. Copy the keys and buckets, and then the objects. The first command can take five minutes. An error for the ID of an old node is normal.
+
+    ```sh
+    garage repair -a --yes tables
+    garage repair -a --yes blocks
+    ```
+
+8. Do not stop or change Garage on the NAS on the same day. Garage copies the objects in the background, and the NAS has the only complete copy until then. In the test, the copy was not complete one minute after step 7.
+
+The [Garage documentation](https://garagehq.deuxfleurs.fr/documentation/operations/recovering/) describes the replacement of one node. It does not describe step 6.
+
+### Restore the databases
+
+CloudNativePG, the Postgres operator, makes backups in Garage.
+
+- `postgres` and `immich-postgres` restore themselves from the last backup when Flux creates them. If they started before Garage operated, they try again.
+- `pg-memini` starts empty, because its manifest uses `initdb`. To restore it, change `bootstrap` in `kubernetes/apps/ai/cnpg/app/cluster.yaml` before Flux creates it. Use the `recovery` and `externalClusters` parts of `kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml` as the example.
+
+To see the state, run `kubectl get clusters.postgresql.cnpg.io -A`.
+
+### Restore the volumes
+
+kopiur, the backup operator, makes a backup of the application volumes each hour. It writes them to the NAS with NFS, so it does not need Garage. The password is in 1Password, and the cluster gets it from there.
+
+Volumes with a `Restore` resource get the last backup when Flux creates them. If there is no backup, the volume stays in the state `Pending`, so an application never starts with an empty volume. Run `kubectl get restores.kopiur.home-operations.com -A` to see them.
+
+The volumes of Grafana (`observability/grafana-pvc`) and SPIRE (`spiffe/spire-data-spire-server-0`) have a backup, but no automatic restore. This example restores Grafana:
+
+1. Stop the Grafana pod. Suspend its Flux resources first, because Flux starts the pod again.
+2. Apply this resource:
+
+    ```yaml
+    apiVersion: kopiur.home-operations.com/v1alpha1
+    kind: Restore
+    metadata:
+      name: grafana-manual
+      namespace: observability
+    spec:
+      repository:
+        kind: ClusterRepository
+        name: kopiur
+      source:
+        fromPolicy:
+          name: grafana
+      target:
+        pvcRef:
+          name: grafana-pvc
+      policy:
+        onMissingSnapshot: Fail
+    ```
+
+3. Wait until `kubectl -n observability get restores.kopiur.home-operations.com grafana-manual` shows `Completed`.
+4. Delete the resource, and resume the Flux resources.
+
+A backup runs each hour. If the new empty volume already has a backup, add `asOf` below `name: grafana`, with a time before the failure, for example `asOf: "2026-12-01T00:00:00Z"`.
+
+The other local volumes have no backup in kopiur. Examples are the logs, the traces and the workspace of Turnstone.
+
+## If the data disks are lost
+
+One failed disk does not stop the array. Replace the disk, and add the new one with `sudo mdadm --manage /dev/md0 --add /dev/<new-disk>`. Make sure that you use the correct device, because the command overwrites it. `/proc/mdstat` shows the progress.
+
+If two or more disks fail, the data on the array is lost. This repository does not configure a copy of the array outside the NAS. You lose the media, the photos and the kopiur backups, unless you have another copy.
+
+If the cluster still operates, do not delete its volumes. They are then the only copy of the application data. The two Garage pods also still have all S3 objects, with the database backups.
+
+1. Create a new array and a btrfs file system, and write down the new UUID.
+2. Follow "Restore the NAS" with the new UUID. Create the five directories in `/mnt/storage` before you mount the NFS directories.
+3. Garage on the NAS now has a new ID. Follow "Restore Garage" for the zone `nas` with the address 172.16.20.7, but run the commands in the pod `garage-0`. Use `kubectl -n storage exec garage-0 -c app -- /garage -c /etc/garage/garage.toml` in place of `garage`. Leave out `--allow-missing-data` in step 6.
+4. The registry is empty. Run the workflow `publish-manifests.yaml` on GitHub to fill it.
+5. Update the UUIDs in this document.
