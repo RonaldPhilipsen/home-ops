@@ -10,7 +10,7 @@ exec </dev/null
 cd "$(dirname "$(readlink -f "${0}")")"
 
 drop_in=/etc/systemd/system/nginx.service.d/user.conf
-backup=/var/backups/nas-base-nginx.tar
+backup=/var/backups/opentofu-nginx.tar
 
 # The HTTP status of each site, 000 without an answer. The sites must answer the same before and after.
 status() {

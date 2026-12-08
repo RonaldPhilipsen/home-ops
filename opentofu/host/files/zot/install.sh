@@ -10,7 +10,7 @@ exec </dev/null
 cd "$(dirname "$(readlink -f "${0}")")"
 
 unit=/etc/systemd/system/zot.service
-backup=/var/backups/nas-base-zot.service
+backup=/var/backups/opentofu-zot.service
 
 answers() {
     [[ $(curl -sS -o /dev/null -w '%{http_code}' --retry 30 --retry-delay 1 --retry-connrefused \

@@ -10,7 +10,7 @@ exec </dev/null
 cd "$(dirname "$(readlink -f "${0}")")"
 
 unit=/etc/systemd/system/garage.service
-backup=/var/backups/nas-base-garage.service
+backup=/var/backups/opentofu-garage.service
 data=/exports/data/garage
 
 # The two pods in the cluster must serve all requests during the restart, so all

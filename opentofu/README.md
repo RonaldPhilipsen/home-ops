@@ -4,13 +4,13 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each s
 
 | Directory | Content | Access to the NAS |
 | --- | --- | --- |
-| `nas-base` | Users, sudo rules, systemd units, `nginx.conf`, directories | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 
 ## The user tofu
 
-`services` logs in to the NAS as `tofu`. This user owns only the files that `services` installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, and the files in `/etc/zot`, `/etc/garage` and `/etc/nginx/sites-enabled`. It can run four commands as root, see `nas-base/files/tofu/sudoers`.
+`services` logs in to the NAS as `tofu`. This user owns only the files that `services` installs: the binaries in `/opt/zot/bin` and `/opt/garage/bin`, and the files in `/etc/zot`, `/etc/garage` and `/etc/nginx/sites-enabled`. It can run four commands as root, see `host/files/tofu/sudoers`.
 
 Never run the binaries of Zot or Garage as root, because `tofu` can replace them. The command `garage` on the NAS always runs as the user `garage`, also with sudo. Also never run `nginx -t` as root, because it opens the files that the sites name.
 
@@ -72,9 +72,9 @@ The secrets come from 1Password, and they are not in the plan or the state. Prep
 1. In the 1Password app, open Settings > Developer. Turn on "Integrate with 1Password SDKs" and "Integrate with 1Password CLI".
 2. Set `OP_ACCOUNT` to the ID of your account. In fish, run `set -Ux OP_ACCOUNT (op account list --format json | jq -r '.[0].account_uuid')`.
 
-`nas-base` reads your sudo password from the `password` field of the login item `nas` in the `Personal` vault. Do not put it in the `Kubernetes` vault, because the cluster can read that vault. The SSH key of `tofu` is the item `nas-tofu` in the `Kubernetes` vault.
+`host` reads your sudo password from the `password` field of the login item `nas` in the `Personal` vault. Do not put it in the `Kubernetes` vault, because the cluster can read that vault. The SSH key of `tofu` is the item `nas-tofu` in the `Kubernetes` vault.
 
-The state is a local file in each directory, and Git ignores it. If you lose the state of `nas-base` or `services`, apply again. The services keep their data. If you lose the state of `pihole`, import the settings again.
+The state is a local file in each directory, and Git ignores it. If you lose the state of `host` or `services`, apply again. The services keep their data. If you lose the state of `pihole`, import the settings again.
 
 ## Install or update
 
@@ -82,8 +82,8 @@ For a new NAS, apply the directories in this order. For a later change, apply on
 
 ```sh
 cd opentofu
-tofu -chdir=nas-base init
-tofu -chdir=nas-base apply
+tofu -chdir=host init
+tofu -chdir=host apply
 ./workstation.sh services init
 ./workstation.sh services apply
 ./workstation.sh pihole init

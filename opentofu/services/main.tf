@@ -1,5 +1,5 @@
 # The parts of the NAS that the cluster manages. The scripts log in as the user
-# tofu, see nas-base.
+# tofu, see host.
 
 terraform {
   required_version = ">= 1.11"
