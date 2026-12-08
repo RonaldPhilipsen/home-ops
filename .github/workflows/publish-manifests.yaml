@@ -1,0 +1,92 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Publish manifests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - kubernetes/**
+      - .github/workflows/publish-manifests.yaml
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish and sign
+    # The signature must only ever vouch for main
+    if: github.ref == 'refs/heads/main'
+    runs-on: home-ops-runner
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The registry login and the signature both use the identity of this workflow,
+      # so there is no password and no key to keep
+      id-token: write
+    env:
+      # The only port on the NAS that the runner can reach, see opentofu/
+      REGISTRY: registry.rphilipsen.nl:8443
+      ARTIFACT: registry.rphilipsen.nl:8443/home-ops/manifests
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flux
+        uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
+        with:
+          version: 2.10.1
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # Zot accepts this token only from this workflow on main, see opentofu/. It is
+      # valid for a few minutes, so get it after the installs.
+      - name: Log in to the registry
+        run: |
+          set -euo pipefail
+          token=$(curl -fsS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=registry.rphilipsen.nl" | jq -er .value)
+          echo "::add-mask::${token}"
+          umask 077
+          mkdir -p ~/.docker
+          TOKEN="${token}" jq -n '{auths: {(env.REGISTRY): {registrytoken: env.TOKEN}}}' > ~/.docker/config.json
+
+      - name: Push
+        id: push
+        run: |
+          set -euo pipefail
+          tree=$(mktemp -d)
+          git archive "${GITHUB_SHA}" kubernetes | tar -x -C "${tree}"
+          digest=$(flux push artifact "oci://${ARTIFACT}:${GITHUB_SHA}" \
+            --path="${tree}" \
+            --source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" \
+            --revision="main@sha1:${GITHUB_SHA}" \
+            --reproducible \
+            --output=json | jq -er .digest)
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+
+      - name: Sign
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${ARTIFACT}@${DIGEST}"
+
+      - name: Make sure that the signature is valid
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign verify "${ARTIFACT}@${DIGEST}" \
+            --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+            --certificate-identity="${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}"
+
+      # Flux follows this tag. Move it only after the artifact has a valid signature.
+      - name: Tag as latest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: flux tag artifact "oci://${ARTIFACT}@${DIGEST}" --tag latest
