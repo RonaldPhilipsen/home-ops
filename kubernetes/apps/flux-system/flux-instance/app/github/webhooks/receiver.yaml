@@ -8,7 +8,8 @@ spec:
   type: github
   events:
     - ping
-    - push
+    # Not push: that event arrives before the workflow publishes the commit
+    - workflow_run
   secretRef:
     name: github-webhook-token-secret
   resources:
