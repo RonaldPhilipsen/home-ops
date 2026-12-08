@@ -1,0 +1,119 @@
+{
+  "distSpecVersion": "1.1.1",
+  "storage": {
+    "rootDirectory": "/mnt/storage/zot-cache",
+    "gc": true,
+    "gcDelay": "24h",
+    "gcInterval": "24h",
+    "retention": {
+      "delay": "24h",
+      "policies": [
+        {
+          "repositories": [
+            "**"
+          ],
+          "deleteReferrers": true,
+          "deleteUntagged": true,
+          "keepTags": [
+            {
+              "patterns": [
+                ".*"
+              ],
+              "pulledWithin": "2160h"
+            }
+          ],
+          "keepUntagged": {
+            "pulledWithin": "2160h"
+          }
+        }
+      ]
+    }
+  },
+  "http": {
+    "address": "127.0.0.1",
+    "port": "5001",
+    "compat": [
+      "docker2s2"
+    ],
+    "writeTimeout": "30m",
+    "accessControl": {
+      "repositories": {
+        "**": {
+          "anonymousPolicy": [
+            "read"
+          ]
+        }
+      }
+    }
+  },
+  "log": {
+    "level": "info"
+  },
+  "extensions": {
+    "sync": {
+      "enable": true,
+      "registries": [
+        {
+          "urls": [
+            "https://registry-1.docker.io"
+          ],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [
+            {
+              "prefix": "**",
+              "destination": "/docker.io"
+            }
+          ]
+        },
+        {
+          "urls": [
+            "https://ghcr.io"
+          ],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [
+            {
+              "prefix": "**",
+              "destination": "/ghcr.io"
+            }
+          ]
+        },
+        {
+          "urls": [
+            "https://quay.io"
+          ],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [
+            {
+              "prefix": "**",
+              "destination": "/quay.io"
+            }
+          ]
+        },
+        {
+          "urls": [
+            "https://registry.k8s.io"
+          ],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [
+            {
+              "prefix": "**",
+              "destination": "/registry.k8s.io"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

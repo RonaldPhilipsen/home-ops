@@ -16,6 +16,14 @@ The registry stores all its data in `/mnt/storage/zot` on the data disk, because
 
 OpenTofu copies the files to the NAS with your SSH client and runs `install.sh` there with sudo.
 
+## Image cache
+
+A second Zot process, `zot-cache`, keeps copies of images from `docker.io`, `ghcr.io`, `quay.io` and `registry.k8s.io`. It downloads an image when a client first asks for it. It listens on 127.0.0.1:5001 and stores the images in `/mnt/storage/zot-cache`. It deletes an image that nobody pulled for 90 days. It is a separate process, so a problem in the cache does not stop the registry that Flux uses.
+
+containerd, the container runtime on the nodes, adds the name of the original registry to each request to a mirror, for example `?ns=ghcr.io`. nginx sends these requests to the cache and all other requests to the registry. If the cache does not have the image and cannot download it, containerd uses the original registry.
+
+The cache has no credentials for the original registries, so it holds only public images. To empty it, stop `zot-cache`, delete the contents of `/mnt/storage/zot-cache`, and start it again.
+
 ## Pi-hole
 
 `pihole.tf` holds the upstream servers, the block and allow lists, the single domains, and the main DNS settings. These parts stay outside OpenTofu:

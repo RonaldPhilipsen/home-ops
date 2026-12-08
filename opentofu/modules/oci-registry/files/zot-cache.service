@@ -1,0 +1,23 @@
+[Unit]
+Description=Zot pull-through image cache
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/storage
+
+[Service]
+User=zot
+Group=zot
+ExecStart=/usr/local/bin/zot serve /etc/zot/cache.json
+Restart=on-failure
+RestartSec=5
+ReadWritePaths=/mnt/storage/zot-cache
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
