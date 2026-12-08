@@ -244,7 +244,7 @@ These steps are for the loss of both pods. If only one pod lost its data, replac
     garage repair -a --yes blocks
     ```
 
-8. Do not stop or change Garage on the NAS on the same day. Garage copies the objects in the background, and the NAS has the only complete copy until then. In the test, the copy was not complete one minute after step 7.
+8. Wait at least 15 minutes, and then run `garage stats -a`. Garage starts to copy the objects about ten minutes after step 7. The copy is complete when the `resync queue length` of each node is 0 or close to 0. Do not stop Garage on the NAS before that, because it has the only complete copy.
 
 The [Garage documentation](https://garagehq.deuxfleurs.fr/documentation/operations/recovering/) describes the replacement of one node. It does not describe step 6.
 
