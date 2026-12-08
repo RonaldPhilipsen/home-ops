@@ -1,0 +1,87 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Publish manifests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - kubernetes/**
+      - .github/workflows/publish-manifests.yaml
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish and sign
+    # The signature must only ever vouch for main
+    if: github.ref == 'refs/heads/main'
+    runs-on: home-ops-runner
+    timeout-minutes: 10
+    # Holds REGISTRY_PASSWORD. Only main can use it.
+    environment: registry
+    permissions:
+      contents: read
+      # Cosign signs with the identity of this workflow, so there is no key to keep
+      id-token: write
+    env:
+      # The only port on the NAS that the runner can reach, see opentofu/
+      REGISTRY: registry.rphilipsen.nl:8443
+      ARTIFACT: registry.rphilipsen.nl:8443/home-ops/manifests
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flux
+        uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
+        with:
+          version: 2.10.1
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Log in to the registry
+        env:
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: cosign login "${REGISTRY}" --username github-actions --password-stdin <<<"${REGISTRY_PASSWORD}"
+
+      - name: Push
+        id: push
+        run: |
+          set -euo pipefail
+          tree=$(mktemp -d)
+          git archive "${GITHUB_SHA}" kubernetes | tar -x -C "${tree}"
+          digest=$(flux push artifact "oci://${ARTIFACT}:${GITHUB_SHA}" \
+            --path="${tree}" \
+            --source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" \
+            --revision="main@sha1:${GITHUB_SHA}" \
+            --reproducible \
+            --output=json | jq -er .digest)
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+
+      - name: Sign
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${ARTIFACT}@${DIGEST}"
+
+      - name: Make sure that the signature is valid
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign verify "${ARTIFACT}@${DIGEST}" \
+            --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+            --certificate-identity="${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}"
+
+      # Flux still follows latest, which the NAS publishes. This tag is for the test
+      # of the signature. It moves only after the artifact has a valid signature.
+      - name: Tag as signed
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: flux tag artifact "oci://${ARTIFACT}@${DIGEST}" --tag signed
