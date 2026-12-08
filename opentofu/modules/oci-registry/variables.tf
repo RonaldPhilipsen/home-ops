@@ -17,6 +17,13 @@ variable "oidc_client_secret" {
   sensitive   = true
 }
 
+variable "github_actions_password" {
+  description = "Password of the github-actions user, which pushes the signed manifests"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
 variable "arch" {
   description = "Architecture of the release binaries"
   type        = string

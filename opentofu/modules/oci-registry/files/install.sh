@@ -46,6 +46,8 @@ if [[ ! -f /etc/flux-publisher/config.json ]]; then
     (umask 077; printf '{"auths":{"127.0.0.1:5000":{"auth":"%s"}}}\n' "${auth}" > "${tmp}/docker.json")
     install -m 0640 -o root -g flux-publisher "${tmp}/docker.json" /etc/flux-publisher/config.json
 fi
+# deploy.sh creates this file from 1Password. GitHub has the same password.
+htpasswd -iB /etc/zot/htpasswd github-actions < github-actions-password
 chown root:zot /etc/zot/htpasswd
 chmod 0640 /etc/zot/htpasswd
 
