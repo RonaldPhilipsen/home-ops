@@ -8,8 +8,8 @@ server {
     
     server_name garage.rphilipsen.nl;
 
-    ssl_certificate /etc/nginx/tls/rphilipsen.nl/fullchain.pem;
-    ssl_certificate_key /etc/nginx/tls/rphilipsen.nl/privkey.pem;
+    ssl_certificate /etc/nginx/tls/garage.rphilipsen.nl/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/garage.rphilipsen.nl/privkey.pem;
 
     location / {
         proxy_pass http://admin_backend;

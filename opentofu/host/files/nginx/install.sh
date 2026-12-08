@@ -57,18 +57,10 @@ rollback() {
 id nginx &>/dev/null \
     || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin nginx
 
-compgen -G '/etc/letsencrypt/live/*/fullchain.pem' >/dev/null \
-    || { echo "there are no certificates, run certbot first" >&2; exit 1; }
-# Nobody else can replace the certificates
-chmod go-w /etc/letsencrypt/live /etc/letsencrypt/live/*/
-
 paths=(etc/nginx/nginx.conf etc/nginx/sites-enabled etc/logrotate.d/nginx)
 [[ ! -f ${drop_in} ]] || paths+=("${drop_in#/}")
 (umask 077; tar -C / -cpf "${backup}" "${paths[@]}")
 trap rollback ERR
-
-install -m 0755 certbot-deploy-nginx /etc/letsencrypt/renewal-hooks/deploy/nginx
-/etc/letsencrypt/renewal-hooks/deploy/nginx
 
 # tofu owns the sites. It also installs them.
 rm -f /etc/nginx/sites-enabled/default

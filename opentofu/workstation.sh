@@ -14,6 +14,7 @@ case "${directory}" in
         trap 'ssh-agent -k >/dev/null' EXIT
         op read 'op://Kubernetes/nas-tofu/private key?ssh-format=openssh' | ssh-add -q -
         TF_VAR_zot_oidc_client_secret=$(op read op://Kubernetes/zot/password)
+        TF_VAR_cloudflare_api_token=$(op read op://Kubernetes/cloudflare/CLOUDFLARE_DNS_TOKEN)
         TF_VAR_garage_secrets=$(op inject <<'JSON'
 {
   "rpc_secret": "{{ op://Kubernetes/garage/GARAGE_RPC_SECRET }}",
@@ -22,7 +23,7 @@ case "${directory}" in
 }
 JSON
         )
-        export TF_VAR_zot_oidc_client_secret TF_VAR_garage_secrets
+        export TF_VAR_zot_oidc_client_secret TF_VAR_cloudflare_api_token TF_VAR_garage_secrets
         ;;
     pihole)
         PIHOLE_PASSWORD=$(op read op://Kubernetes/pihole/PIHOLE_PASSWORD)

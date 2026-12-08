@@ -25,6 +25,13 @@ variable "garage_secrets" {
   sensitive   = true
 }
 
+variable "cloudflare_api_token" {
+  description = "Cloudflare token that can change the DNS records of rphilipsen.nl"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
 locals {
   files = "${path.module}/files"
   arch  = "arm64"
@@ -71,6 +78,24 @@ module "garage" {
   depends_on = [module.zot]
 }
 
+# Before nginx, because the sites need the certificate
+module "certbot" {
+  source = "./service"
+
+  host  = var.nas_host
+  name  = "certbot"
+  files = local.files
+
+  settings = {
+    secrets_revision = local.secrets_revision
+    # One certificate for each site
+    sites = join(" ", sort(fileset("${local.files}/nginx", "*.rphilipsen.nl")))
+  }
+  secrets = { cloudflare_api_token = var.cloudflare_api_token }
+
+  depends_on = [module.garage]
+}
+
 # After Zot and Garage, because the script tests the sites and the services behind them
 module "nginx" {
   source = "./service"
@@ -79,7 +104,7 @@ module "nginx" {
   name  = "nginx"
   files = local.files
 
-  depends_on = [module.garage]
+  depends_on = [module.certbot]
 }
 
 module "pihole" {

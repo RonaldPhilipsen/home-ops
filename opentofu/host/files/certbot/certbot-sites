@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Get or renew one certificate for each site, and copy it to the directory that
+# nginx reads. certbot.service runs this as the user certbot.
+set -uo pipefail
+
+state=/var/lib/certbot
+
+renew() {
+    # Does nothing until the certificate is almost expired
+    certbot certonly -q --config /etc/certbot/cli.ini --cert-name "${1}" --domain "${1}" \
+        --config-dir "${state}/config" --work-dir "${state}/work" --logs-dir "${state}/logs" </dev/null \
+        && mkdir -p "/etc/nginx/tls/${1}" \
+        && install -m 0640 -t "/etc/nginx/tls/${1}" "${state}/config/live/${1}"/{fullchain,privkey}.pem
+}
+
+while read -r site; do
+    renew "${site}" || { echo "no certificate for ${site}" >&2; touch /run/certbot/failed; }
+done </etc/certbot/sites

@@ -10,8 +10,8 @@ server {
     listen 443 ssl;
     server_name *.s3.rphilipsen.nl s3.rphilipsen.nl;
 
-    ssl_certificate /etc/nginx/tls/rphilipsen.nl/fullchain.pem;
-    ssl_certificate_key /etc/nginx/tls/rphilipsen.nl/privkey.pem;
+    ssl_certificate /etc/nginx/tls/s3.rphilipsen.nl/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/s3.rphilipsen.nl/privkey.pem;
 
     location / {
         proxy_pass http://s3_backend;

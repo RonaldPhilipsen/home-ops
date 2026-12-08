@@ -8,8 +8,8 @@ server {
     
     server_name s3web.rphilipsen.nl;
 
-    ssl_certificate /etc/nginx/tls/rphilipsen.nl/fullchain.pem;
-    ssl_certificate_key /etc/nginx/tls/rphilipsen.nl/privkey.pem;
+    ssl_certificate /etc/nginx/tls/s3web.rphilipsen.nl/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/s3web.rphilipsen.nl/privkey.pem;
 
     location / {
         proxy_pass http://web_backend;

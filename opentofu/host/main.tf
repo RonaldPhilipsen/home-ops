@@ -36,6 +36,17 @@ module "nginx" {
   depends_on = [module.tofu]
 }
 
+# After nginx, because the certificate gets the group nginx
+module "certbot" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/certbot"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.nginx]
+}
+
 module "zot" {
   source = "./service"
 
@@ -43,7 +54,7 @@ module "zot" {
   files         = "${path.module}/files/zot"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.nginx]
+  depends_on = [module.certbot]
 }
 
 module "garage" {
