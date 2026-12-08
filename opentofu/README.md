@@ -1,4 +1,4 @@
-# NAS
+# OpenTofu
 
 This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. It manages the OCI registry (a container registry that can also hold manifests) and the publisher that fills it. Garage, Pi-hole and the other nginx sites on the NAS are not managed here.
 
@@ -17,7 +17,7 @@ OpenTofu copies the files to the NAS with your SSH client and runs `install.sh` 
 You need `jq` on your workstation and an SSH key that the NAS accepts. These commands use fish syntax:
 
 ```fish
-cd nas
+cd opentofu
 tofu init
 read --silent --export --prompt-str "NAS sudo password: " SUDO_PASSWORD
 tofu apply
