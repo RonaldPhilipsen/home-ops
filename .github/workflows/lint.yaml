@@ -21,3 +21,23 @@ jobs:
         run: python -m pip install --quiet pyyaml
       - name: Check public exposure labels
         run: python scripts/lint_public_exposure.py
+
+  opentofu:
+    name: opentofu
+    runs-on: home-ops-runner
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install OpenTofu and TFLint
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          # The versions come from .mise.toml. The other tools are not needed here.
+          install_args: aqua:opentofu/opentofu aqua:terraform-linters/tflint
+          # The environment in .mise.toml creates a Python venv
+          env: false
+      - name: Lint
+        run: scripts/lint_opentofu.sh
