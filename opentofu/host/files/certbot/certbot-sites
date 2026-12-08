@@ -4,10 +4,12 @@
 set -uo pipefail
 
 state=/var/lib/certbot
+# The directory of the version that tofu installed
+venv=$(</etc/certbot/venv)
 
 renew() {
     # Does nothing until the certificate is almost expired
-    certbot certonly -q --config /etc/certbot/cli.ini --cert-name "${1}" --domain "${1}" \
+    "${venv}/bin/certbot" certonly -q --config /etc/certbot/cli.ini --cert-name "${1}" --domain "${1}" \
         --config-dir "${state}/config" --work-dir "${state}/work" --logs-dir "${state}/logs" </dev/null \
         && mkdir -p "/etc/nginx/tls/${1}" \
         && install -m 0640 -t "/etc/nginx/tls/${1}" "${state}/config/live/${1}"/{fullchain,privkey}.pem

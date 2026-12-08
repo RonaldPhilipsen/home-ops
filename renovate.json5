@@ -40,6 +40,13 @@
       '/\\.yaml(?:\\.j2)?$/',
     ],
   },
+  // certbot on the NAS. Renovate reads the uv command from the first lines of the lock
+  // file, and runs it again after an update of requirements.in next to it.
+  'pip-compile': {
+    managerFilePatterns: [
+      '/^opentofu/services/files/certbot/requirements\\.lock$/',
+    ],
+  },
   packageRules: [
     {
       description: ['Auto-merge non-major updates from my own and home-operations packages'],
@@ -90,6 +97,12 @@
       description: ['Group the parts of Pi-hole'],
       matchPackageNames: ['pi-hole/**'],
       groupName: 'Pi-hole',
+    },
+    {
+      // The plugin needs the same version of certbot
+      description: ['Group certbot and its plugin'],
+      matchPackageNames: ['certbot', 'certbot-dns-cloudflare'],
+      groupName: 'certbot',
     },
     {
       // A merge changes the NAS. The LAN, the nodes and Flux depend on it.

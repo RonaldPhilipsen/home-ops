@@ -23,6 +23,8 @@ TALOS_DIR = "{{config_root}}/talos"
 "aqua:mikefarah/yq" = "4.54.3"
 # kubectl cnpg plugin; keep it on the CloudNativePG operator version
 "github:cloudnative-pg/cloudnative-pg" = { version = "1.30.2", asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz", bin = "kubectl-cnpg" }
+# Writes the lock file of certbot on the NAS
+"aqua:astral-sh/uv" = "0.13.13"
 "aqua:siderolabs/talos" = "1.14.7"
 "aqua:opentofu/opentofu" = "1.13.11"
 "aqua:terraform-linters/tflint" = "0.66.0"
