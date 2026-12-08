@@ -17,8 +17,8 @@ spec:
       app.kubernetes.io/component: runner
   egress:
     # nginx on the NAS serves only home-ops/manifests on this port, see opentofu/.
-    # Pull request code can reach it too, but it has no password to push, and Flux
-    # must accept only artifacts that the workflow on main signed.
+    # Pull request code can reach it too, but Zot accepts a push only from the
+    # publish workflow on main.
     - toCIDR:
         - 172.16.20.7/32
       toPorts:

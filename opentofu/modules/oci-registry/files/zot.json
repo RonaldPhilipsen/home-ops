@@ -12,7 +12,7 @@
           "repositories": ["home-ops/manifests"],
           "deleteUntagged": true,
           "keepTags": [
-            { "patterns": ["^latest$", "^signed$"] },
+            { "patterns": ["^latest$"] },
             { "patterns": ["^[0-9a-f]{40}$"], "mostRecentlyPushedCount": 100 }
           ]
         }
@@ -28,6 +28,23 @@
       "htpasswd": { "path": "/etc/zot/htpasswd" },
       "failDelay": 2,
       "apikey": true,
+      "bearer": {
+        "oidc": [
+          {
+            "issuer": "https://token.actions.githubusercontent.com",
+            "audiences": ["registry.rphilipsen.nl"],
+            "claimMapping": {
+              "validations": [
+                {
+                  "expression": "claims.workflow_ref == 'RonaldPhilipsen/home-ops/.github/workflows/publish-manifests.yaml@refs/heads/main'",
+                  "message": "only the publish workflow on main can log in"
+                }
+              ],
+              "username": "'github:home-ops'"
+            }
+          }
+        ]
+      },
       "openid": {
         "providers": {
           "oidc": {
@@ -50,7 +67,7 @@
           "defaultPolicy": ["read"],
           "policies": [
             {
-              "users": ["flux-publisher", "github-actions"],
+              "users": ["flux-publisher", "github:home-ops"],
               "actions": ["read", "create", "update"]
             }
           ]

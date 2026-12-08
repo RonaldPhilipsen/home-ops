@@ -1,10 +1,9 @@
 module "oci_registry" {
   source = "./modules/oci-registry"
 
-  host                    = var.nas_host
-  sudo_password           = ephemeral.onepassword_item.nas.password
-  oidc_client_secret      = ephemeral.onepassword_item.zot.password
-  github_actions_password = ephemeral.onepassword_item.zot_github_actions.password
+  host               = var.nas_host
+  sudo_password      = ephemeral.onepassword_item.nas.password
+  oidc_client_secret = ephemeral.onepassword_item.zot.password
 
   zot = {
     version = "2.1.24"

@@ -19,12 +19,6 @@ ephemeral "onepassword_item" "nas" {
   title = "nas"
 }
 
-# The same password is in the registry environment of the GitHub repository
-ephemeral "onepassword_item" "zot_github_actions" {
-  vault = "Personal"
-  title = "zot-github-actions"
-}
-
 locals {
   pihole_fields = merge([
     for section in ephemeral.onepassword_item.pihole.section : {
