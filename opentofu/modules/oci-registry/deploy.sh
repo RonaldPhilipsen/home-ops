@@ -2,7 +2,7 @@
 # Copy the files to the host and run install.sh there as root.
 set -Eeuo pipefail
 
-: "${SUDO_PASSWORD:?export SUDO_PASSWORD, the sudo password on the NAS, before you run tofu apply}"
+: "${SUDO_PASSWORD:?run tofu through op run, see README.md}"
 
 dir=$(ssh "${NAS_HOST}" mktemp -d)
 trap 'ssh "${NAS_HOST}" rm -rf "${dir}"' EXIT

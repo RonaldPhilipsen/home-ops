@@ -6,5 +6,10 @@ terraform {
       source  = "hashicorp/external"
       version = "~> 2.3"
     }
+    # Not in the OpenTofu registry, so the source names the Terraform registry
+    pihole = {
+      source  = "registry.terraform.io/dklesev/pihole"
+      version = "1.0.9"
+    }
   }
 }
