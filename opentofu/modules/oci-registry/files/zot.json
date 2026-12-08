@@ -1,7 +1,7 @@
 {
   "distSpecVersion": "1.1.1",
   "storage": {
-    "rootDirectory": "/var/lib/zot",
+    "rootDirectory": "/mnt/storage/zot",
     "gc": true,
     "gcDelay": "2h",
     "gcInterval": "24h",
@@ -82,7 +82,10 @@
   },
   "log": { "level": "info" },
   "extensions": {
-    "search": { "enable": true },
+    "search": {
+      "enable": true,
+      "cve": { "updateInterval": "24h" }
+    },
     "ui": { "enable": true }
   }
 }
