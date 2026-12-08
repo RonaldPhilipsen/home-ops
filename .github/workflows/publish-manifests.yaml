@@ -18,10 +18,52 @@ concurrency:
 permissions: {}
 
 jobs:
-  publish:
-    name: Publish and sign
+  version:
+    name: Version
     # The signature must only ever vouch for main
     if: github.ref == 'refs/heads/main'
+    runs-on: home-ops-runner
+    timeout-minutes: 10
+    permissions:
+      # For the version tag
+      contents: write
+      # semVersie reads the title of the pull request
+      pull-requests: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Calculate the version
+        id: semversie
+        uses: RonaldPhilipsen/semVersie@d9fb879058f41166c1b18f7974eaed5620dd596b # v2.3.6
+
+      # The tag comes before the publish. It reserves the version, so that a failed
+      # publish cannot leave its version to a different commit.
+      - name: Tag the commit
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.semversie.outputs.release }}
+          VERSION: ${{ steps.semversie.outputs.version }}
+        run: |
+          set -euo pipefail
+          version=$(scripts/release_version.sh "${RELEASE}" "${VERSION}")
+          if ! git rev-parse --quiet --verify "refs/tags/v${version}" >/dev/null; then
+            curl -fsS -X POST -o /dev/null \
+              -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/git/refs" \
+              -d "{\"ref\": \"refs/tags/v${version}\", \"sha\": \"${GITHUB_SHA}\"}"
+          fi
+          echo "version=${version}" | tee -a "${GITHUB_OUTPUT}"
+
+  publish:
+    name: Publish and sign
+    needs: version
     runs-on: home-ops-runner
     timeout-minutes: 10
     permissions:
@@ -30,9 +72,12 @@ jobs:
       # so there is no password and no key to keep
       id-token: write
     env:
-      # The only port on the NAS that the runner can reach, see opentofu/
-      REGISTRY: registry.rphilipsen.nl:8443
-      ARTIFACT: registry.rphilipsen.nl:8443/home-ops/manifests
+      # Zot on the NAS, see opentofu/. The runner can reach only this port there.
+      NAS: registry.rphilipsen.nl:8443
+      # Zot in the cluster, through the internal gateway, see kubernetes/apps/storage/zot
+      CLUSTER: registry-push.rphilipsen.nl
+      REPOSITORY: home-ops/manifests
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,9 +92,24 @@ jobs:
       - name: Install Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
+      # The registries copy the versions from each other, so one is enough
+      - name: Find the registries that answer
+        run: |
+          set -euo pipefail
+          registries=()
+          for registry in "${NAS}" "${CLUSTER}"; do
+            if curl -fsS -o /dev/null --max-time 10 --retry 2 "https://${registry}/v2/"; then
+              registries+=("${registry}")
+            else
+              echo "::warning::${registry} does not answer. It copies this version later."
+            fi
+          done
+          [[ ${#registries[@]} -gt 0 ]] || { echo "::error::No registry answers"; exit 1; }
+          echo "REGISTRIES=${registries[*]}" | tee -a "${GITHUB_ENV}"
+
       # Zot accepts this token only from this workflow on main, see opentofu/. It is
       # valid for a few minutes, so get it after the installs.
-      - name: Log in to the registry
+      - name: Log in to the registries
         run: |
           set -euo pipefail
           token=$(curl -fsS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
@@ -57,36 +117,84 @@ jobs:
           echo "::add-mask::${token}"
           umask 077
           mkdir -p ~/.docker
-          TOKEN="${token}" jq -n '{auths: {(env.REGISTRY): {registrytoken: env.TOKEN}}}' > ~/.docker/config.json
+          TOKEN="${token}" jq -n '{auths: {(env.NAS): {registrytoken: env.TOKEN}, (env.CLUSTER): {registrytoken: env.TOKEN}}}' \
+            > ~/.docker/config.json
 
+      # The date of the commit gives the same digest on both registries and in a second
+      # run. With different digests under one version, the registries would swap them.
       - name: Push
         id: push
         run: |
           set -euo pipefail
           tree=$(mktemp -d)
           git archive "${GITHUB_SHA}" kubernetes opentofu | tar -x -C "${tree}"
-          digest=$(flux push artifact "oci://${ARTIFACT}:${GITHUB_SHA}" \
-            --path="${tree}" \
-            --source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" \
-            --revision="main@sha1:${GITHUB_SHA}" \
-            --output=json | jq -er .digest)
+          created=$(git show -s --format=%cI "${GITHUB_SHA}")
+          digest=
+          for registry in ${REGISTRIES}; do
+            pushed=$(flux push artifact "oci://${registry}/${REPOSITORY}:${GITHUB_SHA}" \
+              --path="${tree}" \
+              --source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" \
+              --revision="main@sha1:${GITHUB_SHA}" \
+              --annotations="org.opencontainers.image.created=${created}" \
+              --output=json | jq -er .digest)
+            echo "${registry}: ${pushed}"
+            [[ ${pushed} == "${digest:=${pushed}}" ]] || { echo "::error::The digests differ"; exit 1; }
+          done
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+
+      - name: Make sure that the version is free
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for registry in ${REGISTRIES}; do
+            status=$(curl -sS -o /dev/null -D headers --max-time 30 -w '%{http_code}' \
+              -H "Accept: application/vnd.oci.image.manifest.v1+json" \
+              "https://${registry}/v2/${REPOSITORY}/manifests/${VERSION}")
+            current=$(tr -d '\r' < headers | awk 'tolower($1) == "docker-content-digest:" { print $2 }')
+            case "${status}" in
+              404) ;;
+              200) [[ ${current} == "${DIGEST}" ]] || { echo "::error::${registry} has other content for ${VERSION}"; exit 1; } ;;
+              *) echo "::error::${registry} answers ${status}"; exit 1 ;;
+            esac
+          done
 
       - name: Sign
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: cosign sign --yes "${ARTIFACT}@${DIGEST}"
+        run: |
+          set -euo pipefail
+          for registry in ${REGISTRIES}; do
+            cosign sign --yes "${registry}/${REPOSITORY}@${DIGEST}"
+          done
 
-      - name: Make sure that the signature is valid
+      - name: Make sure that the signatures are valid
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
-          cosign verify "${ARTIFACT}@${DIGEST}" \
-            --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
-            --certificate-identity="${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}"
+          set -euo pipefail
+          for registry in ${REGISTRIES}; do
+            cosign verify "${registry}/${REPOSITORY}@${DIGEST}" \
+              --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+              --certificate-identity="${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}"
+          done
 
-      # Flux follows this tag. Move it only after the artifact has a valid signature.
-      - name: Tag as latest
+      # Flux follows the highest version. Set it only after the artifact has a valid
+      # signature on each registry.
+      - name: Tag the version
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: flux tag artifact "oci://${ARTIFACT}@${DIGEST}" --tag latest
+        run: |
+          set -euo pipefail
+          for registry in ${REGISTRIES}; do
+            flux tag artifact "oci://${registry}/${REPOSITORY}@${DIGEST}" --tag "${VERSION}"
+          done
+
+      # Flux follows this tag on the NAS until it uses the versions. Only the NAS gets
+      # it, because the registries must not copy a tag that moves.
+      - name: Tag as latest on the NAS
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ " ${REGISTRIES} " != *" ${NAS} "* ]] || flux tag artifact "oci://${NAS}/${REPOSITORY}@${DIGEST}" --tag latest
