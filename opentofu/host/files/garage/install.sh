@@ -26,9 +26,16 @@ healthy() {
     return 1
 }
 
-[[ $(readlink -f /var/lib/garage/data) == "${data}/data" && $(readlink -f /var/lib/garage/meta) == "${data}/meta" ]] \
-    || { echo "Garage does not store its data in ${data}" >&2; exit 1; }
-healthy 1 || { echo "not all Garage nodes are healthy, nothing changed" >&2; exit 1; }
+# Without the data disk, Garage would start empty on the eMMC
+mountpoint -q /exports/data || { echo "/exports/data is not mounted" >&2; exit 1; }
+
+# After a new installation of the NAS, "services" still has to install the binary
+# and the configuration. The data on the disk can be there already.
+installed=false
+if [[ -x /opt/garage/bin/garage && -f /etc/garage/garage.toml ]]; then
+    installed=true
+    healthy 1 || { echo "not all Garage nodes are healthy, nothing changed" >&2; exit 1; }
+fi
 
 rollback() {
     trap - ERR
@@ -48,22 +55,26 @@ rollback() {
 id garage &>/dev/null \
     || useradd --system --user-group --no-create-home --home-dir /var/lib/garage --shell /usr/sbin/nologin garage
 
-install -m 0644 "${unit}" "${backup}"
-trap rollback ERR
+if [[ ${installed} == true ]]; then
+    install -m 0644 "${unit}" "${backup}"
+    trap rollback ERR
+fi
 
 # tofu owns the binary and the configuration. The configuration holds the RPC
 # secret and the admin token. New files in /etc/garage get the group garage.
 install -d -m 0755 -o root -g root /opt/garage
 install -d -m 0755 -o tofu -g tofu /opt/garage/bin
 install -d -m 2750 -o tofu -g garage /etc/garage
-[[ -f /etc/garage/garage.toml ]] \
-    || install -m 0640 -o tofu -g garage /etc/garage.toml /etc/garage/garage.toml
-[[ -x /opt/garage/bin/garage ]] \
-    || install -m 0755 -o tofu -g tofu /usr/local/bin/garage /opt/garage/bin/garage
+
+# The unit and the configuration use these links
+install -d -m 0755 -o garage -g garage /var/lib/garage
+mkdir -p "${data}/data" "${data}/meta"
+ln -sfn "${data}/data" /var/lib/garage/data
+ln -sfn "${data}/meta" /var/lib/garage/meta
 
 # Most of the work happens while Garage runs. The second run gets the new files.
 chown -R -h garage:garage "${data}"
-systemctl stop garage.service
+[[ ${installed} == false ]] || systemctl stop garage.service
 chown -R -h garage:garage "${data}"
 chmod 0750 "${data}" "${data}/data"
 chmod 0700 "${data}/meta"
@@ -71,16 +82,15 @@ chmod 0700 "${data}/meta"
 install -m 0644 garage.service "${unit}"
 systemctl daemon-reload
 systemctl enable --quiet garage.service
-systemctl start garage.service
-
-healthy 60
-pgrep -u garage -x garage >/dev/null
-[[ -z $(pgrep -u root -x garage || true) ]]
+if [[ ${installed} == true ]]; then
+    systemctl start garage.service
+    healthy 60
+    pgrep -u garage -x garage >/dev/null
+    [[ -z $(pgrep -u root -x garage || true) ]]
+fi
 
 # The command line. Root must not run a binary that tofu can replace.
 trap - ERR
-rm -f /usr/local/bin/garage
 install -m 0755 garage-cli /usr/local/bin/garage
-rm -f /etc/garage.toml
 
-echo "Garage runs as the user garage"
+echo "Garage is ready"

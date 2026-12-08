@@ -52,16 +52,6 @@ module "zot" {
   secrets = { oidc_client_secret = var.zot_oidc_client_secret }
 }
 
-module "nginx" {
-  source = "./service"
-
-  host  = var.nas_host
-  name  = "nginx"
-  files = local.files
-
-  depends_on = [module.zot]
-}
-
 module "garage" {
   source = "./service"
 
@@ -78,7 +68,18 @@ module "garage" {
   }
   secrets = var.garage_secrets
 
-  depends_on = [module.nginx]
+  depends_on = [module.zot]
+}
+
+# After Zot and Garage, because the script tests the sites and the services behind them
+module "nginx" {
+  source = "./service"
+
+  host  = var.nas_host
+  name  = "nginx"
+  files = local.files
+
+  depends_on = [module.garage]
 }
 
 module "pihole" {
@@ -97,5 +98,5 @@ module "pihole" {
     ftl = "v6.9"
   }
 
-  depends_on = [module.garage]
+  depends_on = [module.nginx]
 }

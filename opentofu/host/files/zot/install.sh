@@ -24,6 +24,8 @@ command -v htpasswd >/dev/null || apt-get install -y apache2-utils
 # Without the data disk, the registry would fill and wear out the eMMC
 mountpoint -q /mnt/storage || { echo "/mnt/storage is not mounted" >&2; exit 1; }
 install -d -m 0750 -o zot -g zot /mnt/storage/zot
+# After a new installation of the NAS, the user can have another number
+[[ -z $(find /mnt/storage/zot ! -user zot -print -quit) ]] || chown -R -h zot:zot /mnt/storage/zot
 
 # tofu owns the files. New files in /etc/zot get the group zot, so Zot can read them.
 install -d -m 0755 -o root -g root /opt/zot
@@ -31,9 +33,6 @@ install -d -m 0755 -o tofu -g tofu /opt/zot/bin
 install -d -m 2750 -o tofu -g zot /etc/zot
 touch /etc/zot/htpasswd
 find /etc/zot -maxdepth 1 -type f -exec chown tofu:zot {} + -exec chmod 0640 {} +
-
-[[ -x /opt/zot/bin/zot || ! -x /usr/local/bin/zot ]] \
-    || install -m 0755 -o tofu -g tofu /usr/local/bin/zot /opt/zot/bin/zot
 
 rollback() {
     trap - ERR
@@ -52,11 +51,11 @@ trap rollback ERR
 install -m 0644 zot.service "${unit}"
 systemctl daemon-reload
 systemctl enable --quiet zot.service
-# On a new NAS, there is no binary and no configuration yet
+# After a new installation of the NAS, "services" still has to install the binary
+# and the configuration
 if [[ -x /opt/zot/bin/zot && -f /etc/zot/config.json ]]; then
     systemctl restart zot.service
     answers
-    rm -f /usr/local/bin/zot
 fi
 
 echo "the registry is ready"

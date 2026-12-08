@@ -57,10 +57,12 @@ rollback() {
 id nginx &>/dev/null \
     || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin nginx
 
-# Everyone could replace the certificates
+compgen -G '/etc/letsencrypt/live/*/fullchain.pem' >/dev/null \
+    || { echo "there are no certificates, run certbot first" >&2; exit 1; }
+# Nobody else can replace the certificates
 chmod go-w /etc/letsencrypt/live /etc/letsencrypt/live/*/
 
-paths=(etc/nginx/nginx.conf etc/nginx/sites-available etc/nginx/sites-enabled etc/logrotate.d/nginx)
+paths=(etc/nginx/nginx.conf etc/nginx/sites-enabled etc/logrotate.d/nginx)
 [[ ! -f ${drop_in} ]] || paths+=("${drop_in#/}")
 (umask 077; tar -C / -cpf "${backup}" "${paths[@]}")
 trap rollback ERR
@@ -68,12 +70,8 @@ trap rollback ERR
 install -m 0755 certbot-deploy-nginx /etc/letsencrypt/renewal-hooks/deploy/nginx
 /etc/letsencrypt/renewal-hooks/deploy/nginx
 
-# tofu owns the sites. It also installs them. Replace the links to
-# sites-available with the files.
+# tofu owns the sites. It also installs them.
 rm -f /etc/nginx/sites-enabled/default
-for site in /etc/nginx/sites-enabled/*; do
-    [[ ! -L ${site} ]] || cp --remove-destination "$(readlink -f "${site}")" "${site}"
-done
 chown -R -h tofu:tofu /etc/nginx/sites-enabled
 
 systemctl stop nginx.service
@@ -91,6 +89,5 @@ echo "after:  ${after}"
 pgrep -u nginx -x nginx >/dev/null
 [[ -z $(pgrep -u root -x nginx || true) ]]
 systemctl reload nginx.service
-rm -f /etc/nginx/sites-available/*.rphilipsen.nl
 
 echo "nginx runs as the user nginx"
