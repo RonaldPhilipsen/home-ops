@@ -1,8 +1,8 @@
 ---
 # The home-ops runner runs code from pull requests of a public repository.
 # It needs GitHub and package registries on the internet, and cluster DNS.
-# The workflow that publishes the manifests also needs one port on the NAS. All
-# other LAN and cluster addresses are denied.
+# The workflow that publishes the manifests also needs one port on the NAS and the
+# registry in the cluster. All other LAN and cluster addresses are denied.
 # A deny rule wins over every allow rule, also over those of other policies.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -25,6 +25,23 @@ spec:
         - ports:
             - port: "8443"
               protocol: TCP
+    # Zot in the cluster, through registry-push.rphilipsen.nl on the internal gateway.
+    # Cilium checks gateway traffic with this rule, after the gateway changes the path.
+    # The paths keep pull request code out of the image cache, because the gateway adds
+    # the login there. The same rule on the side of Zot has no effect. Zot accepts a
+    # push only from the publish workflow on main.
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: storage
+            app.kubernetes.io/name: zot
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+          rules:
+            http:
+              - path: /v2/
+              - path: /v2/home-ops/manifests/.*
   egressDeny:
     # The nodes (kubelet, Talos API), the Kubernetes API and the gateways.
     # The workflows run without job containers, so the runner does not
@@ -34,7 +51,7 @@ spec:
         - remote-node
         - kube-apiserver
         - ingress
-    # Every pod in every namespace, except CoreDNS
+    # Every pod in every namespace, except CoreDNS and Zot
     - toEndpoints:
         - matchExpressions:
             - key: io.kubernetes.pod.namespace
@@ -43,6 +60,33 @@ spec:
               operator: NotIn
               values:
                 - kube-dns
+            - key: app.kubernetes.io/name
+              operator: NotIn
+              values:
+                - zot
+        # The name zot counts only in the namespace storage
+        - matchExpressions:
+            - key: io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - storage
+            - key: app.kubernetes.io/name
+              operator: In
+              values:
+                - zot
+    # Zot: only its HTTPS port
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: storage
+            app.kubernetes.io/name: zot
+      toPorts:
+        - ports:
+            - port: "1"
+              endPort: 4999
+              protocol: ANY
+            - port: "5001"
+              endPort: 65535
+              protocol: ANY
     # CoreDNS: DNS only, not its metrics and health ports
     - toEndpoints:
         - matchLabels:

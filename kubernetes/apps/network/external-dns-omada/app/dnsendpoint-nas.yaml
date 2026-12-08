@@ -23,7 +23,10 @@ spec:
     - dnsName: "manifests.rphilipsen.nl"
       recordType: A
       targets: ["172.16.20.7", "172.16.21.92"]
-    # The HTTPRoute of storage/zot on the internal gateway
+    # The HTTPRoutes of storage/zot on the internal gateway
+    - dnsName: "registry-push.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.21.31"]
     - dnsName: "image-cache.rphilipsen.nl"
       recordType: A
       targets: ["172.16.21.31"]
