@@ -33,6 +33,8 @@ install -m 0755 "${tmp}/zot" "${tmp}/flux" /usr/local/bin/
 install -m 0755 flux-publish.sh /usr/local/bin/flux-publish
 install -d -m 0755 /etc/zot
 install -d -m 0750 -o root -g flux-publisher /etc/flux-publisher
+# deploy.sh creates this file from 1Password
+install -m 0640 -o root -g zot oidc-credentials.json /etc/zot/oidc-credentials.json
 install -m 0644 zot.json /etc/zot/config.json
 
 # The publisher password exists only on the NAS

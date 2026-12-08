@@ -36,16 +36,17 @@ resource "terraform_data" "install" {
     command = "${path.module}/deploy.sh"
 
     # A sensitive value here hides all output of the installer. deploy.sh never
-    # prints the password, and the value stays ephemeral.
+    # prints the secrets, and the values stay ephemeral.
     environment = {
-      SUDO_PASSWORD = nonsensitive(var.sudo_password)
-      NAS_HOST      = var.host
-      FILES         = local.files
-      ARCH          = var.arch
-      ZOT_VERSION   = var.zot.version
-      ZOT_SHA256    = var.zot.sha256
-      FLUX_VERSION  = var.flux.version
-      FLUX_SHA256   = var.flux.sha256
+      SUDO_PASSWORD          = nonsensitive(var.sudo_password)
+      ZOT_OIDC_CLIENT_SECRET = nonsensitive(var.oidc_client_secret)
+      NAS_HOST               = var.host
+      FILES                  = local.files
+      ARCH                   = var.arch
+      ZOT_VERSION            = var.zot.version
+      ZOT_SHA256             = var.zot.sha256
+      FLUX_VERSION           = var.flux.version
+      FLUX_SHA256            = var.flux.sha256
     }
   }
 }
