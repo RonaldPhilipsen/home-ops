@@ -10,6 +10,10 @@ When `kubernetes/` changes on `main`, the workflow `publish-manifests.yaml` push
 
 The workflow pushes to port 8443. The job logs in with a short-lived identity token from GitHub, so there is no password. Zot accepts the token only from `publish-manifests.yaml` on `main`. The Actions runner also executes code from public pull requests, so nginx serves only `home-ops/manifests` on that port. The network policy of the runner blocks all other ports on the NAS and the rest of the LAN.
 
+Zot scans container images for known vulnerabilities and shows the results on the web page. It cannot scan the Flux manifests. The vulnerability databases use about 3.5 GB.
+
+The registry stores all its data in `/mnt/storage/zot` on the data disk, because frequent writes wear out the eMMC. Zot does not start without `/mnt/storage`.
+
 OpenTofu copies the files to the NAS with your SSH client and runs `install.sh` there with sudo.
 
 ## Pi-hole

@@ -21,7 +21,20 @@ curl -fsSL -o "${tmp}/zot" \
 echo "${ZOT_SHA256}  ${tmp}/zot" | sha256sum --check --quiet
 
 id zot &>/dev/null \
-    || useradd --system --user-group --no-create-home --home-dir /var/lib/zot --shell /usr/sbin/nologin zot
+    || useradd --system --user-group --no-create-home --home-dir /mnt/storage/zot --shell /usr/sbin/nologin zot
+
+# Without the data disk, the registry would fill and wear out the eMMC
+mountpoint -q /mnt/storage || { echo "/mnt/storage is not mounted" >&2; exit 1; }
+# Earlier versions stored the registry on the eMMC. The rename goes last, so that
+# an interrupted copy starts again.
+if [[ -d /var/lib/zot && ! -d /mnt/storage/zot ]]; then
+    systemctl stop zot.service
+    usermod --home /mnt/storage/zot zot
+    rm -rf /mnt/storage/zot.tmp
+    cp -a /var/lib/zot /mnt/storage/zot.tmp
+    mv -T /mnt/storage/zot.tmp /mnt/storage/zot
+fi
+install -d -m 0750 -o zot -g zot /mnt/storage/zot
 
 install -m 0755 "${tmp}/zot" /usr/local/bin/
 install -d -m 0755 /etc/zot
@@ -51,6 +64,8 @@ systemctl enable zot.service
 systemctl restart zot.service
 # Any HTTP answer means that the registry listens
 curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:5000/v2/
+# The registry now runs from the data disk
+rm -rf /var/lib/zot
 
 install -m 0644 registry.rphilipsen.nl.conf /etc/nginx/sites-available/registry.rphilipsen.nl
 ln -sfn ../sites-available/registry.rphilipsen.nl /etc/nginx/sites-enabled/registry.rphilipsen.nl

@@ -2,6 +2,7 @@
 Description=Zot OCI registry
 After=network-online.target
 Wants=network-online.target
+RequiresMountsFor=/mnt/storage
 
 [Service]
 User=zot
@@ -9,11 +10,10 @@ Group=zot
 ExecStart=/usr/local/bin/zot serve /etc/zot/config.json
 Restart=on-failure
 RestartSec=5
-StateDirectory=zot
-StateDirectoryMode=0750
 LimitNOFILE=65536
 NoNewPrivileges=true
 ProtectSystem=strict
+ReadWritePaths=/mnt/storage/zot
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
