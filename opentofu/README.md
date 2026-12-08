@@ -6,7 +6,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. It man
 
 Zot is the registry. It listens on 127.0.0.1:5000, and nginx serves it as `https://registry.rphilipsen.nl`. Everyone on the LAN can read `home-ops/**`, because the Git repository is public. Only the publish workflow on GitHub and the administrators can write.
 
-When `kubernetes/` changes on `main`, the workflow `publish-manifests.yaml` pushes that directory to `home-ops/manifests` and signs it. It tags the artifact with the commit hash, and then it moves the `latest` tag. The registry keeps the 100 newest commits.
+When `kubernetes/` changes on `main`, the workflow `publish-manifests.yaml` pushes that directory to `home-ops/manifests` and signs it. Flux refuses artifacts without that signature. It tags the artifact with the commit hash, and then it moves the `latest` tag. The registry keeps the 100 newest commits.
 
 The workflow pushes to port 8443. The job logs in with a short-lived identity token from GitHub, so there is no password. Zot accepts the token only from `publish-manifests.yaml` on `main`. The Actions runner also executes code from public pull requests, so nginx serves only `home-ops/manifests` on that port. The network policy of the runner blocks all other ports on the NAS and the rest of the LAN.
 
@@ -87,6 +87,13 @@ sudo systemctl restart zot
 
 ## Publish when GitHub is down
 
+Flux accepts only artifacts that the workflow signed. Turn off this check first:
+
+```sh
+kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite
+kubectl -n flux-system patch ocirepository flux-system --type=json -p '[{"op":"remove","path":"/spec/verify"}]'
+```
+
 Log in to the registry as an administrator, see "Log in to the web page". Then run these commands in a clean checkout of the commit:
 
 ```sh
@@ -97,7 +104,11 @@ flux push artifact "oci://registry.rphilipsen.nl/home-ops/manifests:$(git rev-pa
 flux tag artifact "oci://registry.rphilipsen.nl/home-ops/manifests:$(git rev-parse HEAD)" --tag latest
 ```
 
-Push the same commits to GitHub when it is available again.
+Push the same commits to GitHub when it is available again. When the workflow has published them, turn the check on again:
+
+```sh
+kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=enabled --overwrite
+```
 
 ## Roll back
 

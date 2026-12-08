@@ -39,7 +39,7 @@ spec:
         - notification-controller
       sync:
         kind: OCIRepository
-        # The NAS publishes main here every minute, see opentofu/
+        # publish-manifests.yaml pushes main here, see opentofu/
         url: "oci://registry.rphilipsen.nl/home-ops/manifests"
         ref: "latest"
         path: kubernetes/flux/cluster
@@ -48,6 +48,18 @@ spec:
           app.kubernetes.io/name: flux
       kustomize:
         patches:
+          - # Accept only manifests that the publish workflow on main signed
+            patch: |
+              - op: add
+                path: /spec/verify
+                value:
+                  provider: cosign
+                  matchOIDCIdentity:
+                    - issuer: ^https://token\.actions\.githubusercontent\.com$
+                      subject: ^https://github\.com/RonaldPhilipsen/home-ops/\.github/workflows/publish-manifests\.yaml@refs/heads/main$
+            target:
+              kind: OCIRepository
+              name: flux-system
           - # Increase the number of workers
             patch: |
               - op: add
