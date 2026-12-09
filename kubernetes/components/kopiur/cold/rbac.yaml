@@ -14,13 +14,18 @@ rules:
       - apps
     resources:
       - deployments
-      - deployments/scale
       - statefulsets
-      - statefulsets/scale
     verbs:
       - get
       - list
       - watch
+  - apiGroups:
+      - apps
+    resources:
+      - deployments/scale
+      - statefulsets/scale
+    verbs:
+      - get
       - update
       - patch
   - apiGroups:
