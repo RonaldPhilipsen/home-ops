@@ -25,7 +25,16 @@ spec:
     defaultPodOptions:
       enableServiceLinks: false
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
+        # dnsmasq runs as UID 1000 and binds the TFTP port 69.
+        sysctls:
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "0"
     controllers:
       netbootxyz:
         replicas: 1
@@ -48,16 +57,29 @@ spec:
                 mkdir -p /config/menus/custom
                 cp /seed/local-vars.ipxe /config/menus/local-vars.ipxe
                 cp /seed/custom.ipxe /config/menus/custom/custom.ipxe
-            securityContext:
-              runAsUser: 1000
-              runAsGroup: 1000
-              runAsNonRoot: true
+            securityContext: &securityContext
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
         containers:
           app:
             image: *image
+            # The image start script needs root: it creates the user nbxyz,
+            # changes file owners, and starts supervisord with nginx, the web
+            # app, and dnsmasq. Only TFTP is exposed, so the container runs
+            # the download part of /init.sh and then only dnsmasq, as UID
+            # 1000. The last line of /init.sh starts supervisord, so grep
+            # removes it. The user and owner steps fail without root and are
+            # not needed. dnsmasq --tftp-secure serves only files that the
+            # running user owns.
+            command:
+              - /bin/bash
+              - -c
+              - |
+                grep -v supervisord /init.sh | bash
+                exec /usr/sbin/dnsmasq --port=0 --keep-in-foreground \
+                  --enable-tftp --tftp-secure --tftp-root=/config/menus \
+                  --log-facility=- --log-dhcp --log-queries ${TFTPD_OPTS}
             env:
               TZ: Europe/Amsterdam
               # renovate: datasource=github-releases depName=netbootxyz/netboot.xyz
@@ -66,10 +88,11 @@ spec:
               # random port and does not pass back through the load balancer.
               TFTPD_OPTS: --tftp-single-port
             probes:
-              # /healthcheck.sh checks only that TFTP, nginx, and the web app
-              # answer. The start-up downloads the boot files from GitHub and
-              # does not stop on a failed download. The file checks keep the
-              # pod not ready while the boot file or the menu is absent.
+              # The TFTP check is the first check of /healthcheck.sh. That
+              # script also checks nginx and the web app, which do not run.
+              # The start-up downloads the boot files from GitHub and does
+              # not stop on a failed download. The file checks keep the pod
+              # not ready while the boot file or the menu is absent.
               startup:
                 enabled: true
                 custom: true
@@ -81,7 +104,7 @@ spec:
                       - >-
                         test "$(stat -c %s /config/menus/netboot.xyz.efi)" -gt 500000 &&
                         grep -q '^#!ipxe' /config/menus/menu.ipxe &&
-                        /healthcheck.sh
+                        nc -z -u -w2 127.0.0.1 69
                   periodSeconds: 5
                   timeoutSeconds: 15
                   failureThreshold: 60
@@ -90,7 +113,7 @@ spec:
                 custom: true
                 spec:
                   exec:
-                    command: ["/healthcheck.sh"]
+                    command: ["nc", "-z", "-u", "-w2", "127.0.0.1", "69"]
                   periodSeconds: 30
                   timeoutSeconds: 15
                   failureThreshold: 3
@@ -101,10 +124,7 @@ spec:
                   <<: *probe
                   periodSeconds: 30
                   failureThreshold: 3
-            securityContext:
-              # The image starts as root: it creates the user nbxyz, changes
-              # file owners, binds port 69, and then drops to UID 1000.
-              allowPrivilegeEscalation: false
+            securityContext: *securityContext
             resources:
               requests:
                 cpu: 10m
@@ -129,12 +149,12 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /config
-      assets:
+      tmp:
         type: emptyDir
         advancedMounts:
           netbootxyz:
             app:
-              - path: /assets
+              - path: /tmp
       seed:
         type: configMap
         name: netbootxyz-menus

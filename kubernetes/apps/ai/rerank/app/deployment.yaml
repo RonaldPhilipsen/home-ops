@@ -21,7 +21,13 @@ spec:
       automountServiceAccountToken: false
       nodeSelector:
         kubernetes.io/hostname: k8s-neo-alpha
+      # The image has no user of its own and runs as root by default. The
+      # model cache (HF_HOME) is an emptyDir, which fsGroup makes writable.
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -57,6 +63,8 @@ spec:
           env:
             - name: HF_HOME
               value: /models
+            - name: HOME
+              value: /tmp
           ports:
             - name: http
               containerPort: 8000
