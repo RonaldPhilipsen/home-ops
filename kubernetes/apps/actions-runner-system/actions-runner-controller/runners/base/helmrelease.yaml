@@ -57,6 +57,9 @@ spec:
           app.kubernetes.io/name: runner
       spec:
         serviceAccountName: runner
+        # Jobs run in the runner pod and the Role has no rules, so the pod
+        # does not need an API token
+        automountServiceAccountToken: false
 
         # Balance the runners of all scale sets across the nodes
         topologySpreadConstraints:
