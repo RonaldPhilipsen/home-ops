@@ -53,3 +53,8 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+  # pgAdmin does not mount a service account token and never calls the
+  # Kubernetes API
+  egressDeny:
+    - toEntities:
+        - kube-apiserver

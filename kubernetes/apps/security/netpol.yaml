@@ -100,9 +100,6 @@ spec:
             - port: "9091"
               protocol: TCP
   egress:
-    - toEntities:
-        - host
-        - remote-node
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: security
@@ -153,3 +150,44 @@ spec:
             # SMTP submission (Authelia notifications)
             - port: "587"
               protocol: TCP
+---
+# The Discus cluster of Authelia keeps its leader lease in the Kubernetes API,
+# and the kopiur backup jobs (service account kopiur-mover) report their
+# status through it. Port 6443 only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-apiserver-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: io.cilium.k8s.policy.serviceaccount
+        operator: In
+        values:
+          - authelia-discus
+          - kopiur-mover
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+# Authelia and LLDAP do not mount a service account token and never call the
+# Kubernetes API. Deny rules win over the allow rules above.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-apiserver-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: io.cilium.k8s.policy.serviceaccount
+        operator: NotIn
+        values:
+          - authelia-discus
+          - kopiur-mover
+  egressDeny:
+    - toEntities:
+        - kube-apiserver

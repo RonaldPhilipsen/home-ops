@@ -26,9 +26,15 @@ spec:
             k8s:io.kubernetes.pod.namespace: database
 
   egress:
+    # The Kubernetes API server, for the ToolHive operator and MCP servers, the
+    # flux-operator MCP, the pg-memini instances and the kopiur movers. No
+    # other port on the nodes.
     - toEntities:
-        - host
-        - remote-node
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -74,3 +80,24 @@ spec:
         - ports:
             - port: "9584"
               protocol: TCP
+---
+# These apps do not mount a service account token and never call the
+# Kubernetes API. Deny rules win over the allow rules above.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-apiserver-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - hermes-webui
+          - memini
+          - memini-embed
+          - memini-rerank
+          - turnstone
+  egressDeny:
+    - toEntities:
+        - kube-apiserver
