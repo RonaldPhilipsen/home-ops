@@ -195,6 +195,7 @@ patches:
   - ./patches/global/network-rules.yaml
 
 controlplanePatches:
+  - ./patches/controller/audit-policy.yaml
   - ./patches/controller/cluster.yaml
   - ./patches/controller/network-rules.yaml
 
