@@ -28,11 +28,6 @@ spec:
           secretKeyRef:
             name: *secret
             key: EXTERNAL_DNS_PIHOLE_PASSWORD
-      - name: EXTERNAL_DNS_PIHOLE_TLS_SKIP_VERIFY
-        valueFrom:
-          secretKeyRef:
-            name: *secret
-            key: EXTERNAL_DNS_PIHOLE_TLS_SKIP_VERIFY
       - name: EXTERNAL_DNS_PIHOLE_API_VERSION
         valueFrom:
           secretKeyRef:

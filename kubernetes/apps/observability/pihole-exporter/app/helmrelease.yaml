@@ -32,6 +32,13 @@ spec:
               tag: v1.4.0@sha256:bd849cd5e0f7f89bf38943d7988c5facfd603d9813c4c089fcff8ed121f718bb
             env:
               PORT: &port 9617
+              # nginx on the NAS serves Pi-hole with a Let's Encrypt
+              # certificate. The exporter checks it, so the password never
+              # goes to an unverified server.
+              PIHOLE_PROTOCOL: https
+              PIHOLE_HOSTNAME: pihole.rphilipsen.nl
+              PIHOLE_PORT: 443
+              SKIP_TLS_VERIFICATION: false
             envFrom:
               - secretRef:
                   name: *app
