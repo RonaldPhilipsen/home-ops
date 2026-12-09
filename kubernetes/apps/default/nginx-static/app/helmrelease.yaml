@@ -53,7 +53,7 @@ spec:
           main:
             image:
               repository: docker.io/nginx/nginx-unprivileged
-              tag: "1.31.10-otel@sha256:a3f16e25da62072157e2e2cc7547819580675b5acc1559f49605b91dee009e39"
+              tag: "1.31.11-otel@sha256:7072a779b9c04f4611329b4290d7593e56291fd54f5b7fdf8d1ce20f48b29332"
               pullPolicy: IfNotPresent
             ports:
               - containerPort: 8080
