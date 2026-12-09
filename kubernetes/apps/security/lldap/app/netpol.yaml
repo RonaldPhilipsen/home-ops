@@ -1,0 +1,29 @@
+---
+# LLDAP always listens for plain LDAP on 3890 (it has no option to turn the
+# listener off). Every client uses LDAPS on 6360, so block 3890 for all pods
+# and for traffic from outside the cluster; the namespace policy
+# (../../netpol.yaml) would otherwise allow it from the security namespace.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: lldap-deny-plain-ldap
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: lldap
+  ingressDeny:
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+      toPorts: &ldapPorts
+        - ports:
+            - port: "3890"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+        - ingress
+        - world
+      toPorts: *ldapPorts

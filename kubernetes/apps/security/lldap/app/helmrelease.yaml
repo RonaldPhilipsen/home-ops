@@ -168,9 +168,6 @@ spec:
       main:
         controller: lldap
         ports:
-          # plain LDAP: kept until Authelia runs on LDAPS
-          http:
-            port: 3890
           ldaps:
             port: 6360
             primary: true
