@@ -194,6 +194,13 @@ spec:
         main:
           containers:
             main:
+              # Processes uploaded photos. The limit keeps a bad upload from
+              # taking the node down. The peak in 30 days was 1.5Gi.
+              resources:
+                requests:
+                  memory: 512Mi
+                limits:
+                  memory: 4Gi
               securityContext:
                 runAsNonRoot: true
                 runAsUser: 2000
