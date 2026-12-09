@@ -166,6 +166,11 @@ spec:
           containers:
             main:
               env:
+                # Immich defaults the host to "::". The OpenTelemetry
+                # Prometheus exporter then builds the base URL
+                # "http://:::8081/", which is not a valid URL, so it answers
+                # 400 to every scrape. The pods have IPv4 addresses only.
+                IMMICH_HOST: "0.0.0.0"
                 REDIS_PASSWORD:
                   valueFrom:
                     secretKeyRef:
