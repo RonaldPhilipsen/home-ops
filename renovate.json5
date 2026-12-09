@@ -115,6 +115,16 @@
       groupName: 'ToolHive operator',
     },
     {
+      // The unstable builds of Jellyfin are tagged with the build hour, such as
+      // 2026120716. The older 12.x.<date>-<time> tags stopped at 12.4 in October.
+      // Docker versioning cannot compare either form, so it never offers an update.
+      // The regex ignores the -amd64 and -arm64 tags and the 10.x releases.
+      description: ['Jellyfin unstable builds: tags are YYYYMMDDHH'],
+      matchDatasources: ['docker'],
+      matchPackageNames: ['ghcr.io/jellyfin/jellyfin'],
+      versioning: 'regex:^(?<major>\\d{4})(?<minor>\\d{2})(?<patch>\\d{4})$',
+    },
+    {
       // A merge changes the NAS. The LAN, the nodes and Flux depend on it.
       // The Garage pods use the same image as the NAS. Separate branches keep their
       // updates apart, so that the nodes do not restart at the same time.
