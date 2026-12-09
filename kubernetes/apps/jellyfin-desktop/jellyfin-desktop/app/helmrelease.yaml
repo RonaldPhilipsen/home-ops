@@ -18,10 +18,9 @@ spec:
     # Jellyfin Desktop draws on the HDMI output of every node in the node
     # affinity below, one pod per node (a StatefulSet with a local PVC per
     # pod, so each pod keeps its node and its settings):
-    #   seatd   - privileged seat manager, hands DRM/input fds to weston
-    #             (privileged for live /dev/input: a device plugin hands out
-    #             the nodes that exist at pod start, so a keyboard or remote
-    #             plugged in later would need a new pod)
+    #   seatd   - seat manager, hands DRM/input fds to weston and keeps
+    #             the console VT in graphics mode with the keyboard off
+    #             (root with one capability, not privileged)
     #   weston  - kiosk compositor on the DRM backend (owns the display)
     #   client  - Jellyfin Desktop, a wayland client, fullscreen in the
     #             kiosk shell, in TV mode
@@ -73,24 +72,49 @@ spec:
               repository: ghcr.io/m00nwtchr/weston
               tag: rolling@sha256:f4f38f6992c1dc855bd17f1cf913b85343ae3bd4d211618ab62304e0e20c6d09
             command: ["seatd"]
-            args: ["-u", "app", "-g", "app", "-l", "info"]
+            # -g only: seatd gives the socket to group app (103, the
+            # fsGroup, so seatd is a member) and needs no CAP_CHOWN.
+            args: ["-g", "app", "-l", "info"]
+            # seatd opens the DRM card and the input devices for weston,
+            # and the console VT (tty0 and the active VT). The generic
+            # device plugin (devic.es/input) and the Intel GPU plugin hand
+            # it the nodes, owned by its uid. seatd puts the VT in graphics
+            # mode with the keyboard off, so keystrokes do not reach the
+            # console and Ctrl+Alt+Del does not reboot the node (Talos 1.14
+            # reboots on it). Those VT ioctls need CAP_SYS_TTY_CONFIG, and
+            # a non-root uid cannot keep a capability, so seatd runs as
+            # root with only that capability. Input devices plugged in
+            # after pod start need a new pod.
             securityContext:
               runAsUser: 0
               runAsGroup: 0
-              privileged: true
+              runAsNonRoot: false
+              privileged: false
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+                add:
+                  - SYS_TTY_CONFIG
+              seccompProfile:
+                type: RuntimeDefault
+            resources:
+              limits:
+                gpu.intel.com/i915: 1
+                devic.es/input: 1
           weston:
             image: *weston
             env:
               SEATD_SOCK: /run/seatd.sock
               WESTON_BACKEND: drm-backend.so
               WESTON_SHELL: kiosk-shell.so
-            # Weston learns about HDMI and input hotplug from udev events,
-            # and those stay in the host network namespace. This loop
-            # compares the connector states, the EDID of each connector and
-            # the /dev/input list every 2 seconds and restarts weston when
-            # they change, so it picks up a cable on another port, another
-            # TV or receiver on the same port, or a keyboard plugged in
-            # later. The client loses its display and exits. Its launcher
+            # Weston learns about HDMI hotplug from udev events, and those
+            # stay in the host network namespace. This loop compares the
+            # connector states and the EDID of each connector every 2
+            # seconds and restarts weston when they change, so it picks up
+            # a cable on another port, or another TV or receiver on the
+            # same port. The client loses its display and exits. Its launcher
             # detects the HDMI audio output again and restarts it in the
             # same container, without the kubelet's restart backoff.
             command:
@@ -99,7 +123,11 @@ spec:
               - |
                 set -u
                 # no brace variables here: Flux postBuild substitutes them
-                state() { cat /sys/class/drm/card*-*/status; cksum /sys/class/drm/card*-*/edid; ls /dev/input; }
+                state() { cat /sys/class/drm/card*-*/status; cksum /sys/class/drm/card*-*/edid; }
+                # The device plugin hands seatd the input devices at pod
+                # start only, so a new keyboard or remote needs a new pod.
+                inputs() { ls /sys/class/input | grep '^event'; }
+                inputs_start=$(inputs)
                 pid=""
                 trap '[ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null; wait; exit 0' TERM INT
                 while true; do
@@ -109,8 +137,12 @@ spec:
                   changed=false
                   while kill -0 "$pid" 2>/dev/null; do
                     sleep 2
+                    if [ "$(inputs)" != "$inputs_start" ]; then
+                      echo "hotplug: input devices changed since pod start, delete the pod to use them"
+                      inputs_start=$(inputs)
+                    fi
                     if [ "$(state)" != "$before" ]; then
-                      echo "hotplug: HDMI or input devices changed, restarting weston"
+                      echo "hotplug: HDMI changed, restarting weston"
                       changed=true
                       kill -TERM "$pid"
                       break
@@ -142,9 +174,11 @@ spec:
                   - ALL
               seccompProfile:
                 type: RuntimeDefault
+            # devic.es/udev: the udev database, read-only, for libinput
             resources:
               limits:
                 gpu.intel.com/i915: 1
+                devic.es/udev: 1
           client:
             image:
               repository: ghcr.io/ronaldphilipsen/jellyfin-desktop
@@ -261,29 +295,6 @@ spec:
               - path: /tmp/run
             client:
               - path: /tmp/run
-      # udev database, so libinput can find keyboards and remotes
-      udev:
-        type: hostPath
-        hostPath: /run/udev
-        advancedMounts:
-          jellyfin-desktop:
-            weston:
-              - path: /run/udev
-                readOnly: true
-      # A privileged container gets a copy of /dev at start, so input
-      # devices need a live mount. seatd opens the nodes for weston.
-      # libinput learns about new devices from udev netlink events, which
-      # stay in the host network namespace: plug in keyboards and remote
-      # receivers before the pod starts, or restart it afterwards.
-      input:
-        type: hostPath
-        hostPath: /dev/input
-        advancedMounts:
-          jellyfin-desktop:
-            seatd:
-              - path: /dev/input
-            weston:
-              - path: /dev/input
       cache:
         type: emptyDir
         advancedMounts:
