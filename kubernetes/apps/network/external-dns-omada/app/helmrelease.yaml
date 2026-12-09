@@ -87,6 +87,9 @@ spec:
       - "gateway-udproute"
       - "service"
       - "crd"
+    # Skips the public-only names (wan-dns): they point at the WAN address,
+    # and on the LAN mc has its own A record to the gateway.
+    labelFilter: dns.rphilipsen.nl/lan!=false
     logLevel: info
     logFormat: text
     domainFilters:

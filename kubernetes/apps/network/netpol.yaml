@@ -181,3 +181,22 @@ spec:
               protocol: TCP
             - port: "80"
               protocol: TCP
+---
+# wan-ip-updater: reads the WAN address from the Cloudflare trace page over
+# HTTPS, by IP address. The API server is in the base policy.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: wan-ip-updater
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: wan-ip-updater
+  egress:
+    - toCIDR:
+        - 1.1.1.1/32
+        - 1.0.0.1/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

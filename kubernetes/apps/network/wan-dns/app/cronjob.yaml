@@ -1,0 +1,104 @@
+---
+# Keeps home.rphilipsen.nl on the current WAN address. Cloudflare's trace page
+# reports the address a request comes from; the job patches the home
+# DNSEndpoint only when that address changed. cloudflare-dns-private then
+# updates the record in Cloudflare.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/cronjob.json
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: wan-ip-updater
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 120
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: wan-ip-updater
+        spec:
+          serviceAccountName: wan-ip-updater
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: updater
+              # BusyBox wget uses OpenSSL (ssl_client) and checks the certificate
+              # renovate: image=fhoekstra/kubectl-shell
+              image: ghcr.io/fhoekstra/kubectl-shell:v1.36.1-1@sha256:757ed4306cd3ee058be8693849a5474766f3eaf4d453350b9b27926758f0e13f
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: HOME
+                  value: /tmp
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  # Two resolvers of Cloudflare, by address: no DNS needed
+                  IP=""
+                  for URL in https://1.1.1.1/cdn-cgi/trace https://1.0.0.1/cdn-cgi/trace; do
+                    IP=$(wget -q -T 10 -O - "$URL" | sed -n 's/^ip=//p') && [ -n "$IP" ] && break
+                    echo "WARN: no address from $URL" >&2
+                  done
+                  [ -n "$IP" ] || { echo "ERROR: no WAN address" >&2; exit 1; }
+
+                  # Accept only a public IPv4 address. An IPv6 answer, a
+                  # private range or garbage must never reach public DNS.
+                  if ! printf '%s\n' "$IP" | awk -F. '
+                    NF != 4 { exit 1 }
+                    { for (i = 1; i <= 4; i++) if ($i !~ /^[0-9]+$/ || $i > 255 || length($i) > 3) exit 1 }
+                    $1 == 0 || $1 == 10 || $1 == 127 || $1 >= 224 { exit 1 }
+                    $1 == 100 && $2 >= 64 && $2 <= 127 { exit 1 }
+                    $1 == 169 && $2 == 254 { exit 1 }
+                    $1 == 172 && $2 >= 16 && $2 <= 31 { exit 1 }
+                    $1 == 192 && $2 == 168 { exit 1 }
+                    $1 == 192 && $2 == 0 && ($3 == 0 || $3 == 2) { exit 1 }
+                    $1 == 198 && ($2 == 18 || $2 == 19) { exit 1 }
+                    $1 == 198 && $2 == 51 && $3 == 100 { exit 1 }
+                    $1 == 203 && $2 == 0 && $3 == 113 { exit 1 }
+                  '; then
+                    echo "ERROR: '$IP' is not a public IPv4 address" >&2
+                    exit 1
+                  fi
+
+                  CURRENT=$(kubectl -n network get dnsendpoint home -o jsonpath='{.spec.endpoints[0].targets[0]}')
+                  if [ "$CURRENT" = "$IP" ]; then
+                    echo "home unchanged ($IP)"
+                    exit 0
+                  fi
+                  # The test makes the patch fail if someone moved the
+                  # endpoint, so it never writes the address to another name.
+                  kubectl -n network patch dnsendpoint home --type=json -p "[
+                    {\"op\": \"test\", \"path\": \"/spec/endpoints/0/dnsName\", \"value\": \"home.rphilipsen.nl\"},
+                    {\"op\": \"replace\", \"path\": \"/spec/endpoints/0/targets\", \"value\": [\"$IP\"]}
+                  ]"
+                  echo "home updated: $CURRENT -> $IP"
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir:
+                medium: Memory
+                sizeLimit: 16Mi

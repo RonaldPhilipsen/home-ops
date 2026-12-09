@@ -1,0 +1,61 @@
+---
+# Public names that point at the WAN address of the house, not at the
+# Cloudflare tunnel. cloudflare-dns-private publishes them (label
+# dns.rphilipsen.nl/public) as DNS-only records. The LAN instances (Omada,
+# Pi-hole) skip them (label dns.rphilipsen.nl/lan: "false"): on the LAN, mc
+# has its own A record to the external gateway (external-dns-omada).
+#
+# The ISP can change the WAN address. The wan-ip-updater CronJob reads the
+# address every 5 minutes and patches the target of this record. Flux
+# creates the object once and then leaves it alone (ssa: IfNotPresent), so
+# it never puts the placeholder below back over the patched address.
+# 192.0.2.1 is a documentation address (RFC 5737); the first job run
+# replaces it.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: home
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+  labels:
+    dns.rphilipsen.nl/public: "true"
+    dns.rphilipsen.nl/lan: "false"
+spec:
+  endpoints:
+    # wan-ip-updater patches targets[0] of this first endpoint
+    - dnsName: "home.rphilipsen.nl"
+      recordType: A
+      recordTTL: 300
+      targets: ["192.0.2.1"]
+      providerSpecific:
+        - name: external-dns.alpha.kubernetes.io/cloudflare-proxied
+          value: "false"
+---
+# Services that the router forwards from the WAN address:
+#   mc:  Minecraft, TCP 25565 and UDP 19132 to the external gateway
+#   vpn: WireGuard on the router itself
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: home-services
+  labels:
+    dns.rphilipsen.nl/public: "true"
+    dns.rphilipsen.nl/lan: "false"
+spec:
+  endpoints:
+    - dnsName: "mc.rphilipsen.nl"
+      recordType: CNAME
+      recordTTL: 300
+      targets: ["home.rphilipsen.nl"]
+      providerSpecific:
+        - name: external-dns.alpha.kubernetes.io/cloudflare-proxied
+          value: "false"
+    - dnsName: "vpn.rphilipsen.nl"
+      recordType: CNAME
+      recordTTL: 300
+      targets: ["home.rphilipsen.nl"]
+      providerSpecific:
+        - name: external-dns.alpha.kubernetes.io/cloudflare-proxied
+          value: "false"

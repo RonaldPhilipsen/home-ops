@@ -6,6 +6,10 @@ metadata:
   namespace: games
   labels:
     expose: public
+  # No external-dns instance reads this route. The LAN A record to the gateway
+  # is in network/external-dns-omada/app/dnsendpoint-l4.yaml. The public
+  # record is a CNAME to home.rphilipsen.nl (the WAN address, port-forwarded
+  # to the gateway) in network/wan-dns/app/dnsendpoint.yaml.
   annotations:
     external-dns.kubernetes.io/controller: none
     external-dns.kubernetes.io/hostname: mc.rphilipsen.nl
