@@ -2,24 +2,6 @@
 apiVersion: gateway.networking.k8s.io/v1
 kind: TCPRoute
 metadata:
-  name: esphome-peer-link
-  namespace: home-automation
-  annotations:
-    external-dns.kubernetes.io/controller: none
-    external-dns.kubernetes.io/hostname: esphome-build.rphilipsen.nl
-spec:
-  parentRefs:
-    - name: internal
-      namespace: kube-system
-      sectionName: esphome-peer-link
-  rules:
-    - backendRefs:
-        - name: esphome-peer-link
-          port: 6052
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: TCPRoute
-metadata:
   name: esphome-peer-link-pairing
   namespace: home-automation
   annotations:

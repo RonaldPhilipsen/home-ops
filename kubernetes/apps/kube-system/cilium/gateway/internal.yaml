@@ -122,19 +122,6 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: database
-    - name: esphome-peer-link
-      protocol: TCP
-      port: 6052
-      # Only home-automation may attach to this listener: ESPHome remote build
-      # To hand it to another namespace, change the selector deliberately.
-      allowedRoutes:
-        kinds:
-          - kind: TCPRoute
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              kubernetes.io/metadata.name: home-automation
     - name: esphome-peer-link-pairing
       protocol: TCP
       port: 6055
