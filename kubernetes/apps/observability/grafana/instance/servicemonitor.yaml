@@ -8,6 +8,14 @@ spec:
   endpoints:
     - port: grafana
       path: /metrics
+      # Grafana serves HTTPS only (tls.yaml)
+      scheme: https
+      tlsConfig:
+        ca:
+          configMap:
+            name: internal-ca
+            key: ca.crt
+        serverName: grafana-service.observability.svc.cluster.local
       honorLabels: true
   jobLabel: grafana
   namespaceSelector:
