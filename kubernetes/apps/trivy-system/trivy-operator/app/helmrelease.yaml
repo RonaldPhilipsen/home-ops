@@ -55,6 +55,11 @@ spec:
       metricsClusterComplianceInfo: true
 
     trivy:
+      # Before 0.72.0, Trivy names its temporary directory after its PID. The
+      # containers of a scan job share /tmp and all run Trivy as the same PID,
+      # so the first one to finish deletes the directory of the others.
+      image:
+        tag: 0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
       # The scan jobs download the images from Zot in the cluster, through the
       # image-cache route on the internal gateway, which adds the cache login
       # (storage/zot). So the scans do not count against the Docker Hub limits.
