@@ -1,0 +1,32 @@
+---
+# Zot in the cluster. The target is a pod IP, so serverName names the
+# certificate. Both scrapes have job zot, and instance tells them apart.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmservicescrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: zot
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: zot
+      app.kubernetes.io/service: zot
+  endpoints:
+    - port: https
+      scheme: https
+      path: /metrics
+      tlsConfig:
+        serverName: registry-cluster.rphilipsen.nl
+---
+# Zot on the NAS (see opentofu/), through nginx on the NAS
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmstaticscrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: zot-nas
+spec:
+  jobName: zot
+  targetEndpoints:
+    - targets: ["registry.rphilipsen.nl:443"]
+      scheme: https
+      path: /metrics

@@ -67,6 +67,7 @@
       }
     },
     "accessControl": {
+      "metrics": { "anonymousPolicy": ["read"] },
       "repositories": {
         "docker.io/**": {
           "anonymousPolicy": ["read"],
@@ -113,6 +114,10 @@
       "cve": { "updateInterval": "24h" }
     },
     "ui": { "enable": true },
+    "metrics": {
+      "enable": true,
+      "prometheus": { "path": "/metrics" }
+    },
     "sync": {
       "enable": true,
       "registries": [
