@@ -17,7 +17,7 @@ The NAS is a FriendlyELEC CM3588 with the address 172.16.20.7. Its operating sys
 | --- | --- | --- |
 | Media, photos, shared files | `/mnt/storage/Media`, `Photos`, `config`, `data` | Still there |
 | Backups of the cluster volumes | `/mnt/storage/Volsync/kopia` | Still there |
-| S3 storage with the database backups | `/mnt/storage/data/garage` | Still there |
+| S3 storage with the database backups | `/mnt/storage/garage` | Still there |
 | Registry with the Flux manifests | `/mnt/storage/zot` | Still there |
 | Configuration of nginx, Zot, Garage and certbot | eMMC | OpenTofu installs it |
 | Certificates | eMMC | certbot requests new ones |
@@ -103,7 +103,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
 1. On the NAS, add the shares and load them:
 
     ```sh
-    clients="172.16.20.4 172.16.20.5 172.16.20.6 192.168.0.0/24 192.168.99.0/24"
+    clients="172.16.20.4 172.16.20.5 172.16.20.6 192.168.99.0/24"
     line="/exports"
     for c in $clients; do line="$line $c(ro,root_squash,no_subtree_check,fsid=0)"; done
     echo "$line" | sudo tee -a /etc/exports
@@ -117,7 +117,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo exportfs -ra
     ```
 
-    The clients are the three Kubernetes nodes, the default LAN (192.168.0.0/24) and the management VLAN (Mgmt, VLAN 99, 192.168.99.0/24). The admin workstation moves from the default LAN to Mgmt; after that move the default LAN is removed from this list. Home Assistant (172.16.10.24) gets only its backup folder. Do not add `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files.
+    The clients are the three Kubernetes nodes and the management VLAN (Mgmt, VLAN 99, 192.168.99.0/24), where the admin workstation is. Home Assistant (172.16.10.24) gets only its backup folder and read-only Media. Do not add the default LAN, `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files. The Garage data is in `/mnt/storage/garage`, outside the exports, so NFS clients cannot read it without S3 authentication.
 
 2. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
 3. Restart rpcbind with `sudo systemctl restart rpcbind`.

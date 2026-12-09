@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/validatingadmissionpolicy_v1.json
+# The NAS exports its shares rw with no_root_squash to the node addresses. The
+# kubelet mounts an inline nfs volume from the node, so Cilium policies do not
+# apply, and PodSecurity baseline allows it. Without this policy, anyone who
+# can create a pod mounts every share as root.
+#
+# kube-system (nfs-subdir-external-provisioner) and storage (kopiur) may mount
+# any path. In other namespaces, a pod may mount only the kopiur repositories
+# of its own namespace: /exports/Volsync/kopiur/<namespace>-<app>. Apps reach
+# the Media, Photos and config shares through static PersistentVolumes, which
+# only cluster admins create.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: nfs-volumes
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: ["kube-system", "storage"]
+  matchConditions:
+    - name: has-nfs-volume
+      expression: object.spec.?volumes.orValue([]).exists(v, has(v.nfs))
+  variables:
+    - name: prefix
+      expression: "'/exports/Volsync/kopiur/' + request.namespace + '-'"
+  validations:
+    - expression: >-
+        object.spec.volumes.filter(v, has(v.nfs)).all(v,
+          v.nfs.path.startsWith(variables.prefix) && !v.nfs.path.contains('..'))
+      messageExpression: >-
+        'inline nfs volumes in this namespace may only mount paths under ' +
+        variables.prefix + '*; use a PersistentVolume for other shares'
+      reason: Forbidden
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/validatingadmissionpolicybinding_v1.json
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: nfs-volumes
+spec:
+  policyName: nfs-volumes
+  validationActions: ["Deny"]

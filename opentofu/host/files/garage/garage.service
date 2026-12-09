@@ -2,8 +2,9 @@
 Description=Garage Data Store
 After=network-online.target
 Wants=network-online.target
-# /var/lib/garage/data and /var/lib/garage/meta are links to /exports/data/garage
-RequiresMountsFor=/exports/data
+# /var/lib/garage/data and /var/lib/garage/meta are links to /mnt/storage/garage,
+# which is outside the NFS exports
+RequiresMountsFor=/mnt/storage
 
 [Service]
 User=garage
@@ -16,7 +17,7 @@ StateDirectory=garage
 LimitNOFILE=42000
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/exports/data/garage
+ReadWritePaths=/mnt/storage/garage
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
