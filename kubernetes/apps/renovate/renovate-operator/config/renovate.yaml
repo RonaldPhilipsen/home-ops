@@ -22,6 +22,8 @@ spec:
   serviceAccount:
     name: renovate-job
     automountServiceAccountToken: false
+  # Keep forks: several forks of upstream projects get their updates from
+  # this Renovate (for example local-action and the venus-os forks).
   skipForks: false
   webhook:
     enabled: true
@@ -36,8 +38,10 @@ spec:
             'config:recommended'
           ]
         }
+    # Only the Composer manager reads this: with true, Composer runs plugins
+    # during lock file updates. No managed repository uses Composer.
     - name: RENOVATE_ALLOW_PLUGINS
-      value: "true"
+      value: "false"
     - name: RENOVATE_DEPENDENCY_DASHBOARD
       value: "true"
 
