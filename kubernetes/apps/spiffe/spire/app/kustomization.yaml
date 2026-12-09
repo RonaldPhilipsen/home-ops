@@ -5,6 +5,5 @@ kind: Kustomization
 namespace: spiffe
 resources:
   - ./backup.yaml
-  - ./helmrepository.yaml
   - ./helmrelease-crds.yaml
   - ./helmrelease.yaml

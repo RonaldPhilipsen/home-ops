@@ -10,14 +10,13 @@ metadata:
 spec:
   interval: 1h
   chart:
+    kind: OCIRepository
     spec:
-      chart: spire-crds
-      version: 0.6.1
-      sourceRef:
-        kind: HelmRepository
-        name: spiffe-charts-hardened
-        namespace: spiffe
       interval: 1h
+      ref:
+        tag: 0.6.1
+        digest: sha256:396ad05059251f6da27170696a5b01f7e649048dbac3c5b014c10e64a1ffd2cd
+      url: oci://ghcr.io/spiffe/helm-charts/spire-crds
   maxHistory: 2
   install:
     createNamespace: false
