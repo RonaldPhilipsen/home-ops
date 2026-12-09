@@ -24,7 +24,7 @@ The NAS is a FriendlyELEC CM3588 with the address 172.16.20.7. Its operating sys
 | Pi-hole configuration | eMMC | OpenTofu restores most of it |
 | RAID, mounts and NFS configuration | eMMC | You restore it with this document |
 
-The secrets are in 1Password. The OpenTofu state is on your workstation, in `opentofu/host`, `opentofu/services` and `opentofu/pihole`.
+The secrets are in 1Password, with one file to keep in mind. `talos/talsecret.yaml` holds the root keys of the Talos cluster in plain text. Git ignores it, so it exists only on your workstation. See "Back up the Talos secrets" in "Restore the cluster". The OpenTofu state is on your workstation, in `opentofu/host`, `opentofu/services` and `opentofu/pihole`.
 
 ## Restore the NAS
 
@@ -220,6 +220,35 @@ The NAS must operate first.
 6. When the Garage pods run, follow "Restore Garage" immediately. The databases cannot start without it.
 
 The OpenTofu state in the cluster is lost too. tofu-controller starts with an empty state and applies `services` again, which changes no data. For `pihole`, set `import_pihole` to `true` in `kubernetes/apps/flux-system/tofu-controller/nas/pihole.yaml` before you start Flux. After the first run, set it to `false` again.
+
+### Back up the Talos secrets
+
+Without `talos/talsecret.yaml` you cannot rebuild the machine configurations of the existing cluster. The file is plain text and git ignores it. Keep one copy in the 1Password document `talsecret` in the `Kubernetes` vault. Do not keep other copies, for example in cloud storage or in a chat.
+
+Check whether the copy exists:
+
+```fish
+op document get talsecret --vault Kubernetes --out-file /dev/null; and echo present
+```
+
+Create the copy when it is missing. Do not run `talosctl gen secrets` again, because new secrets do not match the running cluster:
+
+```fish
+op document create talos/talsecret.yaml --vault Kubernetes --title talsecret
+```
+
+If the file changes, replace the document and do not create a second one:
+
+```fish
+op document edit talsecret talos/talsecret.yaml --vault Kubernetes
+```
+
+Restore the file on a new workstation:
+
+```fish
+op document get talsecret --vault Kubernetes --out-file talos/talsecret.yaml
+chmod 600 talos/talsecret.yaml
+```
 
 ### Recreate the 1Password Connect secret
 
