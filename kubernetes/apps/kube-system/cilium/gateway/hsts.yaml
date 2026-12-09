@@ -1,0 +1,54 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/mutatingadmissionpolicy_v1.json
+# Cilium Gateway API has no gateway-level response headers, so every HTTPRoute
+# rule must carry a ResponseHeaderModifier filter. This policy adds the HSTS
+# header to each rule of every HTTPRoute that attaches to an HTTPS listener of
+# the external or internal gateway, so apps do not repeat the filter.
+# The API server runs it when a route is created or updated. Routes that
+# attach only to the HTTP redirect listeners are skipped, and so are rules
+# that already have a ResponseHeaderModifier or a redirect.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: gateway-hsts
+spec:
+  failurePolicy: Ignore
+  reinvocationPolicy: IfNeeded
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["gateway.networking.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["httproutes"]
+  matchConditions:
+    - name: https-listener
+      expression: >-
+        has(object.spec.parentRefs) &&
+        object.spec.parentRefs.exists(p,
+          p.name in ['external', 'internal'] &&
+          (!has(p.namespace) || p.namespace == 'kube-system') &&
+          (!has(p.sectionName) || p.sectionName in ['https', 'https-apex']))
+  variables:
+    - name: hsts
+      expression: >-
+        {'type': dyn('ResponseHeaderModifier'),
+         'responseHeaderModifier': dyn({'set': [{'name': 'Strict-Transport-Security',
+                                                 'value': 'max-age=31536000; includeSubDomains'}]})}
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          lists.range(size(object.spec.rules))
+          .filter(i, !object.spec.rules[i].?filters.orValue([]).exists(f,
+              f.type in ['ResponseHeaderModifier', 'RequestRedirect']))
+          .map(i, has(object.spec.rules[i].filters)
+            ? JSONPatch{op: 'add', path: '/spec/rules/' + string(i) + '/filters/-', value: variables.hsts}
+            : JSONPatch{op: 'add', path: '/spec/rules/' + string(i) + '/filters', value: [variables.hsts]})
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/mutatingadmissionpolicybinding_v1.json
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: gateway-hsts
+spec:
+  policyName: gateway-hsts

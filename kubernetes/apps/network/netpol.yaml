@@ -158,9 +158,11 @@ spec:
             - port: "443"
               protocol: TCP
 ---
-# netboot.xyz: TFTP for network boot (LoadBalancer netbootxyz). A TFTP
-# transfer continues on a new UDP port that the server picks, so the LAN
-# needs every port. The pod downloads boot menus and assets over HTTPS.
+# netboot.xyz: TFTP for network boot (LoadBalancer netbootxyz). The pod runs
+# dnsmasq with --tftp-single-port, so all TFTP data stays on UDP port 69 and
+# the client sends everything there. Cilium tracks the connection, so reply
+# packets need no rule. Nothing else listens: the pod serves boot assets over
+# TFTP only. It downloads boot menus and assets over HTTPS.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -172,6 +174,10 @@ spec:
   ingress:
     - fromEntities:
         - world
+      toPorts:
+        - ports:
+            - port: "69"
+              protocol: UDP
   egress:
     - toEntities:
         - world
