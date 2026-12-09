@@ -56,9 +56,13 @@ spec:
                 cpu: 100m
               limits:
                 memory: 4Gi
-        # Enables HTTPS for the Web UI (tls.yaml) in qBittorrent.conf on every
-        # start, so the setting lives in git: removes old HTTPS\ keys and
-        # writes them under [WebUI]. On the very first boot the file is
+        # Writes the Web UI settings into qBittorrent.conf on every start, so
+        # they live in git: HTTPS (tls.yaml) and the login bypass. The login
+        # is Authelia forward auth at the gateway (route below), so
+        # qBittorrent skips its own login only for the pod network, where
+        # the gateway connects from. netpol.yaml keeps other pods away from
+        # the Web UI port. Old copies of the keys are removed and the new
+        # ones written under [WebUI]. On the very first boot the file is
         # created by the app itself.
         initContainers:
           webui-tls:
@@ -71,9 +75,9 @@ spec:
                 f=/config/qBittorrent/qBittorrent.conf
                 [ -f "$f" ] || { echo "no $f yet (first boot)"; exit 0; }
                 grep -q '^\[WebUI\]' "$f" || printf '\n[WebUI]\n' >> "$f"
-                sed -i '/^HTTPS\\/d' "$f"
-                sed -i '/^\[WebUI\]$/a HTTPS\\Enabled=true\nHTTPS\\CertificatePath=/tls/tls.crt\nHTTPS\\KeyPath=/tls/tls.key' "$f"
-                sed -n '/^\[WebUI\]/,/^\[/p' "$f" | grep -E '^(\[WebUI\]|HTTPS)'
+                sed -i -E '/^(HTTPS\\|AuthSubnetWhitelist|CSRFProtection=|LocalHostAuth=)/d' "$f"
+                sed -i '/^\[WebUI\]$/a HTTPS\\Enabled=true\nHTTPS\\CertificatePath=/tls/tls.crt\nHTTPS\\KeyPath=/tls/tls.key\nAuthSubnetWhitelistEnabled=true\nAuthSubnetWhitelist=10.42.0.0/16\nLocalHostAuth=true\nCSRFProtection=true' "$f"
+                sed -n '/^\[WebUI\]/,/^\[/p' "$f" | grep -E '^(\[WebUI\]|HTTPS|AuthSubnet|LocalHostAuth|CSRF)'
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -108,8 +112,35 @@ spec:
             namespace: kube-system
             sectionName: https
         rules:
-          # HTTPS backend; BackendTLSPolicy qbittorrent (tls.yaml) verifies it
-          - backendRefs:
+          # The Web UI can run programs in the pod, so the gateway asks
+          # Authelia before it forwards a request (forward auth). Authelia
+          # allows only the group lldap_admin: see the qb rule in
+          # security/authelia/app/config/configuration.yaml. The gateway
+          # fails closed when Authelia does not answer.
+          - filters:
+              - type: ExternalAuth
+                externalAuth:
+                  protocol: HTTP
+                  backendRef:
+                    name: authelia
+                    namespace: security
+                    port: 9091
+                  http:
+                    path: /api/authz/ext-authz/
+                    allowedHeaders:
+                      - accept
+                      - cookie
+                      - proxy-authorization
+                      - x-forwarded-for
+                      - x-forwarded-host
+                      - x-forwarded-proto
+                    allowedResponseHeaders:
+                      - remote-user
+                      - remote-groups
+                      - remote-email
+                      - remote-name
+            # HTTPS backend; BackendTLSPolicy qbittorrent (tls.yaml) verifies it
+            backendRefs:
               - name: *app
                 port: *port
 

@@ -96,6 +96,15 @@ access_control:
         - "group:lldap_admin"
     - domain: "restfox.rphilipsen.nl"
       policy: deny
+    # qBittorrent (media/qbittorrent) is behind forward auth at the gateway
+    # and skips its own login. Its Web UI can run programs in the pod, so
+    # only administrators get in.
+    - domain: "qb.rphilipsen.nl"
+      policy: two_factor
+      subject:
+        - "group:lldap_admin"
+    - domain: "qb.rphilipsen.nl"
+      policy: deny
     # Observability and operations interfaces. They have no
     # login of their own and show private data: metrics, logs, traces, profiles,
     # flows, and the Flux and Renovate state. Their routes use forward auth at
