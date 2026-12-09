@@ -7,3 +7,4 @@ resources:
   - ./backup.yaml
   - ./grafana.yaml
   - ./servicemonitor.yaml
+  - ./tls.yaml
