@@ -28,6 +28,11 @@ spec:
     remediation:
       retries: 3
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: registry.k8s.io/sig-storage/nfs-subdir-external-provisioner
+      # renovate: datasource=docker depName=registry.k8s.io/sig-storage/nfs-subdir-external-provisioner
+      tag: v4.0.2@sha256:63d5e04551ec8b5aae83b6f35938ca5ddc50a88d85492d9731810c31591fa4c9
     replicaCount: 1
     affinity:
       podAntiAffinity:

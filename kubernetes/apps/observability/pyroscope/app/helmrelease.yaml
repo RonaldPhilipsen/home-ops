@@ -25,6 +25,11 @@ spec:
   values:
     fullnameOverride: pyroscope
     pyroscope:
+      # The chart default has no digest, so the tag could be moved.
+      image:
+        repository: docker.io/grafana/pyroscope
+        # renovate: datasource=docker depName=docker.io/grafana/pyroscope
+        tag: 2.5.1@sha256:ffa320ec820b7d0b3c4f043d50c322172a7efad3c66a2eb3e2b3d18b9f58ecbd
       extraArgs:
         log.level: info
       # Profiles stay on the volume: one replica, no object store.

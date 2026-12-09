@@ -29,6 +29,11 @@ spec:
       strategy: rollback
       retries: 3
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: ghcr.io/controlplaneio-fluxcd/flux-operator
+      # renovate: datasource=docker depName=ghcr.io/controlplaneio-fluxcd/flux-operator
+      tag: v0.64.1@sha256:fbf840bbdfbb3224674eeb5d5d0634a552e62b86797ce60ec958d0abb630d5b8
     serviceMonitor:
       create: true
     web:

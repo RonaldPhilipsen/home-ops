@@ -15,6 +15,18 @@ spec:
       url: oci://ghcr.io/cloudnative-pg/charts/plugin-barman-cloud
   interval: 1h
   values:
+    # The chart default has no digest, so the tag could be moved.
+    sidecarImage:
+      registry: ghcr.io
+      repository: cloudnative-pg/plugin-barman-cloud-sidecar
+      # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar
+      tag: v0.16.0@sha256:c669259e20ed1e11fad821f735c396c19d929985aa05b9544b13ecc8b5a386d0
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      registry: ghcr.io
+      repository: cloudnative-pg/plugin-barman-cloud
+      # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/plugin-barman-cloud
+      tag: v0.16.0@sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882
     crds:
       create: true
     # Install the plugin in the same namespace as the CNPG operator.

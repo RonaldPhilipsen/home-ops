@@ -18,6 +18,18 @@ spec:
         digest: sha256:051d24eb21b58d0fd791269ecd5fdf2555bb783b9d5ba07bcf43134fa6c57091
       url: oci://ghcr.io/mogenius/helm-charts/renovate-operator
   values:
+    crd:
+      image:
+        registry: registry.k8s.io
+        repository: kubectl
+        # renovate: datasource=docker depName=registry.k8s.io/kubectl
+        tag: v1.37.3@sha256:82f06779a0dcd86225ffdb96c005418b9716093a39907a5ecf686d7a22e6b788
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      registry: ghcr.io
+      repository: mogenius/renovate-operator
+      # renovate: datasource=docker depName=ghcr.io/mogenius/renovate-operator
+      tag: 7.1.0@sha256:982f673c6ffe9dc82dee8b6f816c5af2163fff1f7429ed4220d0c4ec350bbfb1
     fullnameOverride: *app
 
     # Reloader reads these annotations on the Deployment, not on this

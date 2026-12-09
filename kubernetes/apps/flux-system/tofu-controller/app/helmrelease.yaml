@@ -24,10 +24,20 @@ spec:
     remediation:
       retries: 3
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: ghcr.io/flux-iac/tofu-controller
+      # renovate: datasource=docker depName=ghcr.io/flux-iac/tofu-controller
+      tag: v0.17.0@sha256:0bda307fe93e9707d66224be44fbcc0e050c6c4533f449390b9ad81ed2201331
     watchAllNamespaces: false
     awsPackage:
       install: false
     runner:
+      # The chart default has no digest, so the tag could be moved.
+      image:
+        repository: ghcr.io/flux-iac/tf-runner
+        # renovate: datasource=docker depName=ghcr.io/flux-iac/tf-runner
+        tag: v0.17.0@sha256:f355a568c4f803ee4276122f8b661382d058d7dc5cded285fd4616f824295516
       serviceAccount:
         # The runners can read only the secrets in this namespace
         namespacedRoleBindings: true

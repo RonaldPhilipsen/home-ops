@@ -15,6 +15,11 @@ spec:
         digest: sha256:1273036048cd516dfd077a27b653c15c28aba69b676ec3b081e00be90abec8a5
       url: oci://registry.k8s.io/external-dns/charts/external-dns
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: registry.k8s.io/external-dns/external-dns
+      # renovate: datasource=docker depName=registry.k8s.io/external-dns/external-dns
+      tag: v0.24.0@sha256:a80a146d2540fa138565e404f0625157271071a06093021f27ae19d8316d10f9
     fullnameOverride: *app
     # Stock external-dns image (chart 1.23.0 -> v0.23.0); the Omada provider
     # is provided by the webhook sidecar below, so no forked image is needed.

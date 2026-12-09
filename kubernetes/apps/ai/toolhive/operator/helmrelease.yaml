@@ -16,6 +16,12 @@ spec:
   interval: 30m
   values:
     operator:
+      # The chart default has no digest, so the tags could be moved. The
+      # operator starts the proxy runner and vMCP images from these values.
+      # Renovate reads them through the ToolHive rule in renovate.json5.
+      image: ghcr.io/stacklok/toolhive/operator:v0.78.1@sha256:1f5906e282a4966f0ecb5124a4c85bf0300aa65988cf50dc988af4918829c40c
+      toolhiveRunnerImage: ghcr.io/stacklok/toolhive/proxyrunner:v0.78.1@sha256:aa24860b01f89a9afe49a0b13a16c39834aa8ae4dbbf6f6a880bb9cb8e5a7844
+      vmcpImage: ghcr.io/stacklok/toolhive/vmcp:v0.78.1@sha256:3ecc5c567ef33cc5ceb25ae256fba28c8a61b6fae3239eece13f8a255cb2a2c8
       replicaCount: 1
       resources:
         requests:

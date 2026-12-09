@@ -26,6 +26,16 @@ spec:
     remediation:
       retries: 3
   values:
+    # The chart default has no digest, so the tag could be moved.
+    defaultPackageImage:
+      repository: quay.io/jetstack/trust-pkg-debian-trixie
+      # renovate: datasource=docker depName=quay.io/jetstack/trust-pkg-debian-trixie
+      tag: 20250419-deb13u1.1@sha256:477cc69ef6a026b90a6d67d4ac7114735c5f66edf1cc97e68b9da599adf231af
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: quay.io/jetstack/trust-manager
+      # renovate: datasource=docker depName=quay.io/jetstack/trust-manager
+      tag: v0.26.0@sha256:783afe31d39f122a811b96ac3aedab9f358488088df21622ae5b057b4a38b5c2
     crds:
       enabled: true
     app:

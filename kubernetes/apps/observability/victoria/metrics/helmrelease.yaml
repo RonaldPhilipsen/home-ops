@@ -119,6 +119,15 @@ spec:
     fullnameOverride: vmetrics
 
     victoria-metrics-operator:
+      configReloader:
+        image:
+          repository: victoriametrics/operator
+          # renovate: datasource=docker depName=victoriametrics/operator
+          tag: config-reloader-v0.76.0@sha256:9cd445beaa43c3e6481918562c0aaa4e81c0afc9e10e2895f120b553b3079381
+      image:
+        repository: victoriametrics/operator
+        # renovate: datasource=docker depName=victoriametrics/operator
+        tag: v0.76.0@sha256:c0655485e33b4bcac00839f4842778fa807a9344d33729684a14f26e5a1e2755
       enabled: true
       crds:
         # -- CRDs are provisioned by this chart (plain) and kept up to date
@@ -152,7 +161,7 @@ spec:
         # The operator default lags behind the Alertmanager releases
         image:
           # renovate: datasource=docker depName=prom/alertmanager
-          tag: v0.35.1
+          tag: v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
         # HTTPS only, with a certificate from the internal CA (tls.yaml). The
         # chart then builds vmalert's notifier URL with https; vmalert
         # verifies it through its SSL_CERT_FILE bundle.
@@ -197,6 +206,10 @@ spec:
       spec:
         # No RBAC and no Kubernetes API calls: no API token in the pod
         disableAutomountServiceAccountToken: true
+        image:
+          repository: victoriametrics/vmalert
+          # renovate: datasource=docker depName=victoriametrics/vmalert
+          tag: v1.158.0@sha256:1c6ba1e3f3e627f8220f5e694ee15882958c0369b14bf2affc0d5058479950f1
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # trust store = public CAs + internal CA, for HTTPS to the other
@@ -254,6 +267,10 @@ spec:
       spec:
         # No RBAC and no Kubernetes API calls: no API token in the pod
         disableAutomountServiceAccountToken: true
+        image:
+          repository: victoriametrics/victoria-metrics
+          # renovate: datasource=docker depName=victoriametrics/victoria-metrics
+          tag: v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # trust store = public CAs + internal CA, for HTTPS to the other
@@ -481,6 +498,10 @@ spec:
     internal:
       vmauth:
         spec:
+          image:
+            repository: victoriametrics/vmauth
+            # renovate: datasource=docker depName=victoriametrics/vmauth
+            tag: v1.158.0@sha256:40858d99ad669061db5ef48863f78d13e02edce45c53dcad0e4101ca8a7b3661
           # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
           disableSelfServiceScrape: true
           # trust store = public CAs + internal CA, for HTTPS to the other
@@ -511,6 +532,10 @@ spec:
     vmagent:
       enabled: true
       spec:
+        image:
+          repository: victoriametrics/vmagent
+          # renovate: datasource=docker depName=victoriametrics/vmagent
+          tag: v1.158.0@sha256:3eeb7e7607687d926a2d70379575e0e087715a61a1d779c5e808ab7ca87c69d3
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # HTTPS to vmsingle (merged over the chart's generated remote write)
@@ -560,9 +585,19 @@ spec:
           allowCrossNamespaceImport: true
 
     prometheus-node-exporter:
+      image:
+        registry: quay.io
+        repository: prometheus/node-exporter
+        # renovate: datasource=docker depName=quay.io/prometheus/node-exporter
+        tag: v1.13.1@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
       enabled: true
 
     kube-state-metrics:
+      image:
+        registry: registry.k8s.io
+        repository: kube-state-metrics/kube-state-metrics
+        # renovate: datasource=docker depName=registry.k8s.io/kube-state-metrics/kube-state-metrics
+        tag: v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b
       enabled: true
 
     kubelet:

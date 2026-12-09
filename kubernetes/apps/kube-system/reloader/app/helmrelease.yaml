@@ -22,6 +22,11 @@ spec:
     remediation:
       retries: 3
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: ghcr.io/stakater/reloader
+      # renovate: datasource=docker depName=ghcr.io/stakater/reloader
+      tag: v1.4.25@sha256:db8b1818f5da373ab85c05b30220fcae80a9ac0532052e6d68a6a5999111f18f
     fullnameOverride: reloader
     reloader:
       readOnlyRootFileSystem: true

@@ -25,7 +25,7 @@ spec:
     # The chart default lags behind the metrics-server releases
     image:
       # renovate: datasource=docker depName=registry.k8s.io/metrics-server/metrics-server
-      tag: v0.9.1
+      tag: v0.9.1@sha256:9b0ba1926e1d3089673f45461c3c1416109dea33b3ba3434048defd380df329b
     args:
       - --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname
       - --kubelet-use-node-status-port
