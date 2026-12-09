@@ -32,7 +32,10 @@ spec:
     namespace: flux-system
   targetNamespace: *namespace
   timeout: 5m
-  wait: true
+  # Check only the HelmRelease and the ClusterIssuer above. wait: true would also
+  # wait for the ExternalSecret, whose store needs onepassword-connect, which
+  # depends on this Kustomization through internal-ca.
+  wait: false
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
 apiVersion: kustomize.toolkit.fluxcd.io/v1
