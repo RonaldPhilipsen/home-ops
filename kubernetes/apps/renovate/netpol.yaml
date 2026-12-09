@@ -26,6 +26,10 @@ spec:
     # host and remote-node entities are not allowed.
     - toEntities:
         - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
     # DNS lookups through CoreDNS
     - toEndpoints:
         - matchLabels:

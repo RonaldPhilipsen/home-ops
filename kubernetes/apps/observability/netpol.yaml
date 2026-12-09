@@ -24,9 +24,39 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: renovate
   egress:
+    # The Kubernetes API server: the operators, service discovery of vmagent,
+    # kube-state-metrics, the events collector, Pyroscope and the kopiur
+    # movers. vmagent also scrapes the API server metrics here.
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # Metric ports on the nodes: etcd (2381), node-exporter (9100), the Cilium
+    # agent, operator, Envoy and Hubble (9962-9965), the kubelet with cAdvisor
+    # and probes (10250) and the controller manager (10257)
     - toEntities:
         - host
         - remote-node
+      toPorts:
+        - ports:
+            - port: "2381"
+              protocol: TCP
+            - port: "9100"
+              protocol: TCP
+            - port: "9962"
+              protocol: TCP
+            - port: "9963"
+              protocol: TCP
+            - port: "9964"
+              protocol: TCP
+            - port: "9965"
+              protocol: TCP
+            - port: "10250"
+              protocol: TCP
+            - port: "10257"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -36,8 +66,77 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+    # The pods of this namespace: the collectors, VictoriaMetrics, Grafana
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+    # Metric scrapes of the pods in the other namespaces, on the ports of the
+    # scrape targets in vmagent
+    - toEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+      toPorts:
+        - ports:
+            - port: "3370" # LINSTOR controller
+              protocol: TCP
+            - port: "3903" # Garage
+              protocol: TCP
+            - port: "4000" # Blocky
+              protocol: TCP
+            - port: "5000" # Zot
+              protocol: TCP
+            - port: "7979" # external-dns
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "8081"
+              protocol: TCP
+            - port: "8082" # Immich
+              protocol: TCP
+            - port: "8443" # continuwuity
+              protocol: TCP
+            - port: "8888" # VerneMQ
+              protocol: TCP
+            - port: "9090"
+              protocol: TCP
+            - port: "9153" # CoreDNS
+              protocol: TCP
+            - port: "9187" # CNPG instances
+              protocol: TCP
+            - port: "9402" # cert-manager
+              protocol: TCP
+            - port: "9942" # LINSTOR satellites
+              protocol: TCP
+            - port: "10250" # metrics-server
+              protocol: TCP
+            - port: "10258" # descheduler
+              protocol: TCP
+    # Grafana's OIDC calls to auth.rphilipsen.nl. Its LB IP resolves
+    # in-cluster to the external gateway, and Cilium checks the traffic
+    # against the gateway and against Authelia.
     - toEntities:
-        - cluster
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:app.kubernetes.io/name: external
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: security
+            k8s:app.kubernetes.io/name: authelia
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
     - toEntities:
         - world
       toPorts:

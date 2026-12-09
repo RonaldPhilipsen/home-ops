@@ -47,9 +47,15 @@ spec:
               protocol: TCP
 
   egress:
+    # The Kubernetes API server, for the CNPG operator, instances and poolers,
+    # the Barman Cloud plugin and VerneMQ peer discovery. No other port on the
+    # nodes.
     - toEntities:
-        - host
-        - remote-node
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: database

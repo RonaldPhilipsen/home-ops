@@ -22,9 +22,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: observability
 
   egress:
-    - toEntities:
-        - host
-        - remote-node
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -123,3 +120,41 @@ spec:
         - ports:
             - port: "563"
               protocol: TCP
+---
+# The kopiur backup jobs (service account kopiur-mover) report their status
+# through the Kubernetes API, on port 6443 only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-apiserver-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: io.cilium.k8s.policy.serviceaccount
+        operator: In
+        values:
+          - kopiur-mover
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+# The apps do not mount a service account token and never call the Kubernetes
+# API. Deny rules win over the allow rules above.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-apiserver-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: io.cilium.k8s.policy.serviceaccount
+        operator: NotIn
+        values:
+          - kopiur-mover
+  egressDeny:
+    - toEntities:
+        - kube-apiserver

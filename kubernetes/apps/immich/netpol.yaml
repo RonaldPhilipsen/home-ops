@@ -27,9 +27,6 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: default
   egress:
-    - toEntities:
-        - host
-        - remote-node
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -85,3 +82,15 @@ spec:
         - ports:
             - port: "3900"
               protocol: TCP
+---
+# Immich does not mount a service account token and never calls the
+# Kubernetes API. Deny rules win over the allow rules above.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-apiserver-egress
+spec:
+  endpointSelector: {}
+  egressDeny:
+    - toEntities:
+        - kube-apiserver

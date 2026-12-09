@@ -29,9 +29,6 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
   egress:
-    - toEntities:
-        - host
-        - remote-node
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -58,3 +55,15 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+---
+# The game servers do not call the Kubernetes API. Deny rules win over the
+# allow rules above.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-apiserver-egress
+spec:
+  endpointSelector: {}
+  egressDeny:
+    - toEntities:
+        - kube-apiserver

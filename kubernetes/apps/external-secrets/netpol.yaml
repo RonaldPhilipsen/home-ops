@@ -24,10 +24,13 @@ spec:
             k8s:io.kubernetes.pod.namespace: observability
 
   egress:
+    # The Kubernetes API server only. No other port on the nodes.
     - toEntities:
-        - host
-        - remote-node
         - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: external-secrets
@@ -49,6 +52,8 @@ spec:
 ---
 # The Connect pod keeps the namespace egress rules, but only the External
 # Secrets controller may call its API; the kubelet (host) reaches it for probes.
+# Connect does not mount a service account token and never calls the
+# Kubernetes API, so that is denied.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -69,10 +74,6 @@ spec:
             - port: "8443"
               protocol: TCP
   egress:
-    - toEntities:
-        - host
-        - remote-node
-        - kube-apiserver
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: external-secrets
@@ -91,3 +92,6 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+  egressDeny:
+    - toEntities:
+        - kube-apiserver

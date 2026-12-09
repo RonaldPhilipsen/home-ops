@@ -25,12 +25,31 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
   egress:
-    # API server, kubelets (metrics-server), Cilium agents (Hubble relay),
-    # and the DNS forwarder of the node (CoreDNS)
+    # The Kubernetes API server, for CoreDNS, metrics-server, the Hubble UI,
+    # the descheduler, Reloader, Spegel, the NFS provisioner and the device
+    # plugins
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # The ports of the nodes that the pods use: the Talos DNS forwarder
+    # (CoreDNS upstream), the Hubble server in each Cilium agent (Hubble
+    # relay) and the kubelets (metrics-server)
     - toEntities:
         - host
         - remote-node
-        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+            - port: "4244"
+              protocol: TCP
+            - port: "10250"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
