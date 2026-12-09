@@ -1,7 +1,8 @@
 ---
 # trust-manager copies the internal CA certificate (kubernetes/apps/
 # cert-manager/internal-ca) as a ConfigMap into the namespaces, where
-# BackendTLSPolicy (gateway -> backend HTTPS) and clients reference it.
+# BackendTLSPolicy (gateway -> backend HTTPS) and clients reference it. It
+# also builds the Postgres CA bundles (kubernetes/apps/cert-manager/postgres-ca).
 # yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -30,3 +31,12 @@ spec:
     app:
       trust:
         namespace: cert-manager
+    # CNPG reads its client CA only from a Secret, so the Bundle
+    # postgres-client-ca (kubernetes/apps/cert-manager/postgres-ca) targets a
+    # Secret. trust-manager may write (patch, delete) only Secrets with this
+    # name. Note: with any authorized name, the chart also gives trust-manager
+    # read access (get, list, watch) to all Secrets in the cluster.
+    secretTargets:
+      enabled: true
+      authorizedSecrets:
+        - postgres-client-ca

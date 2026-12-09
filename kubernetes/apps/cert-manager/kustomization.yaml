@@ -8,6 +8,8 @@ components:
 resources:
   - ./namespace.yaml
   - ./netpol.yaml
+  - ./spire-bundle-publisher.yaml
   - ./cert-manager/ks.yaml
   - ./trust-manager/ks.yaml
   - ./internal-ca/ks.yaml
+  - ./postgres-ca/ks.yaml

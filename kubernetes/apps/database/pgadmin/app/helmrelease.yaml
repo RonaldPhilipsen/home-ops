@@ -47,30 +47,30 @@ spec:
                       # SVID files of bridge-postgres (each spiffe-helper writes its own)
                       - name: svid-postgres
                         emptyDir: {}
-                      # server CA of its cluster (cert only, never the CA key)
+                      # CNPG server CA bundle (trust-manager Bundle postgres-server-ca)
                       - name: ca-postgres
-                        secret:
-                          secretName: postgres-ca
+                        configMap:
+                          name: postgres-server-ca
                           items:
                             - key: ca.crt
                               path: ca.crt
                       # SVID files of bridge-immich (each spiffe-helper writes its own)
                       - name: svid-immich
                         emptyDir: {}
-                      # server CA of its cluster (cert only, never the CA key)
+                      # CNPG server CA bundle (trust-manager Bundle postgres-server-ca)
                       - name: ca-immich
-                        secret:
-                          secretName: immich-postgres-ca
+                        configMap:
+                          name: postgres-server-ca
                           items:
                             - key: ca.crt
                               path: ca.crt
                       # SVID files of bridge-memini (each spiffe-helper writes its own)
                       - name: svid-memini
                         emptyDir: {}
-                      # server CA of its cluster (cert only, never the CA key)
+                      # CNPG server CA bundle (trust-manager Bundle postgres-server-ca)
                       - name: ca-memini
-                        secret:
-                          secretName: pg-memini-server-ca
+                        configMap:
+                          name: postgres-server-ca
                           items:
                             - key: ca.crt
                               path: ca.crt

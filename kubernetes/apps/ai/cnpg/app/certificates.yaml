@@ -1,0 +1,64 @@
+---
+# TLS certificates of the CNPG cluster pg-memini, issued by cert-manager instead of
+# CNPG, so CNPG needs no CA key (see kubernetes/apps/cert-manager/postgres-ca).
+# Server certificate: same names as the one CNPG generates. Clients verify it
+# with ConfigMap postgres-server-ca (trust-manager), which holds the internal
+# CA. CNPG reloads Postgres when cert-manager renews it.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pg-memini-server-tls
+spec:
+  secretName: pg-memini-server-tls
+  commonName: pg-memini-rw
+  dnsNames:
+    - pg-memini-rw
+    - pg-memini-rw.ai
+    - pg-memini-rw.ai.svc
+    - pg-memini-rw.ai.svc.cluster.local
+    - pg-memini-r
+    - pg-memini-r.ai
+    - pg-memini-r.ai.svc
+    - pg-memini-r.ai.svc.cluster.local
+    - pg-memini-ro
+    - pg-memini-ro.ai
+    - pg-memini-ro.ai.svc
+    - pg-memini-ro.ai.svc.cluster.local
+  usages:
+    - server auth
+    - digital signature
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
+---
+# Client certificate of the replicas (user streaming_replica), trusted
+# through Secret postgres-client-ca (clientCASecret).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pg-memini-replication-tls
+spec:
+  secretName: pg-memini-replication-tls
+  commonName: streaming_replica
+  usages:
+    - client auth
+    - digital signature
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: postgres-client-ca

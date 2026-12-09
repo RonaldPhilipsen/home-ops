@@ -45,11 +45,10 @@ spec:
                       # SVID files written by spiffe-helper, read by the bridge
                       - name: svid
                         emptyDir: {}
-                      # pg-memini server CA: same namespace, so mount the
-                      # cluster CA secret directly, but only its ca.crt
+                      # CNPG server CA bundle (trust-manager Bundle postgres-server-ca)
                       - name: cnpg-ca
-                        secret:
-                          secretName: pg-memini-ca
+                        configMap:
+                          name: postgres-server-ca
                           items:
                             - key: ca.crt
                               path: ca.crt

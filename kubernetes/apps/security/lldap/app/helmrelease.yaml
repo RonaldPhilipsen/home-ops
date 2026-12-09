@@ -49,10 +49,10 @@ spec:
                       # SVID files written by spiffe-helper, read by the bridge
                       - name: svid
                         emptyDir: {}
-                      # CNPG server CA (published by the spire-ca-bridge CronJob)
+                      # CNPG server CA bundle (trust-manager Bundle postgres-server-ca)
                       - name: cnpg-ca
-                        secret:
-                          secretName: cnpg-server-ca
+                        configMap:
+                          name: postgres-server-ca
                     initContainers:
                       - name: db-bridge
                         volumeMounts:

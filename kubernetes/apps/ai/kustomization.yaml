@@ -9,6 +9,7 @@ resources:
   - ./namespace.yaml
   - ./netpol.yaml
   - ./ca-bridge-rbac.yaml
+  - ./spire-bundle-publisher.yaml
   - ./cnpg/ks.yaml
   - ./hermes-webui/ks.yaml
   - ./turnstone/ks.yaml
