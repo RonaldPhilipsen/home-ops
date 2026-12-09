@@ -33,7 +33,9 @@ spec:
             - port: "443"
               protocol: TCP
 ---
-# The controller calls the Kubernetes API to scale the runners.
+# The controller calls the Kubernetes API to scale the runners. ARC runs the
+# listeners of all scale sets in this namespace too, and they patch the
+# EphemeralRunnerSets in the arc-* namespaces.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -45,6 +47,7 @@ spec:
         operator: In
         values:
           - controller-manager
+          - runner-scale-set-listener
   egress:
     - toEntities:
         - kube-apiserver
