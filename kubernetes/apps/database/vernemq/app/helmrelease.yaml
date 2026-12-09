@@ -49,7 +49,7 @@ spec:
                 matchLabels:
                   app.kubernetes.io/name: vernemq
         annotations:
-          secret.reloader.stakater.com/reload: vernemq-secret,vernemq-victron-secret,vernemq-tls
+          secret.reloader.stakater.com/reload: vernemq-secret,vernemq-victron-secret,vernemq-tls,vernemq-internal-tls
 
         containers:
           app:
@@ -83,6 +83,14 @@ spec:
               # the default 5 seconds for the TLS handshake. VerneMQ then
               # resets the connection before the client answers.
               DOCKER_VERNEMQ_LISTENER__SSL__TLS_HANDSHAKE_TIMEOUT: "30000"
+              # HTTPS for the status page behind the gateway on 8889, with
+              # the internal CA certificate (tls.yaml). The same HTTP modules
+              # as 8888; 8888 stays for the probes and the metrics scrape.
+              DOCKER_VERNEMQ_LISTENER__HTTPS__DEFAULT: "0.0.0.0:8889"
+              DOCKER_VERNEMQ_LISTENER__HTTPS__CERTFILE: /internal-tls/tls.crt
+              DOCKER_VERNEMQ_LISTENER__HTTPS__KEYFILE: /internal-tls/tls.key
+              # VerneMQ refuses to start an HTTPS listener without a CA file
+              DOCKER_VERNEMQ_LISTENER__HTTPS__CAFILE: /internal-tls/ca.crt
             envFrom:
               - secretRef:
                   name: vernemq-secret
@@ -146,6 +154,8 @@ spec:
             port: 8443
           api:
             port: 8888
+          api-https:
+            port: 8889
         trafficDistribution: PreferSameNode
       headless:
         controller: vernemq
@@ -179,7 +189,7 @@ spec:
                   value: /status.json
             backendRefs: &backendRefs
               - identifier: app
-                port: 8888
+                port: 8889
           - matches:
               - path:
                   type: PathPrefix
@@ -218,6 +228,14 @@ spec:
           vernemq:
             app:
               - path: /tls
+                readOnly: true
+      internal-tls:
+        type: secret
+        name: vernemq-internal-tls
+        advancedMounts:
+          vernemq:
+            app:
+              - path: /internal-tls
                 readOnly: true
       acl:
         type: secret

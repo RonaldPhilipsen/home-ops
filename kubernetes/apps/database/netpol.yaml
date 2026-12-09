@@ -107,6 +107,13 @@ spec:
               protocol: TCP
             - port: "8443"
               protocol: TCP
+    # The internal gateway to the HTTPS status listener (vernemq/app/tls.yaml)
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8889"
+              protocol: TCP
 
 ---
 # The internal gateway's postgres listener (TCPRoute postgres ->
