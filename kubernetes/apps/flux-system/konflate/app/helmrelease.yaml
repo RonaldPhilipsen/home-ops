@@ -38,8 +38,12 @@ spec:
       annotations:
         reloader.stakater.com/auto: "true"
       parentRefs:
+        # Only the HTTPS listener. Without a sectionName the route also
+        # attaches to the plain HTTP listeners and is served unencrypted
+        # there instead of being redirected to HTTPS.
         - name: external
           namespace: kube-system
+          sectionName: https
       hostnames:
         - "{{ .Release.Name }}.rphilipsen.nl"
     monitoring:
