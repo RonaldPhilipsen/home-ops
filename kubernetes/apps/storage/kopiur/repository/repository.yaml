@@ -1,3 +1,8 @@
+---
+# The old shared repository. Every app now writes to its own Repository
+# (kubernetes/components/kopiur/base/repository.yaml). Old snapshots stay
+# here and the app policies prune them through normal retention; the
+# deletions run in the storage namespace.
 apiVersion: kopiur.home-operations.com/v1alpha1
 kind: ClusterRepository
 metadata:
@@ -15,17 +20,10 @@ spec:
       name: kopiur-repository-secret
       namespace: storage
       key: KOPIA_PASSWORD
+  # No app backs up here any more: each app has its own Repository. This
+  # shared repository stays for the old snapshots until they age out.
   allowedNamespaces:
     list:
-      - actions-runner-system
-      - ai
-      - default
-      - home-automation
-      - jellyfin
-      - media
-      - observability
-      - security
-      - spiffe
       - storage
   moverDefaults:
     podSecurityContext:
