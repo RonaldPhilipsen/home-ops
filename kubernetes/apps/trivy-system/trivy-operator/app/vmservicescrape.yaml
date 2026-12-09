@@ -16,3 +16,11 @@ spec:
       interval: 1m
       # The labels of the reports name the scanned workload, not the operator
       honorLabels: true
+      # One series for each finding: more than the default 16 MiB
+      max_scrape_size: 64MiB
+      # The alerts use only the Critical and High vulnerabilities (see
+      # prometheusrule.yaml); the other severities are most of the series
+      metricRelabelConfigs:
+        - sourceLabels: [__name__, severity]
+          regex: trivy_vulnerability_id;(Low|Medium|Unknown)
+          action: drop

@@ -1,5 +1,5 @@
 ---
-# Scans the cluster: vulnerabilities, SBOMs and exposed secrets in the images,
+# Scans the cluster: vulnerabilities and exposed secrets in the images,
 # the configuration of workloads, RBAC, the nodes, and compliance reports.
 # The reports are custom resources, and their counts are metrics.
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
@@ -10,13 +10,13 @@ metadata:
 spec:
   interval: 1h
   chart:
-    kind: OCIRepository
     spec:
-      interval: 5m
-      ref:
-        tag: 0.32.1
-        digest: sha256:39caa565eaac9388bf5d86b9853e7535ae41703b4068475ea553c3e97754c06f
-      url: oci://ghcr.io/aquasecurity/helm-charts/trivy-operator
+      chart: trivy-operator
+      version: 0.39.0
+      sourceRef:
+        kind: HelmRepository
+        name: aquasecurity
+      interval: 1h
   maxHistory: 2
   install:
     crds: CreateReplace
@@ -37,8 +37,11 @@ spec:
       builtInTrivyServer: true
       scanJobsConcurrentLimit: 3
       vulnerabilityScannerEnabled: true
-      sbomGenerationEnabled: true
-      clusterSbomCacheEnabled: true
+      # No SBOM reports: the operator keeps every report in memory, and the
+      # SBOMs were 240 MiB of JSON, more than the vulnerability reports.
+      # With them the operator was OOMKilled at start.
+      sbomGenerationEnabled: false
+      clusterSbomCacheEnabled: false
       exposedSecretScannerEnabled: true
       configAuditScannerEnabled: true
       rbacAssessmentScannerEnabled: true
@@ -116,12 +119,14 @@ spec:
       registry: image-cache.rphilipsen.nl
       repository: mirror.gcr.io/aquasec/trivy-checks
 
+    # The operator caches all reports; the vulnerability reports alone are
+    # about 100 MiB of JSON
     resources:
       requests:
         cpu: 20m
-        memory: 256Mi
+        memory: 512Mi
       limits:
-        memory: 1Gi
+        memory: 2Gi
     podSecurityContext:
       runAsNonRoot: true
       seccompProfile: { type: RuntimeDefault }
