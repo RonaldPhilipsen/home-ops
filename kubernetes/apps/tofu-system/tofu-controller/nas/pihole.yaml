@@ -5,9 +5,7 @@ kind: Terraform
 metadata:
   name: pihole
 spec:
-  # No approval during the move to tofu-system. The controller makes a plan
-  # and waits. Set this back to auto after a plan without changes.
-  # approvePlan: auto
+  approvePlan: auto
   storeReadablePlan: human
   interval: 1h
   retryInterval: 15m
