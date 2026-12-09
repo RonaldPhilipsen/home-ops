@@ -119,7 +119,7 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: actions-runner-system
+            k8s:io.kubernetes.pod.namespace: arc-home-ops
             app.kubernetes.io/name: home-ops-runner
             app.kubernetes.io/component: runner
         # The scan jobs of trivy-operator, through the image-cache route
