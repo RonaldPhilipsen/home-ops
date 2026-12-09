@@ -75,4 +75,4 @@ spec:
   instanceSelector:
     matchLabels:
       grafana.internal/instance: grafana
-  url: https://forgejo.ellis.link/continuwuation/continuwuity/raw/branch/main/docs/public/guides/grafana-dashboard.json
+  url: https://forgejo.ellis.link/continuwuation/continuwuity/raw/commit/8d1e8416f9a479b96e445a4e69ccf06947a13072/docs/public/guides/grafana-dashboard.json
