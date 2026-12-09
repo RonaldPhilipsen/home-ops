@@ -1,8 +1,13 @@
 ---
-# Publishes LAN addresses in the public zone, for names that must resolve when
-# Pi-hole is down. It is separate from cloudflare-dns, which sends all its names
-# through the Cloudflare proxy, and the proxy does not accept private addresses.
-# It reads only DNSEndpoints with the label below.
+# Publishes DNS-only (not proxied) records in the public zone:
+# - LAN addresses for names that must resolve when Pi-hole is down
+#   (external-dns-omada/app/dnsendpoint-nas.yaml)
+# - the WAN address of the house and the names that follow it (home, mc, vpn;
+#   wan-dns/app/dnsendpoint.yaml)
+# It is separate from cloudflare-dns, which sends all its names through the
+# Cloudflare proxy, and the proxy does not accept private addresses or the
+# Minecraft and WireGuard ports. It reads only DNSEndpoints with the label
+# below, so a DNSEndpoint without it never reaches the public zone.
 # yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -42,7 +47,7 @@ spec:
     policy: sync
     sources: ["crd"]
     labelFilter: dns.rphilipsen.nl/public=true
-    managedRecordTypes: ["A"]
+    managedRecordTypes: ["A", "CNAME"]
     txtPrefix: "k8s-%{record_type}."
     txtOwnerId: private
     domainFilters: ["rphilipsen.nl"]

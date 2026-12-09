@@ -4,8 +4,8 @@
 # source publishes them to the Omada DNS server. The TCP/UDP routes themselves
 # are opted out of external-dns (controller: none) because a gateway `target`
 # annotation would turn these into CNAMEs to the Cloudflare Tunnel, which is
-# HTTPS-only. Public `mc.rphilipsen.nl` stays a manual (unowned) CNAME to
-# home.rphilipsen.nl in the Cloudflare zone.
+# HTTPS-only. Public `mc.rphilipsen.nl` is a CNAME to home.rphilipsen.nl (the
+# WAN address, port-forwarded to the gateway) in the wan-dns app.
 ---
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
