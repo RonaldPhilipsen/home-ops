@@ -47,6 +47,8 @@ spec:
   dependsOn:
     - name: cert-manager
       namespace: cert-manager
+    - name: approver-policy-policies
+      namespace: cert-manager
   healthCheckExprs:
     - apiVersion: cert-manager.io/v1
       kind: Certificate

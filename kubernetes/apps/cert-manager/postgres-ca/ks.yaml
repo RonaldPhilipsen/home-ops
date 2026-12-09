@@ -13,6 +13,7 @@ spec:
     - name: cert-manager
     - name: trust-manager
     - name: internal-ca
+    - name: approver-policy-policies
   healthChecks:
     - apiVersion: cert-manager.io/v1
       kind: ClusterIssuer
