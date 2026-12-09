@@ -42,3 +42,13 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # The scan jobs download the images from Zot in the cluster. Its
+    # LoadBalancer address leads straight to the pod.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            app.kubernetes.io/name: zot
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
