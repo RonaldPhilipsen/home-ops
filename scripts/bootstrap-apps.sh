@@ -55,21 +55,35 @@ function apply_namespaces() {
 
 # 1Password Connect secret to be applied before the helmfile charts are installed.
 # External Secrets creates every other secret from 1Password through Connect.
+# The item 1pwconnect is in the vault Kubernetes-admin. The script also looks
+# in the vault Kubernetes, for the time before the item moved.
 function apply_onepassword_secret() {
     log debug "Applying 1Password Connect secret"
 
     local -r namespace="external-secrets"
     local -r name="onepassword-connect-secret"
-    local -r item="op://Kubernetes/1pwconnect"
+    local item=""
 
     if kubectl --namespace "${namespace}" get secret "${name}" &>/dev/null; then
         log info "Secret resource exists, skipping" "resource=${name}"
         return
     fi
 
-    if ! op read --no-newline "${item}/credentials" >/dev/null || ! op read --no-newline "${item}/token" >/dev/null; then
-        log error "Failed to read 1Password Connect credentials" "item=${item}"
+    for vault in Kubernetes-admin Kubernetes; do
+        if op item get 1pwconnect --vault "${vault}" --format json &>/dev/null; then
+            item="op://${vault}/1pwconnect"
+            break
+        fi
+    done
+    if [[ -z "${item}" ]]; then
+        log error "Failed to find the 1Password Connect item" "item=1pwconnect"
     fi
+
+    for field in credentials token admin_token; do
+        if ! op read --no-newline "${item}/${field}" >/dev/null; then
+            log error "Failed to read 1Password Connect field" "item=${item}" "field=${field}"
+        fi
+    done
 
     # The values go from op to kubectl through file descriptors, so they do
     # not appear in the process list or the shell history. Disaster-recovery.md
@@ -77,6 +91,7 @@ function apply_onepassword_secret() {
     if kubectl --namespace "${namespace}" create secret generic "${name}" \
         --from-file=1pw_credentials_json=<(op read --no-newline "${item}/credentials") \
         --from-file=token=<(op read --no-newline "${item}/token") \
+        --from-file=admin_token=<(op read --no-newline "${item}/admin_token") \
         --dry-run=client --output=yaml \
         | kubectl apply --server-side --filename - &>/dev/null;
     then

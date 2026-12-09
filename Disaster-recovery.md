@@ -254,12 +254,14 @@ chmod 600 talos/talsecret.yaml
 
 External Secrets reads every other secret from 1Password through 1Password Connect. Connect needs the Secret `onepassword-connect-secret` in the namespace `external-secrets`, and only that Secret is not created by Flux. `scripts/bootstrap-apps.sh` creates it from the 1Password item `1pwconnect` in the vault `Kubernetes`. If the Secret is lost on a running cluster, create it by hand.
 
+The item has three fields. `credentials` is the `1password-credentials.json` of the Connect server. `token` is the access token for the vault `Kubernetes` only, for the store `onepassword-connect`. `admin_token` is the access token for the vaults `Kubernetes-admin` and `Kubernetes`, for the store `onepassword-connect-admin`.
+
 Do not keep a copy of this Secret in a file on disk. 1Password is the only copy.
 
 1. Sign in to the 1Password CLI on your workstation, and make sure that you can read the item:
 
     ```sh
-    op item get 1pwconnect --vault Kubernetes --fields label=credentials,label=token --format json >/dev/null && echo ok
+    op item get 1pwconnect --vault Kubernetes --fields label=credentials,label=token,label=admin_token --format json >/dev/null && echo ok
     ```
 
 2. Create the Secret. The values go from `op` to `kubectl` through standard input, so they do not appear in the shell history or in the process list:
@@ -268,6 +270,7 @@ Do not keep a copy of this Secret in a file on disk. 1Password is the only copy.
     kubectl --namespace external-secrets create secret generic onepassword-connect-secret \
         --from-file=1pw_credentials_json=<(op read --no-newline op://Kubernetes/1pwconnect/credentials) \
         --from-file=token=<(op read --no-newline op://Kubernetes/1pwconnect/token) \
+        --from-file=admin_token=<(op read --no-newline op://Kubernetes/1pwconnect/admin_token) \
         --dry-run=client --output=yaml \
         | kubectl apply --server-side --filename -
     ```
@@ -280,13 +283,13 @@ Do not keep a copy of this Secret in a file on disk. 1Password is the only copy.
     kubectl --namespace external-secrets rollout restart deployment onepassword-connect
     ```
 
-4. Make sure that the store is ready. The `READY` column must show `True`:
+4. Make sure that the stores are ready. The `READY` column must show `True` for both:
 
     ```sh
-    kubectl get clustersecretstore onepassword-connect
+    kubectl get clustersecretstore onepassword-connect onepassword-connect-admin
     ```
 
-If you replace the Connect server in 1Password, put the new `1password-credentials.json` content in the field `credentials` and the new access token in the field `token` of the item `1pwconnect`. Then do steps 2 to 4.
+If you replace the Connect server in 1Password, put the new `1password-credentials.json` content in the field `credentials` of the item `1pwconnect`. Give the new server access to both vaults, and make two new tokens: one for the vault `Kubernetes` in the field `token`, and one for the vaults `Kubernetes-admin` and `Kubernetes` in the field `admin_token`. Then do steps 2 to 4.
 
 ### Restore Garage
 
