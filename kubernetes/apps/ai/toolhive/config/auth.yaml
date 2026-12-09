@@ -1,0 +1,123 @@
+---
+# Login for the vMCP (ai-mcp). The vMCP runs its own OAuth server
+# (authServerConfig in virtualmcpserver.yaml): MCP clients register with it,
+# and it sends the user to Authelia to log in. The values below are generated
+# in-cluster once (refreshInterval "0"), so they are not in git or 1Password.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/generators.external-secrets.io/password_v1alpha1.json
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: toolhive
+spec:
+  length: 64
+  digits: 16
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+# Client secret of the Authelia client toolhive. Authelia reads this secret
+# through its toolhive-ai SecretStore, which the Role below allows.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: toolhive-oidc
+spec:
+  refreshInterval: "0"
+  target:
+    name: toolhive-oidc
+    template:
+      engineVersion: v2
+      data:
+        TOOLHIVE_OIDC_CLIENT_SECRET: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: toolhive
+---
+# HMAC secret of the vMCP OAuth server. It signs authorization codes and
+# refresh tokens. Without it, every restart makes them invalid.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: toolhive-authserver-hmac
+spec:
+  refreshInterval: "0"
+  target:
+    name: toolhive-authserver-hmac
+    template:
+      engineVersion: v2
+      data:
+        hmac: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: toolhive
+---
+# Signing key of the vMCP OAuth server (ECDSA P-256, PKCS#8, which ToolHive
+# accepts). Only tls.key is used. rotationPolicy Never keeps the key when
+# cert-manager renews the certificate, so issued tokens stay valid.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: toolhive-authserver-signing
+spec:
+  secretName: toolhive-authserver-signing
+  commonName: toolhive-authserver-signing
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    encoding: PKCS8
+    rotationPolicy: Never
+  issuerRef:
+    kind: ClusterIssuer
+    name: internal-selfsigned
+---
+# Lets Authelia's SecretStore toolhive-ai (namespace security) read the one
+# client secret for its client list.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/role.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: authelia-toolhive-oidc-reader
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["toolhive-oidc"]
+    verbs: ["get"]
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/rolebinding.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: authelia-toolhive-oidc-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: authelia-toolhive-oidc-reader
+subjects:
+  - kind: ServiceAccount
+    name: authelia-secret-reader
+    namespace: security
+---
+# The vMCP checks incoming tokens against its own OAuth server. The issuer is
+# the same as authServerConfig.issuer. toolhive.rphilipsen.nl resolves
+# in-cluster to the internal gateway, a private address.
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpoidcconfig_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPOIDCConfig
+metadata:
+  name: ai-mcp
+spec:
+  type: inline
+  inline:
+    issuer: https://toolhive.rphilipsen.nl
+    jwksAllowPrivateIP: true
+    protectedResourceAllowPrivateIP: true

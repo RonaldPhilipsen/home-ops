@@ -21,7 +21,44 @@ spec:
   telemetryConfigRef:
     name: shared-otel
     serviceName: vmcp
+  # The vMCP is its own OAuth server for MCP clients (Claude Code registers
+  # itself, RFC 7591). Users log in at Authelia (client toolhive, group
+  # lldap_admin only). The keys are in auth.yaml. Storage is in memory, so
+  # after a restart of the pod, clients must log in again.
+  authServerConfig:
+    issuer: https://toolhive.rphilipsen.nl
+    signingKeySecretRefs:
+      - name: toolhive-authserver-signing
+        key: tls.key
+    hmacSecretRefs:
+      - name: toolhive-authserver-hmac
+        key: hmac
+    upstreamProviders:
+      - name: authelia
+        type: oidc
+        oidcConfig:
+          issuerUrl: https://auth.rphilipsen.nl
+          clientId: toolhive
+          clientSecretRef:
+            name: toolhive-oidc
+            key: TOOLHIVE_OIDC_CLIENT_SECRET
+          # The default is {resourceUrl}/oauth/callback, which is under /mcp
+          redirectUri: https://toolhive.rphilipsen.nl/oauth/callback
+          scopes:
+            - openid
+            - offline_access
+            - profile
+            - email
+            - groups
+          # auth.rphilipsen.nl resolves in-cluster to the external gateway,
+          # a private address
+          allowPrivateIPs: true
   incomingAuth:
-    type: anonymous
+    type: oidc
+    oidcConfigRef:
+      name: ai-mcp
+      # The OAuth server sets aud to resourceUrl, so both must be the same
+      audience: &resource https://toolhive.rphilipsen.nl/mcp
+      resourceUrl: *resource
   outgoingAuth:
     source: discovered
