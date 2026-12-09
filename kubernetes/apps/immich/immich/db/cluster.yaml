@@ -45,9 +45,16 @@ spec:
           name: cloudnative-pg-secret
           key: AWS_REGION
   certificates:
-    # Combined immich-postgres CA + SPIRE CA (kept current by the spire-ca-bridge
-    # CronJob in kubernetes/apps/database/cloudnative-pg/cluster/ca-bridge.yaml)
-    clientCASecret: immich-postgres-spiffe-client-ca
+    # All from cert-manager and trust-manager, so CNPG holds no CA key that
+    # it would have to share (kubernetes/apps/cert-manager/postgres-ca):
+    # server certificate from the internal CA; its secret's ca.crt is the
+    # server CA. Client CA = postgres client CA + SPIRE CAs (app SVIDs);
+    # CNPG needs no client CA key because the replication certificate is
+    # given too.
+    serverTLSSecret: immich-postgres-server-tls
+    serverCASecret: immich-postgres-server-tls
+    clientCASecret: postgres-client-ca
+    replicationTLSSecret: immich-postgres-replication-tls
   postgresql:
     # Image-volume extensions (PostgreSQL 18+): CNPG mounts each image at
     # /extensions/<name> and adds lib/ and share/ to the search paths.
