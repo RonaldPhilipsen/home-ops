@@ -9,21 +9,26 @@ metadata_auto_snapshot_interval = "6h"
 replication_factor = 3
 compression_level = 2
 
+# RPC is the only port that other hosts use: the two Garage pods in the cluster.
+# The rpc_secret authenticates and encrypts it.
 rpc_bind_addr = "[::]:3901"
 rpc_public_addr = "172.16.20.7:3901"
 rpc_secret = "__RPC_SECRET__"
 
+# S3, the web endpoint and the admin API listen only on localhost. The cluster
+# uses its own Garage service, and nginx serves the admin API with TLS as
+# garage.rphilipsen.nl.
 [s3_api]
 s3_region = "us-east-1"
-api_bind_addr = "[::]:3900"
+api_bind_addr = "127.0.0.1:3900"
 root_domain = ".s3.rphilipsen.nl"
 
 [s3_web]
-bind_addr = "[::]:3902"
+bind_addr = "127.0.0.1:3902"
 root_domain = ".garage.rphilipsen.nl"
 add_host_to_metrics = true
 
 [admin]
-api_bind_addr = "[::]:3903"
+api_bind_addr = "127.0.0.1:3903"
 admin_token = "__ADMIN_TOKEN__"
 metrics_token = "__METRICS_TOKEN__"
