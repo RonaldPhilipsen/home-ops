@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./rbac.yaml
   - ./internal-ca.yaml
+  - ./intermediate-ca.yaml
   - ./letsencrypt-production.yaml
   - ./postgres.yaml
   - ./self-signed.yaml

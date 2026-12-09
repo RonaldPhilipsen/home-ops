@@ -1,0 +1,74 @@
+---
+# The root CAs sign only their intermediate CA. For each root issuer, only
+# the one intermediate Certificate in cert-manager may get a certificate:
+# the request name, common name and organization are fixed, and it must be a
+# CA with only the CA usages. At most 1 year, ECDSA key.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policy.cert-manager.io/certificaterequestpolicy_v1alpha1.json
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: internal-root-ca
+spec:
+  allowed:
+    commonName:
+      required: true
+      value: rphilipsen.nl internal intermediate CA
+      validations:
+        - rule: cr.name.matches('^internal-intermediate-ca-[0-9]+$')
+          message: only the internal-intermediate-ca Certificate may use the root CA
+    subject:
+      organizations:
+        required: true
+        values: ["rphilipsen"]
+    isCA: true
+    usages:
+      - cert sign
+      - crl sign
+      - digital signature
+  constraints:
+    maxDuration: 8760h
+    privateKey:
+      algorithm: ECDSA
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: ClusterIssuer
+      name: internal-root-ca
+    namespace:
+      matchNames:
+        - cert-manager
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policy.cert-manager.io/certificaterequestpolicy_v1alpha1.json
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: postgres-client-root-ca
+spec:
+  allowed:
+    commonName:
+      required: true
+      value: rphilipsen.nl postgres client intermediate CA
+      validations:
+        - rule: cr.name.matches('^postgres-client-intermediate-ca-[0-9]+$')
+          message: only the postgres-client-intermediate-ca Certificate may use the root CA
+    subject:
+      organizations:
+        required: true
+        values: ["rphilipsen"]
+    isCA: true
+    usages:
+      - cert sign
+      - crl sign
+      - digital signature
+  constraints:
+    maxDuration: 8760h
+    privateKey:
+      algorithm: ECDSA
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: ClusterIssuer
+      name: postgres-client-root-ca
+    namespace:
+      matchNames:
+        - cert-manager
