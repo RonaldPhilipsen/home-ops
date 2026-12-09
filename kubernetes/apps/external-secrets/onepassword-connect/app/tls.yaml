@@ -1,0 +1,25 @@
+---
+# Server certificate for the Connect API (HTTPS on 8443), issued by the
+# internal CA. External Secrets trusts the CA through ConfigMap
+# internal-ca-bundle. Reloader restarts Connect when the secret renews.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: onepassword-connect-tls
+spec:
+  secretName: onepassword-connect-tls
+  dnsNames:
+    - onepassword-connect.external-secrets.svc.cluster.local
+    - onepassword-connect.external-secrets.svc
+    - onepassword-connect.external-secrets
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
