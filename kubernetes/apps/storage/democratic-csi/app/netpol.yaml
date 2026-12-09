@@ -1,0 +1,14 @@
+---
+# The node pod uses the pod network. The external-provisioner and
+# external-snapshotter sidecars talk to the API server.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-democratic-csi-apiserver-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: democratic-csi
+  egress:
+    - toEntities:
+        - kube-apiserver
