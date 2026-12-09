@@ -53,7 +53,8 @@ spec:
                 spec:
                   httpGet:
                     path: /heartbeat
-                    port: *apiPort
+                    port: *tlsPort
+                    scheme: HTTPS
                   initialDelaySeconds: 15
                   periodSeconds: 30
                   failureThreshold: 3
@@ -63,7 +64,8 @@ spec:
                 spec:
                   httpGet:
                     path: /health
-                    port: *apiPort
+                    port: *tlsPort
+                    scheme: HTTPS
                   initialDelaySeconds: 15
             securityContext: &securityContext
               allowPrivilegeEscalation: false
@@ -114,8 +116,6 @@ spec:
     service:
       app:
         ports:
-          http:
-            port: *apiPort
           https:
             port: *tlsPort
     persistence:
