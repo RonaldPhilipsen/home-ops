@@ -24,4 +24,3 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: runner
-    namespace: actions-runner-system

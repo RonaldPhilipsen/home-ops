@@ -1,0 +1,49 @@
+---
+# Default deny for the namespace of the home-ops runner. It runs code from pull requests.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-gateway-and-local-ingress
+spec:
+  endpointSelector: {}
+  ingress:
+    # Kubelet probes. Nothing else may connect to the pods: the listener
+    # only makes outgoing connections and exposes no metrics.
+    - fromEntities:
+        - host
+        - remote-node
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # GitHub (the listener long poll, the jobs) and the package registries
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+# The listener calls the Kubernetes API to scale the runners.
+# The runners do not: the workflows run without job containers.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-listener-apiserver-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          - runner-scale-set-listener
+  egress:
+    - toEntities:
+        - kube-apiserver
