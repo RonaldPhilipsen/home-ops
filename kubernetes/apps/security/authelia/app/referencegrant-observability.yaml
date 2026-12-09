@@ -1,0 +1,26 @@
+# Routes in observability, kube-system, flux-system and renovate may name
+# Authelia as the backend of an ExternalAuth filter (forward auth at the
+# gateway). The same pattern as default/restfox in referencegrant.yaml.
+# yaml-language-server: $schema=https://schemas.budimanjojo.com/gateway.networking.k8s.io/referencegrant_v1beta1.json
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: authelia-external-auth-observability
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: observability
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: kube-system
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: flux-system
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: renovate
+  to:
+    - group: ""
+      kind: Service
+      name: authelia

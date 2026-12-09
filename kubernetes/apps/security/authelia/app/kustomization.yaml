@@ -8,6 +8,7 @@ resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
   - ./referencegrant.yaml
+  - ./referencegrant-observability.yaml
   - ./spiffeid.yaml
   - ./tls.yaml
   - ./discus.yaml

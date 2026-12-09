@@ -223,6 +223,26 @@ spec:
           - name: internal
             namespace: kube-system
         hostnames: ["vmalert.rphilipsen.nl"]
+        # Forward auth at the gateway: the route asks Authelia before it
+        # forwards a request (the same filter as default/restfox). Only the
+        # group lldap_admin gets in: see security/authelia configuration.yaml.
+        filters: &forward-auth
+          - type: ExternalAuth
+            externalAuth:
+              protocol: HTTP
+              backendRef:
+                name: authelia
+                namespace: security
+                port: 9091
+              http:
+                path: /api/authz/ext-authz/
+                allowedHeaders:
+                  - accept
+                  - cookie
+                  - proxy-authorization
+                  - x-forwarded-for
+                  - x-forwarded-host
+                  - x-forwarded-proto
 
     grafana:
       enabled: false
@@ -291,6 +311,7 @@ spec:
           - name: internal
             namespace: kube-system
         hostnames: ["vmsingle.rphilipsen.nl"]
+        filters: *forward-auth
 
     vlsingle:
       enabled: true
@@ -365,6 +386,7 @@ spec:
           - name: internal
             namespace: kube-system
         hostnames: ["vlogs.rphilipsen.nl"]
+        filters: *forward-auth
         extraRules:
           - filters:
               - type: RequestRedirect
@@ -446,6 +468,7 @@ spec:
           - name: internal
             namespace: kube-system
         hostnames: ["vtraces.rphilipsen.nl"]
+        filters: *forward-auth
 
     internal:
       vmauth:
@@ -516,6 +539,7 @@ spec:
           - name: internal
             namespace: kube-system
         hostnames: ["vmagent.rphilipsen.nl"]
+        filters: *forward-auth
 
     defaultDatasources:
       grafanaOperator:
