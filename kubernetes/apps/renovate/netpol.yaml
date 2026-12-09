@@ -21,9 +21,12 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
   egress:
+    # The operator watches and creates its Jobs through the Kubernetes API. The
+    # jobs do not mount a token. No other Talos node port is in use, so the
+    # host and remote-node entities are not allowed.
     - toEntities:
-        - host
-        - remote-node
+        - kube-apiserver
+    # DNS lookups through CoreDNS
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -33,6 +36,7 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+    # The Discus package cache in this namespace
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: renovate
@@ -49,6 +53,7 @@ spec:
               protocol: UDP
             - port: "7380"
               protocol: UDP
+    # Traces and metrics to the OTel gateway collector (gRPC and HTTP)
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
@@ -57,13 +62,15 @@ spec:
             - port: "4317"
               protocol: TCP
             - port: "4318"
+    # GitHub and the package registries and datasources on the internet
     - toEntities:
         - world
       toPorts:
         - ports:
             - port: "443"
               protocol: TCP
-    - toEndpoints: # Garage in the cluster (direct or through the internal gateway)
+    # The Renovate repository cache in the Garage S3 bucket
+    - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: storage
             app.kubernetes.io/name: garage
