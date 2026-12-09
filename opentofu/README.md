@@ -105,16 +105,18 @@ The NAS is one of three Garage nodes, and the other two are pods in the cluster.
 
 ## Pi-hole
 
-`pihole/main.tf` holds the upstream servers, the block and allow lists, the single domains, and the main DNS settings. These parts stay outside OpenTofu:
+`pihole/main.tf` holds the upstream servers, the block and allow lists, the single domains, the main DNS settings and the web server settings. These parts stay outside OpenTofu:
 
 - The local DNS and CNAME records, because external-dns writes them.
 - The groups and clients.
 - The conditional forwarding, because the provider does not support it.
-- The web server settings and the passwords.
+- The passwords and the TLS settings of the web server.
 
 Pi-hole downloads a new list at the next weekly update. To use it immediately, run `sudo pihole -g` on the NAS. Blocky mirrors the lists, so also change `kubernetes/apps/network/blocky/app/resources/config.yml`.
 
-The provider writes its own default for each DNS setting that `pihole_config_dns` does not name. For this reason, the resource names all settings.
+The provider writes its own default for each DNS setting that `pihole_config_dns` does not name. For this reason, the resource names all settings. The same applies to `pihole_config_webserver`.
+
+The web server of Pi-hole listens on `127.0.0.1:81` only. nginx serves it at `https://pihole.rphilipsen.nl` with the Let's Encrypt certificate. A change to the port, domain or threads restarts pihole-FTL, so DNS on the NAS stops for a few seconds.
 
 `services` holds the versions of Pi-hole. If an installed version is older, the script runs `pihole -up`. This command always installs the newest release, and there is no way back.
 

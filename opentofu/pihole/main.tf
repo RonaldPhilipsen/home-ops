@@ -102,6 +102,23 @@ resource "pihole_config_dns" "this" {
   reply_when_busy      = "ALLOW"
 }
 
+# nginx on the NAS serves the web interface and the API on 443 with a Let's
+# Encrypt certificate, and passes the requests to 127.0.0.1:81. Pi-hole's own
+# web server sends the password in clear, so it listens on localhost only.
+# A change of port, domain or threads restarts pihole-FTL, which stops DNS on
+# the NAS for a few seconds. Like pihole_config_dns, the resource names all
+# settings, because the provider writes its default for each missing one.
+resource "pihole_config_webserver" "this" {
+  domain          = "pihole.rphilipsen.nl"
+  port            = "127.0.0.1:81o"
+  threads         = 50
+  serve_all       = false
+  session_timeout = 1800
+  session_restore = true
+  interface_boxed = true
+  interface_theme = "default-auto"
+}
+
 resource "pihole_dns_upstream" "this" {
   for_each = toset(local.pihole_upstreams)
   upstream = each.value
@@ -132,6 +149,12 @@ resource "pihole_domain" "this" {
 import {
   for_each = var.import_pihole ? toset(["dns"]) : toset([])
   to       = pihole_config_dns.this
+  id       = each.value
+}
+
+import {
+  for_each = var.import_pihole ? toset(["webserver"]) : toset([])
+  to       = pihole_config_webserver.this
   id       = each.value
 }
 

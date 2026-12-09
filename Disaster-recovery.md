@@ -128,10 +128,10 @@ Do not create a new array or a new file system. Both commands destroy the data.
 OpenTofu changes and updates Pi-hole, but it does not install it.
 
 1. Install Pi-hole with the [official instructions](https://docs.pi-hole.net/main/basic-install/). Select `eth0` and any upstream server, because OpenTofu replaces the upstream servers later.
-2. On the NAS, set the web port and the domain. nginx uses ports 80 and 443.
+2. On the NAS, set the web port and the domain. nginx uses ports 80 and 443 and passes the requests to port 81 on localhost. OpenTofu sets the same values later.
 
     ```sh
-    sudo pihole-FTL --config webserver.port '81o,[::]:81o'
+    sudo pihole-FTL --config webserver.port '127.0.0.1:81o'
     sudo pihole-FTL --config webserver.domain pihole.rphilipsen.nl
     ```
 
