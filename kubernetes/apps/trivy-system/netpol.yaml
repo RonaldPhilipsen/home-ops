@@ -42,8 +42,8 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
-    # The scan jobs download the images from Zot in the cluster. Its
-    # LoadBalancer address leads straight to the pod.
+    # The scan jobs download the images from Zot in the cluster, through the
+    # internal gateway. Cilium checks gateway traffic with this rule.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: storage

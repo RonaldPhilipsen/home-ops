@@ -6,9 +6,6 @@ metadata:
   name: &app trivy-operator
   namespace: &namespace trivy-system
 spec:
-  dependsOn:
-    - name: onepassword-connect
-      namespace: external-secrets
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app

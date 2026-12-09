@@ -35,11 +35,6 @@ spec:
       # One Trivy server downloads the databases, and the scan jobs ask it.
       # Without it, each scan job downloads the databases again.
       builtInTrivyServer: true
-      # The login of Zot in the cluster (externalsecret.yaml). The operator
-      # gives each scan job the logins for the registries of its images, so
-      # only Zot gets this one.
-      privateRegistryScanSecretsNames:
-        trivy-system: zot-cache-pull
       scanJobsConcurrentLimit: 3
       vulnerabilityScannerEnabled: true
       sbomGenerationEnabled: true
@@ -60,18 +55,18 @@ spec:
       metricsClusterComplianceInfo: true
 
     trivy:
-      # The scan jobs download the images from Zot in the cluster, not from
-      # the registries, so the scans do not count against the Docker Hub
-      # limits. Zot stores each registry under its name. The operator puts
-      # the mirror in front of the full image name, so Docker Hub is
-      # index.docker.io. Without Zot the scans fail, and the operator tries
-      # again later.
+      # The scan jobs download the images from Zot in the cluster, through the
+      # image-cache route on the internal gateway, which adds the cache login
+      # (storage/zot). So the scans do not count against the Docker Hub limits.
+      # Zot stores each registry under its name. The operator puts the mirror
+      # in front of the full image name, so Docker Hub is index.docker.io.
+      # Without Zot the scans fail, and the operator tries again later.
       registry:
         mirror:
-          index.docker.io: registry-cluster.rphilipsen.nl/docker.io
-          ghcr.io: registry-cluster.rphilipsen.nl/ghcr.io
-          quay.io: registry-cluster.rphilipsen.nl/quay.io
-          registry.k8s.io: registry-cluster.rphilipsen.nl/registry.k8s.io
+          index.docker.io: image-cache.rphilipsen.nl/docker.io
+          ghcr.io: image-cache.rphilipsen.nl/ghcr.io
+          quay.io: image-cache.rphilipsen.nl/quay.io
+          registry.k8s.io: image-cache.rphilipsen.nl/registry.k8s.io
       # The database is downloaded again when the server restarts
       storageClassEnabled: false
       server:
