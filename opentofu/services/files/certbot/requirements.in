@@ -1,2 +1,2 @@
-certbot==5.10.0
-certbot-dns-cloudflare==5.10.0
+certbot==5.11.0
+certbot-dns-cloudflare==5.11.0
