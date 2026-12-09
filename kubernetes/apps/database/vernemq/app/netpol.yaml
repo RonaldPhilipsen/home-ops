@@ -8,7 +8,8 @@
 # other pods, which skips that check, so both are denied here. Allowed are
 # the gateway (entity "ingress"), the kubelet probes (entity "host") and the
 # metrics scraper in the observability namespace (the ServiceMonitor scrapes
-# /metrics on the plain port 8888).
+# /metrics on the plain port 8888) and the other VerneMQ pods, which fetch
+# /status.json on 8888 to join the cluster.
 #
 # Port 8889 is the HTTPS listener the gateway uses (BackendTLSPolicy in
 # tls.yaml). Only the gateway needs it, so it is denied for the world and
@@ -30,12 +31,30 @@ spec:
         - ports:
             - port: "8888"
               protocol: TCP
+    # Every pod outside the observability and database namespaces.
     - fromEndpoints:
         - matchExpressions:
             - key: k8s:io.kubernetes.pod.namespace
               operator: NotIn
               values:
                 - observability
+                - database
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+    # Every pod in the database namespace except the VerneMQ pods. A starting
+    # VerneMQ pod downloads http://<peer>:8888/status.json from a running
+    # peer to join the cluster (start script of the image, port and scheme
+    # are fixed), so the peers must reach 8888.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: database
+          matchExpressions:
+            - key: k8s:app.kubernetes.io/name
+              operator: NotIn
+              values:
+                - vernemq
       toPorts:
         - ports:
             - port: "8888"
