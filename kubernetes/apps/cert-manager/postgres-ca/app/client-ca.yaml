@@ -1,5 +1,5 @@
 ---
-# Client CA of the CNPG clusters (postgres, immich-postgres, pg-memini) for
+# Client CA root of the CNPG clusters (postgres, immich-postgres, pg-memini) for
 # their own internal users: streaming_replica (replicationTLSSecret) and
 # cnpg_pooler_pgbouncer (the Pooler's serverTLSSecret). The apps log in with
 # SPIFFE SVIDs, not with certificates from this CA.
@@ -33,6 +33,50 @@ spec:
     kind: ClusterIssuer
     name: internal-selfsigned
 ---
+# Signs only the intermediate below. The approver-policy policy
+# postgres-client-root-ca approves no other request for this issuer.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/clusterissuer_v1.json
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: postgres-client-root-ca
+spec:
+  ca:
+    secretName: postgres-client-root-ca
+---
+# The intermediate CA that signs the client certificates. 1 year, a new key
+# on every renewal. renewBefore (120 days) is longer than the longest client
+# certificate (90 days), so every certificate from the old intermediate
+# expires before the old intermediate. Postgres trusts only the root (Bundle
+# postgres-client-ca); the clients send the intermediate with their
+# certificate (tls.crt holds both).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-client-intermediate-ca
+spec:
+  isCA: true
+  commonName: rphilipsen.nl postgres client intermediate CA
+  subject:
+    organizations:
+      - rphilipsen
+  secretName: postgres-client-intermediate-ca
+  duration: 8760h # 1y
+  renewBefore: 2880h # 120d
+  usages:
+    - cert sign
+    - crl sign
+    - digital signature
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: postgres-client-root-ca
+---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/clusterissuer_v1.json
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
@@ -40,4 +84,4 @@ metadata:
   name: postgres-client-ca
 spec:
   ca:
-    secretName: postgres-client-root-ca
+    secretName: postgres-client-intermediate-ca

@@ -4,6 +4,8 @@
 # spec.certificates.clientCASecret (Postgres ssl_ca_file):
 #   - postgres-client-root-ca: CNPG's own client certificates
 #     (streaming_replica, cnpg_pooler_pgbouncer), issued by cert-manager
+#     from an intermediate of this root (client-ca.yaml). Only the root is
+#     here: the clients send the intermediate.
 #   - spire-x509-bundle: the SPIRE X.509 CAs, so the apps' SVIDs log in.
 #     The SPIRE server rewrites this ConfigMap on every CA rotation and
 #     trust-manager follows within seconds.
@@ -39,7 +41,9 @@ spec:
 # ca.crt) in every namespace with a db-bridge sidecar. db-bridge mounts it at
 # /cnpg-ca and verifies the Postgres server certificate with it:
 #   - internal-root-ca: the clusters' server certificates come from the
-#     internal-ca ClusterIssuer (Certificates next to each Cluster)
+#     internal-ca ClusterIssuer (Certificates next to each Cluster), an
+#     intermediate of this root. Postgres sends the intermediate with its
+#     certificate.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/trust.cert-manager.io/bundle_v1alpha1.json
 apiVersion: trust.cert-manager.io/v1alpha1
 kind: Bundle

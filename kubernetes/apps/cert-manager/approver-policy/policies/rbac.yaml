@@ -17,6 +17,8 @@ rules:
       - internal-ca-vmalertmanager
       - internal-ca-cnpg-server
       - postgres-client-ca
+      - internal-root-ca
+      - postgres-client-root-ca
       - letsencrypt-production
       - internal-selfsigned
       - namespaced-issuers

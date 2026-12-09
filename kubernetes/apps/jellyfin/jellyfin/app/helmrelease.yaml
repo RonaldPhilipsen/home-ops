@@ -68,6 +68,14 @@ spec:
               JELLYFIN_FFmpeg__probesize: 50000000
               JELLYFIN_FFmpeg__analyzeduration: 50000000
               JELLYFIN_PublishedServerUrl: &url "jellyfin.rphilipsen.nl"
+              # Jellyfin loads only the leaf certificate from keystore.p12 and
+              # sends the intermediate CA only when .NET finds it in a
+              # certificate store. /tls-chain holds tls.crt of the same secret
+              # (leaf + intermediate), so the chain always matches the leaf.
+              # .NET puts certificates that are not self-signed in the
+              # intermediate store, so this adds no trusted root.
+              # /etc/ssl/certs keeps the public CAs.
+              SSL_CERT_DIR: /tls-chain:/etc/ssl/certs
 
             securityContext:
               allowPrivilegeEscalation: false
@@ -182,6 +190,21 @@ spec:
           jellyfin:
             main:
               - path: /tls
+                readOnly: true
+
+      # Only tls.crt (see SSL_CERT_DIR): .NET reads every file in the
+      # directory.
+      tls-chain:
+        type: secret
+        name: jellyfin-tls
+        defaultMode: 0440
+        items:
+          - key: tls.crt
+            path: chain.crt
+        advancedMounts:
+          jellyfin:
+            main:
+              - path: /tls-chain
                 readOnly: true
 
       data:
