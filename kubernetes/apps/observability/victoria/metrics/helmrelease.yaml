@@ -602,6 +602,27 @@ spec:
 
     kubelet:
       enabled: true
+      vmScrapes:
+        cadvisor:
+          enabled: true
+          spec:
+            path: /metrics/cadvisor
+            # The chart defaults, then one extra rule. Host-network pods
+            # (apiserver, cilium, CSI nodes) report every host interface,
+            # so each new pod veth (lxc*) adds series to each of them.
+            # That churn filled vmsingle memory. Pod traffic stays in each
+            # pod's own eth0 series.
+            metricRelabelConfigs:
+              - action: labeldrop
+                regex: (uid)
+              - action: labeldrop
+                regex: (id|name)
+              - action: drop
+                source_labels: [__name__]
+                regex: (rest_client_request_duration_seconds_bucket|rest_client_request_duration_seconds_sum|rest_client_request_duration_seconds_count)
+              - action: drop
+                source_labels: [__name__, interface]
+                regex: container_network_.+;lxc.+
 
     kubeApiServer:
       enabled: true

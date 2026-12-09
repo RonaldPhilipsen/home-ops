@@ -6,6 +6,12 @@ metadata:
 
 spec:
   interval: 1h
+  # The chart's values schema refers to the bjw-s common schema by URL,
+  # which konflate cannot load. konflate skips the schema only when
+  # install sets this. Flux uses install only for a first install, so
+  # upgrades still validate the schema.
+  install:
+    disableSchemaValidation: true
   # app-template's schema allows neither pod.volumes nor container
   # volumeMounts, so the db-bridge volumes and their mounts are added here
   # (strategic merge: containers merge by name, volumes by name).
@@ -166,6 +172,11 @@ spec:
           containers:
             main:
               env:
+                # Immich defaults the host to "::". The OpenTelemetry
+                # Prometheus exporter then builds the base URL
+                # "http://:::8081/", which is not a valid URL, so it answers
+                # 400 to every scrape. The pods have IPv4 addresses only.
+                IMMICH_HOST: "0.0.0.0"
                 REDIS_PASSWORD:
                   valueFrom:
                     secretKeyRef:
