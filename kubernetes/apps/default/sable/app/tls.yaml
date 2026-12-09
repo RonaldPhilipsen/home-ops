@@ -1,0 +1,46 @@
+---
+# Backend TLS for Sable: Caddy serves HTTPS on 8443 (resources/Caddyfile).
+# Issued by the internal CA; Caddy loads the PEM files at startup, and
+# Reloader restarts it when cert-manager renews the secret.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: sable-tls
+spec:
+  secretName: sable-tls
+  dnsNames:
+    - sable.default.svc.cluster.local
+    - sable.default.svc
+    - sable.default
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
+---
+# The gateway connects to Sable over HTTPS and verifies it against the
+# internal CA (ConfigMap internal-ca from trust-manager; Cilium accepts only
+# ConfigMap CA refs).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/backendtlspolicy_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: sable
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: sable
+      sectionName: https
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: internal-ca
+    hostname: sable.default.svc.cluster.local
