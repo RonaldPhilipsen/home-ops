@@ -80,6 +80,31 @@ spec:
     kind: ClusterIssuer
     name: internal-selfsigned
 ---
+# Serving certificate of the vMCP OAuth server's TLS listener (port 8443),
+# where Turnstone authenticates with its X.509 SVID. Issued by the internal
+# CA, which Turnstone trusts through ConfigMap internal-ca. The listener
+# reloads a renewed certificate without a restart.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ai-mcp-authserver-tls
+spec:
+  secretName: ai-mcp-authserver-tls
+  dnsNames:
+    - vmcp-ai-mcp.ai.svc.cluster.local
+    - vmcp-ai-mcp.ai.svc
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
+---
 # Lets Authelia's SecretStore toolhive-ai (namespace security) read the one
 # client secret for its client list.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/role.json

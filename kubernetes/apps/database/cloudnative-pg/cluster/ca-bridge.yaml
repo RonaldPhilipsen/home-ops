@@ -63,6 +63,8 @@ subjects:
 #   immich-postgres -> immich-postgres-server-ca in immich
 #   pg-memini       -> pg-memini-server-ca in database (for pgAdmin)
 # (memini runs in ai next to pg-memini and mounts pg-memini-ca's ca.crt.)
+# It also copies the SPIRE bundle (JWKS) as ConfigMap spire-trust-bundle
+# into ai, where the ToolHive vMCP verifies Turnstone's SVIDs with it.
 # The SPIRE half comes from the spire-bundle ConfigMap, which the SPIRE
 # server keeps up to date, so a CA rotation is picked up on the next run.
 # The job only reads that ConfigMap: exec into the SPIRE server would let
@@ -108,11 +110,13 @@ spec:
                 - -c
                 - |
                   set -eu
+                  SPIFFE_BUNDLE=$(kubectl -n spiffe get configmap spire-bundle -o jsonpath='{.data.bundle\.spiffe}')
+                  [ -n "$SPIFFE_BUNDLE" ] || { echo "ERROR: spiffe/spire-bundle has no bundle.spiffe" >&2; exit 1; }
                   # Current SPIRE X.509 bundle as PEM. The ConfigMap holds a
                   # JWKS; each X.509 key carries its CA certificate as base64
                   # DER in x5c. The JWT keys have no x5c. The result is the
                   # same, byte for byte, as `spire-server bundle show`.
-                  SPIRE_BUNDLE=$(kubectl -n spiffe get configmap spire-bundle -o jsonpath='{.data.bundle\.spiffe}' \
+                  SPIRE_BUNDLE=$(printf '%s' "$SPIFFE_BUNDLE" \
                     | grep -o '"x5c":\["[A-Za-z0-9+/=]*"' | sed 's/.*\["//; s/"$//' \
                     | while read -r DER; do
                         echo "-----BEGIN CERTIFICATE-----"
@@ -161,9 +165,26 @@ spec:
                     done
                   }
 
+                  # publish_bundle NS NAME: copies the SPIFFE bundle (JWKS,
+                  # key bundle.spiffe) as ConfigMap NAME into NS, only when it
+                  # changed. set -e does not apply in a function called with
+                  # ||, so a failed apply returns 1 itself.
+                  publish_bundle() {
+                    EXISTING=$(kubectl -n "$1" get configmap "$2" -o jsonpath='{.data.bundle\.spiffe}' 2>/dev/null || true)
+                    if [ "$EXISTING" = "$SPIFFE_BUNDLE" ]; then
+                      echo "$1/$2 unchanged"
+                    else
+                      kubectl -n "$1" create configmap "$2" \
+                        --from-literal=bundle.spiffe="$SPIFFE_BUNDLE" \
+                        --dry-run=client -o yaml | kubectl apply -f - || return 1
+                      echo "$1/$2 updated"
+                    fi
+                  }
+
                   # One cluster failing must not stop the others; the job
                   # still fails at the end so the error is visible.
                   RC=0
+                  publish_bundle ai spire-trust-bundle || RC=1
                   bridge database postgres-ca postgres-spipe-client-ca cnpg-server-ca media security || RC=1
                   bridge database immich-postgres-ca immich-postgres-spiffe-client-ca immich-postgres-server-ca immich || RC=1
                   bridge ai pg-memini-ca pg-memini-spiffe-client-ca pg-memini-server-ca database || RC=1

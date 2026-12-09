@@ -64,6 +64,16 @@ spec:
                           items:
                             - key: ca.crt
                               path: ca.crt
+                      # ToolHive access token, written by mcp-token, read by
+                      # the app through secret://file
+                      - name: mcp-token
+                        emptyDir:
+                          medium: Memory
+                          sizeLimit: 1Mi
+                      # internal CA, to verify the vMCP TLS listener
+                      - name: internal-ca
+                        configMap:
+                          name: internal-ca
                     initContainers:
                       - name: db-bridge
                         volumeMounts:
@@ -74,6 +84,22 @@ spec:
                             mountPath: /spiffe
                           - name: cnpg-ca
                             mountPath: /cnpg-ca
+                            readOnly: true
+                      - name: mcp-token
+                        volumeMounts:
+                          - name: svid
+                            mountPath: /spiffe
+                            readOnly: true
+                          - name: internal-ca
+                            mountPath: /internal-ca
+                            readOnly: true
+                          - name: mcp-token
+                            mountPath: /run/mcp-token
+                    containers:
+                      - name: app
+                        volumeMounts:
+                          - name: mcp-token
+                            mountPath: /run/mcp-token
                             readOnly: true
   values:
     controllers:
@@ -137,14 +163,81 @@ spec:
               readOnlyRootFilesystem: true
               capabilities:
                 drop: ["ALL"]
+          # Access token for the ToolHive vMCP (ai-mcp), which requires a
+          # login. It presents the pod's X.509 SVID (from db-bridge, in
+          # /spiffe) on the vMCP's TLS listener, gets a token with
+          # client_credentials, and writes "Bearer <token>" to
+          # /run/mcp-token/toolhive. config.toml sends that file as the
+          # Authorization header (secret://file). A token lives at most as
+          # long as the SVID, so it is renewed at half its lifetime. No
+          # startup probe: Turnstone must start when the vMCP is down; it
+          # retries a missing token file after 5 minutes.
+          mcp-token: &mcp-token
+            dependsOn: db-bridge
+            restartPolicy: Always
+            image: &image
+              repository: ghcr.io/turnstonelabs/turnstone
+              tag: 1.9.4@sha256:82512cbef60bbab7bdd96dd00b5369dabb19c08cdeba07082157c081c812402f
+            command:
+              - python3
+              - -u
+              - -c
+              - |
+                import json, os, ssl, time, urllib.error, urllib.parse, urllib.request
+
+                URL = "https://vmcp-ai-mcp.ai.svc.cluster.local:8443/oauth/token"
+                OUT = "/run/mcp-token/toolhive"
+                FORM = urllib.parse.urlencode({
+                    "grant_type": "client_credentials",
+                    "client_id": "turnstone",
+                    "resource": "https://toolhive.rphilipsen.nl/mcp",
+                    "scope": "openid",
+                }).encode()
+
+                def fetch():
+                    # New context each time: spiffe-helper rotates the SVID files
+                    ctx = ssl.create_default_context(cafile="/internal-ca/ca.crt")
+                    # Python 3.13+ also checks RFC 5280 details of the CA
+                    # (key usage, AKI); chain and hostname checks stay on
+                    ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
+                    ctx.load_cert_chain("/spiffe/svid.crt", "/spiffe/svid.key")
+                    req = urllib.request.Request(URL, data=FORM, headers={
+                        "Content-Type": "application/x-www-form-urlencoded"})
+                    with urllib.request.urlopen(req, context=ctx, timeout=15) as resp:
+                        body = json.load(resp)
+                    return body["access_token"], int(body.get("expires_in", 300))
+
+                while True:
+                    try:
+                        token, ttl = fetch()
+                        with open(OUT + ".tmp", "w") as f:
+                            f.write("Bearer " + token)
+                        os.replace(OUT + ".tmp", OUT)
+                        print(f"token renewed, valid for {ttl}s", flush=True)
+                        time.sleep(max(30, ttl // 2))
+                    except urllib.error.HTTPError as exc:
+                        print(f"token request failed: HTTP {exc.code} {exc.read()[:300]!r}", flush=True)
+                        time.sleep(15)
+                    except Exception as exc:
+                        print(f"token request failed: {exc!r}", flush=True)
+                        time.sleep(15)
+            resources:
+              requests:
+                cpu: 5m
+                memory: 32Mi
+              limits:
+                memory: 96Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
         containers:
           app:
             # No command: the image entrypoint runs the database migrations
             # and then starts turnstone-server on 0.0.0.0:8080. Only this pod
             # migrates; the console waits for the schema by restart.
-            image: &image
-              repository: ghcr.io/turnstonelabs/turnstone
-              tag: 1.9.4@sha256:82512cbef60bbab7bdd96dd00b5369dabb19c08cdeba07082157c081c812402f
+            image: *image
             env:
               TZ: &tz Europe/Amsterdam
               TURNSTONE_DB_BACKEND: &db-backend postgresql
@@ -228,6 +321,7 @@ spec:
         type: deployment
         initContainers:
           db-bridge: *db-bridge
+          mcp-token: *mcp-token
         containers:
           app:
             image: *image
