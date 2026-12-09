@@ -7,4 +7,5 @@ resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
   - ./spiffeid.yaml
+  - ./netpol.yaml
   - ./tls.yaml
