@@ -27,3 +27,7 @@ talos/clusterconfig/
 *.tfstate
 *.tfstate.*
 *.tfvars
+
+# Local git worktrees. Other sessions keep untracked kubeconfig and talsecret
+# copies in them.
+/.worktrees/
