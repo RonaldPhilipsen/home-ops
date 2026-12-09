@@ -152,7 +152,11 @@ spec:
                   memory: 64Mi
                 limits:
                   memory: 128Mi
+              # the image runs as 65532; the server pod has no pod-level
+              # securityContext, so the sidecar sets its own
               securityContext:
+                runAsNonRoot: true
+                seccompProfile: { type: RuntimeDefault }
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
                 capabilities:

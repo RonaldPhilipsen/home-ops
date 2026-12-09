@@ -69,6 +69,7 @@ spec:
             runAsGroup: 2000
             runAsNonRoot: true
             runAsUser: 2000
+            seccompProfile: { type: RuntimeDefault }
         initContainers:
           # SPIFFE-aware Postgres bridge: spiffe-helper fetches/rotates the
           # SVID (CN=prowlarr); the bridge serves Prowlarr on loopback and
@@ -118,6 +119,7 @@ spec:
                 memory: 128Mi
             securityContext:
               allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
               capabilities:
                 drop:
                   - ALL
