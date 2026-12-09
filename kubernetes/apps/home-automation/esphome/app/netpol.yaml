@@ -22,3 +22,13 @@ spec:
         - ports:
             - port: "6055"
               protocol: TCP
+  # The builder dials back to the Device Builder on Home Assistant port 6055
+  # (connect-back) to take and acknowledge build jobs. The namespace policy
+  # allows no egress to the Home Assistant network.
+  egress:
+    - toCIDR:
+        - 172.16.10.24/32 # Home Assistant
+      toPorts:
+        - ports:
+            - port: "6055"
+              protocol: TCP
