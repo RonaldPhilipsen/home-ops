@@ -125,6 +125,14 @@ spec:
         #    by the pre-install/pre-upgrade upgrade job.
         upgrade:
           enabled: true
+      # Strict security gives the pods that the operator makes a non-root
+      # user, seccomp, a read-only root and no capabilities. It applies only
+      # to a resource without its own securityContext (vmagent, vmalert,
+      # vmauth). A resource with its own securityContext gets the container
+      # fields from that securityContext, so those set them below.
+      env:
+        - name: VM_ENABLESTRICTSECURITY
+          value: "true"
 
     defaultDashboards:
       enabled: true
@@ -166,7 +174,19 @@ spec:
                   storage: 1Gi
         # prom/alertmanager runs as nobody (65534); fsGroup makes the PVC writable
         securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
           fsGroup: 65534
+          seccompProfile:
+            type: RuntimeDefault
+          # container fields: the operator copies them to every container,
+          # the config-reloader and config-init sidecars included
+          privileged: false
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
 
     vmalert:
       enabled: true
@@ -250,6 +270,13 @@ spec:
           fsGroupChangePolicy: Always
           seccompProfile:
             type: RuntimeDefault
+          # container fields: the operator copies them to every container,
+          # the config-reloader and config-init sidecars included
+          privileged: false
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
         # persistentVolume:
         #   enabled: true
         #   storageClassName: local-hostpath
@@ -321,6 +348,13 @@ spec:
           fsGroup: 2000
           seccompProfile:
             type: RuntimeDefault
+          # container fields: the operator copies them to every container,
+          # the config-reloader and config-init sidecars included
+          privileged: false
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
       route:
         enabled: true
         parentRefs:
@@ -395,6 +429,13 @@ spec:
           fsGroup: 2000
           seccompProfile:
             type: RuntimeDefault
+          # container fields: the operator copies them to every container,
+          # the config-reloader and config-init sidecars included
+          privileged: false
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
       route:
         enabled: true
         parentRefs:

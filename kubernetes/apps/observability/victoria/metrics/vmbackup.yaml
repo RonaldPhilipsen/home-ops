@@ -26,7 +26,11 @@ spec:
           # the same node as vmsingle.
           nodeSelector:
             kubernetes.io/hostname: k8s-neo-alpha
+          # the same user as vmsingle, which owns the data on the volume
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 2000
+            runAsGroup: 2000
             seccompProfile:
               type: RuntimeDefault
           containers:
@@ -36,6 +40,7 @@ spec:
               imagePullPolicy: IfNotPresent
               securityContext:
                 allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
                 capabilities:
                   drop: ["ALL"]
               command:
@@ -79,7 +84,12 @@ spec:
                 - name: internal-ca-bundle
                   mountPath: /etc/internal-ca-bundle
                   readOnly: true
+                # the root filesystem is read-only
+                - name: tmp
+                  mountPath: /tmp
           volumes:
+            - name: tmp
+              emptyDir: {}
             - name: creds
               secret:
                 secretName: vmbackup-credentials
