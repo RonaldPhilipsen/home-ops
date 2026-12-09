@@ -1,8 +1,8 @@
 ---
 # The omada runner runs code from pull requests of a public repository.
 # It needs GitHub and package registries on the internet, and cluster DNS.
-# Its live API tests also need the Omada controller on the LAN. All other
-# LAN and cluster addresses are denied.
+# Its live API tests also need the API of the Omada controller on the LAN:
+# TCP 443 and 8043 only. All other LAN and cluster addresses are denied.
 # A deny rule wins over every allow rule, also over those of other policies.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -46,10 +46,25 @@ spec:
               protocol: TCP
             - port: "9153"
               protocol: TCP
+    # Every port on the Omada controller (omada.rphilipsen.nl) except its API
+    # ports: 443 (nginx) and 8043 (controller). Pull request code runs here,
+    # so it must not reach the web redirects, SSH or other services on it.
+    - toCIDR:
+        - 192.168.0.2/32
+      toPorts:
+        - ports:
+            - port: "1"
+              endPort: 442
+              protocol: ANY
+            - port: "444"
+              endPort: 8042
+              protocol: ANY
+            - port: "8044"
+              endPort: 65535
+              protocol: ANY
     # All private, carrier-grade NAT and link-local address ranges: the LAN,
     # the NAS, the router, load balancer addresses and cloud metadata. The
-    # exception only lifts this deny. The namespace policy still limits the
-    # runner to ports 443 and 8448 on that address.
+    # controller is excepted here only so the rule above can limit its ports.
     - toCIDRSet:
         - cidr: 10.0.0.0/8
         - cidr: 172.16.0.0/12
