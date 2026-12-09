@@ -1,0 +1,133 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/opentelemetry.io/opentelemetrycollector_v1beta1.json
+# Ships the kube-apiserver audit log (policy in
+# talos/patches/controller/audit-policy.yaml) to VictoriaLogs.
+# Only control plane nodes have /var/log/audit/kube.
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: audit-agent
+spec:
+  mode: daemonset
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  # The audit log files are readable only by root. Added capabilities are not
+  # effective for a non-root process, so this collector must run as UID 0.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+      add:
+        - DAC_READ_SEARCH
+    readOnlyRootFilesystem: true
+  podSecurityContext:
+    runAsUser: 0
+    runAsGroup: 0
+    runAsNonRoot: false
+    seccompProfile:
+      type: RuntimeDefault
+  env:
+    - name: K8S_NODE_NAME
+      valueFrom:
+        fieldRef:
+          fieldPath: spec.nodeName
+  volumeMounts:
+    - name: internal-ca
+      mountPath: /etc/internal-ca
+      readOnly: true
+    - name: audit
+      mountPath: /var/log/audit/kube
+      readOnly: true
+  volumes:
+    - name: internal-ca
+      configMap:
+        name: internal-ca
+    - name: audit
+      hostPath:
+        path: /var/log/audit/kube
+        type: Directory
+  config:
+    receivers:
+      filelog/audit:
+        include:
+          - /var/log/audit/kube/*.log
+        include_file_path: false
+        include_file_name: true
+        start_at: end
+        # An audit event with a large RBAC body can be long
+        max_log_size: 4MiB
+        operators:
+          - type: json_parser
+            parse_from: body
+            parse_to: attributes
+            timestamp:
+              parse_from: attributes.stageTimestamp
+              layout_type: gotime
+              layout: "2006-01-02T15:04:05.999999999Z07:00"
+          # The full event stays in the body (_msg in VictoriaLogs). Do not
+          # also expand the object bodies into separate fields.
+          - type: remove
+            if: attributes.requestObject != nil
+            field: attributes.requestObject
+          - type: remove
+            if: attributes.responseObject != nil
+            field: attributes.responseObject
+    processors:
+      batch: {}
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 75
+        spike_limit_percentage: 15
+      resource:
+        attributes:
+          - key: k8s.cluster.name
+            value: k8s-neo-alpha
+            action: upsert
+          - key: k8s.node.name
+            value: ${env:K8S_NODE_NAME}
+            action: upsert
+          - key: service.name
+            value: kube-apiserver
+            action: upsert
+          - key: log_type
+            value: k8s-audit
+            action: upsert
+    exporters:
+      otlphttp/victoriametrics:
+        # HTTPS backends: verify against the internal CA
+        tls:
+          ca_file: /etc/internal-ca/ca.crt
+        logs_endpoint: https://vlsingle-vmetrics-tls.observability.svc.cluster.local:19428/insert/opentelemetry/v1/logs
+        headers:
+          VL-Stream-Fields: log_type,k8s.cluster.name,k8s.node.name
+        retry_on_failure:
+          enabled: true
+          initial_interval: 1s
+          max_interval: 30s
+          max_elapsed_time: 5m
+        sending_queue:
+          enabled: true
+          num_consumers: 2
+          queue_size: 5000
+    service:
+      pipelines:
+        logs:
+          receivers:
+            - filelog/audit
+          processors:
+            - memory_limiter
+            - resource
+            - batch
+          exporters:
+            - otlphttp/victoriametrics

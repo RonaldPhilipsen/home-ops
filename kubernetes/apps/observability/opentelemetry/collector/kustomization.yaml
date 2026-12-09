@@ -6,6 +6,7 @@ resources:
   - ./gateway.yaml
   - ./syslog.yaml
   - ./logs.yaml
+  - ./audit.yaml
   - ./events.yaml
   - ./rbac.yaml
   - ./syslog-lb.yaml

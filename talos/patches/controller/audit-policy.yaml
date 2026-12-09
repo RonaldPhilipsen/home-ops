@@ -1,0 +1,73 @@
+# kube-apiserver audit policy. Talos writes the events to
+# /var/log/audit/kube/kube-apiserver.log on the control plane node, and the
+# audit-agent collector in kubernetes/apps/observability/opentelemetry ships
+# them to VictoriaLogs (log_type=k8s-audit).
+# Rules are checked in order; the first rule that matches sets the level.
+apiVersion: v1alpha1
+kind: KubeAuditPolicyConfig
+configuration:
+  apiVersion: audit.k8s.io/v1
+  kind: Policy
+  # One event per request is enough; RequestReceived only duplicates it.
+  omitStages:
+    - RequestReceived
+  rules:
+    # Health and metrics probes
+    - level: None
+      nonResourceURLs:
+        - /healthz*
+        - /livez*
+        - /readyz*
+        - /version
+        - /metrics
+        - /openapi*
+    # Reads by the kubelets and the control plane components
+    - level: None
+      userGroups:
+        - system:nodes
+      verbs: ["get", "list", "watch"]
+    - level: None
+      users:
+        - system:apiserver
+        - system:kube-controller-manager
+        - system:kube-scheduler
+      verbs: ["get", "list", "watch"]
+    # Leader election renews leases every few seconds
+    - level: None
+      resources:
+        - group: coordination.k8s.io
+          resources: ["leases"]
+      verbs: ["get", "list", "watch", "update", "patch"]
+    # Events are already shipped by the events-agent collector
+    - level: None
+      resources:
+        - group: ""
+          resources: ["events"]
+        - group: events.k8s.io
+          resources: ["events"]
+      verbs: ["get", "list", "watch", "create", "update", "patch"]
+    # Secret values, tokens and review payloads must never reach the log:
+    # metadata only, for every verb.
+    - level: Metadata
+      resources:
+        - group: ""
+          resources: ["secrets", "configmaps", "serviceaccounts/token"]
+        - group: authentication.k8s.io
+          resources: ["tokenreviews"]
+        - group: authorization.k8s.io
+          resources:
+            - subjectaccessreviews
+            - selfsubjectaccessreviews
+            - localsubjectaccessreviews
+    # Keep full request and response bodies for RBAC changes
+    - level: RequestResponse
+      resources:
+        - group: rbac.authorization.k8s.io
+          resources:
+            - roles
+            - rolebindings
+            - clusterroles
+            - clusterrolebindings
+      verbs: ["create", "update", "patch", "delete", "deletecollection"]
+    # Everything else
+    - level: Metadata
