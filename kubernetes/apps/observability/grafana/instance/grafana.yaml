@@ -19,18 +19,20 @@ spec:
       feedback_links_enabled: "false"
       reporting_enabled: "false"
     auth:
-      disable_login_form: "false"
+      disable_login_form: "true"
     auth.anonymous:
       enabled: "false"
     auth.generic_oauth:
       enabled: "true"
       name: Authelia
+      # Authelia only issues codes to lldap_admin members (authorization_policy
+      # lldap_admin_only), so auto-creating the user on first login is safe.
       allow_sign_up: "true"
       allow_assign_grafana_admin: "true"
       skip_org_role_sync: "false"
       scopes: openid profile email groups
       groups_attribute_path: groups
-      role_attribute_path: contains(groups[*], 'grafana-admins') && 'Admin' || contains(groups[*], 'grafana-editors') && 'Editor'
+      role_attribute_path: contains(groups[*], 'lldap_admin') && 'Admin' || 'Viewer'
       auth_url: https://auth.rphilipsen.nl/api/oidc/authorization
       token_url: https://auth.rphilipsen.nl/api/oidc/token
       api_url: https://auth.rphilipsen.nl/api/oidc/userinfo
@@ -50,8 +52,8 @@ spec:
     plugins:
       plugin_admin_enabled: "false"
     security:
-      angular_support_enabled: "true"
-      allow_embedding: "true"
+      angular_support_enabled: "false"
+      allow_embedding: "false"
     server:
       enable_gzip: "true"
       root_url: https://grafana.rphilipsen.nl
