@@ -157,12 +157,22 @@ spec:
             env:
               UID: "2000"
               GID: "2000"
+              # LDAPS on 6360 with the internal CA certificate (tls.yaml).
+              # Authelia binds over LDAPS; the web UI on 17170 stays HTTP
+              # because LLDAP cannot serve HTTPS itself.
+              LLDAP_LDAPS_OPTIONS__ENABLED: "true"
+              LLDAP_LDAPS_OPTIONS__PORT: "6360"
+              LLDAP_LDAPS_OPTIONS__CERT_FILE: /tls/tls.crt
+              LLDAP_LDAPS_OPTIONS__KEY_FILE: /tls/tls.key
     service:
       main:
         controller: lldap
         ports:
+          # plain LDAP: kept until Authelia runs on LDAPS
           http:
             port: 3890
+          ldaps:
+            port: 6360
             primary: true
           web:
             protocol: TCP
@@ -186,3 +196,12 @@ spec:
           lldap:
             main:
               - path: /data
+      tls:
+        type: secret
+        name: lldap-tls
+        defaultMode: 0440
+        advancedMounts:
+          lldap:
+            main:
+              - path: /tls
+                readOnly: true

@@ -68,9 +68,13 @@ authentication_backend:
   refresh_interval: 1m
   ldap:
     implementation: lldap
-    address: "{{ .LLDAP_HOST }}"
+    # LDAPS; the internal CA is trusted through certificates_directory
+    address: ldaps://lldap.security.svc.cluster.local:6360
     timeout: 5s
     start_tls: false
+    tls:
+      server_name: lldap.security.svc.cluster.local
+      minimum_version: TLS1.2
     base_dn: dc=rphilipsen,dc=nl
     user: uid=authelia_bind,ou=people,dc=rphilipsen,dc=nl
     password: "{{ .LLDAP_PASSWORD }}"

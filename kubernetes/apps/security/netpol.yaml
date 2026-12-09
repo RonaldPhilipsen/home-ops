@@ -120,6 +120,9 @@ spec:
         - ports:
             - port: "3890"
               protocol: TCP
+            # Authelia to LLDAP over LDAPS (lldap/app/tls.yaml)
+            - port: "6360"
+              protocol: TCP
             # Authelia to its Discus cluster (authelia/app/discus.yaml)
             - port: "6379"
               protocol: TCP

@@ -1,0 +1,26 @@
+---
+# LDAPS for LLDAP (ldaps_options: 6360). Issued by the internal CA; LLDAP
+# loads tls.crt/tls.key at startup, and Reloader restarts it when
+# cert-manager renews the secret. Authelia verifies the certificate against
+# the internal CA (certificates_directory /internal-ca).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lldap-tls
+spec:
+  secretName: lldap-tls
+  dnsNames:
+    - lldap.security.svc.cluster.local
+    - lldap.security.svc
+    - lldap.security
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
