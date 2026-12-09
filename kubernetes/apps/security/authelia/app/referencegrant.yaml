@@ -48,3 +48,20 @@ spec:
     - group: ""
       kind: Service
       name: authelia
+---
+# Routes in database may name Authelia as the backend of an ExternalAuth
+# filter (forward auth at the gateway): database/vernemq.
+# yaml-language-server: $schema=https://schemas.budimanjojo.com/gateway.networking.k8s.io/referencegrant_v1beta1.json
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: authelia-external-auth-database
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: database
+  to:
+    - group: ""
+      kind: Service
+      name: authelia

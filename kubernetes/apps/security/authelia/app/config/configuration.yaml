@@ -121,6 +121,15 @@ access_control:
         - "prowlarr.rphilipsen.nl"
         - "lidarr.rphilipsen.nl"
       policy: deny
+    # VerneMQ (database/vernemq) status and management listener is behind
+    # forward auth at the gateway and has no login of its own. Only
+    # administrators get in.
+    - domain: "vernemq.rphilipsen.nl"
+      policy: two_factor
+      subject:
+        - "group:lldap_admin"
+    - domain: "vernemq.rphilipsen.nl"
+      policy: deny
     # Observability and operations interfaces. They have no
     # login of their own and show private data: metrics, logs, traces, profiles,
     # flows, and the Flux and Renovate state. Their routes use forward auth at

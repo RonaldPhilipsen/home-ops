@@ -184,23 +184,55 @@ spec:
             namespace: kube-system
             sectionName: https
         rules:
+          # The status and management listener has no login of its own, so
+          # the gateway asks Authelia before it forwards a request (forward
+          # auth). Authelia allows only the group lldap_admin: see the
+          # vernemq rule in security/authelia/app/config/configuration.yaml.
+          # The gateway fails closed when Authelia does not answer. All
+          # three rules carry the filter.
           - matches:
               - path:
                   value: /status.json
             backendRefs: &backendRefs
               - identifier: app
                 port: 8889
+            filters:
+              - &extAuth
+                type: ExternalAuth
+                externalAuth:
+                  protocol: HTTP
+                  backendRef:
+                    name: authelia
+                    namespace: security
+                    port: 9091
+                  http:
+                    path: /api/authz/ext-authz/
+                    allowedHeaders:
+                      - accept
+                      - cookie
+                      - proxy-authorization
+                      - x-forwarded-for
+                      - x-forwarded-host
+                      - x-forwarded-proto
+                    allowedResponseHeaders:
+                      - remote-user
+                      - remote-groups
+                      - remote-email
+                      - remote-name
           - matches:
               - path:
                   type: PathPrefix
                   value: /status
             backendRefs: *backendRefs
+            filters:
+              - *extAuth
           - matches:
               - path:
                   type: PathPrefix
                   value: /
             backendRefs: *backendRefs
             filters:
+              - *extAuth
               - type: URLRewrite
                 urlRewrite:
                   path:
