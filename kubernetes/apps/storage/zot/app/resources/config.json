@@ -86,6 +86,11 @@
       }
     },
     "accessControl": {
+      "metrics": {
+        "anonymousPolicy": [
+          "read"
+        ]
+      },
       "repositories": {
         "docker.io/**": {
           "policies": [
@@ -174,6 +179,12 @@
     "level": "info"
   },
   "extensions": {
+    "metrics": {
+      "enable": true,
+      "prometheus": {
+        "path": "/metrics"
+      }
+    },
     "sync": {
       "enable": true,
       "registries": [
