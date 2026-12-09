@@ -186,6 +186,7 @@ nodes:
                     gateway: "172.16.20.1"
                 mtu: 1500
 patches:
+  - ./patches/global/cluster-discovery.yaml
   - ./patches/global/machine-files.yaml
   - ./patches/global/machine-kernel-drbd.yaml
   - ./patches/global/machine-kubelet.yaml

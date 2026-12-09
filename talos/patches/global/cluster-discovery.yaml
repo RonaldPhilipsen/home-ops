@@ -1,0 +1,7 @@
+# The cluster does not use KubeSpan, so no node needs the discovery service.
+# Deleting the document stops the nodes from sending their data to
+# discovery.talos.dev. Afterwards `talosctl get members` shows no members.
+apiVersion: v1alpha1
+kind: DiscoveryServiceConfig
+name: default
+$patch: delete
