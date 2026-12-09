@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: ghcr.io/ronaldphilipsen/gaggiuino-exporter
-              tag: v1.4.1@sha256:ce3c7af50582648a1079f3b8908185597791681eb7794cb0c0f47fdc56d87fe8
+              tag: v1.4.2@sha256:d91426043f819902d5de35eaa70a8a0b2ecfa2f049ea2b390b58d830da0e4fe7
             env:
               GAGGIUINO_BASE_URL: http://172.16.10.32:80
               OTLP_ENABLED: "true"
