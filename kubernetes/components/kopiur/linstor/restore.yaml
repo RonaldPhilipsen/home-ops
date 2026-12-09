@@ -6,8 +6,8 @@ metadata:
   namespace: "${NAMESPACE}"
 spec:
   repository:
-    kind: ClusterRepository
-    name: kopiur
+    kind: Repository
+    name: "${APP}"
   source:
     fromPolicy:
       name: "${APP}"

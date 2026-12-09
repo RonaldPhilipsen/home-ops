@@ -9,8 +9,8 @@ metadata:
   namespace: observability
 spec:
   repository:
-    kind: ClusterRepository
-    name: kopiur
+    kind: Repository
+    name: grafana
   identity:
     username: grafana
     hostname: observability
@@ -32,7 +32,7 @@ spec:
     keepHourly: 6
     keepDaily: 1
     keepWeekly: 4
-  # The repository on the NAS belongs to user 2000, like all other backups.
+  # The repository folder on the NAS belongs to user 2000.
   mover:
     podSecurityContext:
       runAsUser: 2000
@@ -51,3 +51,64 @@ spec:
     cron: "0 * * * *"
     jitter: 30m
     runOnCreate: false
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kopiur.home-operations.com/repository_v1alpha1.json
+# A kopia repository for this app only, in its own folder on the NAS. The
+# folder must exist and belong to user 2000 before the first backup.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Repository
+metadata:
+  name: grafana
+  namespace: observability
+spec:
+  backend:
+    filesystem:
+      path: /repository
+      volume:
+        nfs:
+          server: 172.16.20.7
+          path: /exports/Volsync/kopiur/observability-grafana
+  encryption:
+    passwordSecretRef:
+      name: grafana-kopiur
+      key: KOPIA_PASSWORD
+  moverDefaults:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+  parameters:
+    epoch:
+      minDuration: 6h
+  maintenance:
+    enabled: true
+    schedule:
+      quick:
+        cron: "0 */6 * * *"
+        jitter: 1h
+      full:
+        cron: "30 3 * * *"
+        jitter: 2h
+---
+# yaml-language-server: $schema=https://schemas.budimanjojo.com/external-secrets.io/externalsecret_v1.json
+# The password of this app's own kopia repository. Each app has its own
+# 1Password item, so a namespace never holds the password of another app's
+# backups.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana-kopiur
+  namespace: observability
+spec:
+  refreshInterval: 12h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: grafana-kopiur
+    creationPolicy: Owner
+  data:
+    - secretKey: KOPIA_PASSWORD
+      remoteRef:
+        key: kopiur-observability-grafana
+        property: password
