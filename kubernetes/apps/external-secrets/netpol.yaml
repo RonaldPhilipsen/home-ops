@@ -66,8 +66,6 @@ spec:
             k8s:app.kubernetes.io/name: external-secrets
       toPorts:
         - ports:
-            - port: "8080"
-              protocol: TCP
             - port: "8443"
               protocol: TCP
   egress:
