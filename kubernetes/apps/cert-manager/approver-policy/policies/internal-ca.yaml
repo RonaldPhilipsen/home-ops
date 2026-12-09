@@ -1,0 +1,80 @@
+---
+# Every BackendTLSPolicy and every client with the internal-ca bundle trusts
+# this CA, so a namespace may only get certificates for its own Services:
+#   <name>.<ns>.svc.cluster.local, <name>.<ns>.svc and <name>.<ns>
+# <name> may have more labels or be a wildcard, e.g. the pod names of a
+# StatefulSet (<pod>.<headless-svc>.<ns>.svc). No IP addresses, URIs,
+# common name, subject or CA certificates, and at most 90 days. Certificates
+# for this issuer must set spec.duration (2160h): a request without a
+# duration fails the maxDuration check.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policy.cert-manager.io/certificaterequestpolicy_v1alpha1.json
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: internal-ca
+spec:
+  allowed:
+    dnsNames:
+      required: true
+      values: ["*"]
+      validations:
+        - rule: >-
+            self.endsWith('.' + cr.namespace + '.svc.cluster.local') ||
+            self.endsWith('.' + cr.namespace + '.svc') ||
+            self.endsWith('.' + cr.namespace)
+          message: DNS names must belong to a Service in the namespace of the request
+    usages:
+      - digital signature
+      - key encipherment
+      - server auth
+      - client auth
+  constraints:
+    maxDuration: 2160h
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: ClusterIssuer
+      name: internal-ca
+---
+# vmalertmanager's certificate also names localhost and 127.0.0.1 (loopback
+# for the config reloader in the pod).
+# Only that one Certificate in observability may request them.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policy.cert-manager.io/certificaterequestpolicy_v1alpha1.json
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: internal-ca-vmalertmanager
+spec:
+  allowed:
+    dnsNames:
+      required: true
+      values: ["*"]
+      validations:
+        - rule: >-
+            self == 'localhost' ||
+            self.endsWith('.' + cr.namespace + '.svc.cluster.local') ||
+            self.endsWith('.' + cr.namespace + '.svc') ||
+            self.endsWith('.' + cr.namespace)
+          message: DNS names must be localhost or belong to a Service in the namespace of the request
+        - rule: cr.name.matches('^vmalertmanager-tls-[0-9]+$')
+          message: only the vmalertmanager-tls Certificate may request localhost
+    ipAddresses:
+      values: ["127.0.0.1"]
+      validations:
+        - rule: cr.name.matches('^vmalertmanager-tls-[0-9]+$')
+          message: only the vmalertmanager-tls Certificate may request 127.0.0.1
+    usages:
+      - digital signature
+      - key encipherment
+      - server auth
+      - client auth
+  constraints:
+    maxDuration: 2160h
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: ClusterIssuer
+      name: internal-ca
+    namespace:
+      matchNames:
+        - observability

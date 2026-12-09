@@ -1,0 +1,36 @@
+---
+# approver-policy approves or denies CertificateRequests. A request is
+# approved only when a CertificateRequestPolicy (../policies) selects its
+# issuer and namespace, the requester may `use` that policy, and the request
+# stays within what the policy allows. Requests that no policy selects stay
+# unapproved, so cert-manager never signs them.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cert-manager-approver-policy
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: v0.29.0
+        digest: sha256:cae8441d605c6df06d7bb65538b82c0c47f032a1c594239ae31dc8932d4de832
+      url: oci://quay.io/jetstack/charts/cert-manager-approver-policy
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    crds:
+      enabled: true
+    app:
+      metrics:
+        service:
+          servicemonitor:
+            enabled: true

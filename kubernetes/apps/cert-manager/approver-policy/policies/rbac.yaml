@@ -1,0 +1,35 @@
+---
+# approver-policy only applies a policy to a CertificateRequest when the
+# requester may `use` the policy. Every request in this cluster comes from
+# a Certificate, so the requester is the cert-manager controller. The
+# namespace scope of each policy is in its spec.selector.namespace.
+# Keep this list equal to the policies in this directory.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cert-manager-approver-policy:use
+rules:
+  - apiGroups: ["policy.cert-manager.io"]
+    resources: ["certificaterequestpolicies"]
+    verbs: ["use"]
+    resourceNames:
+      - internal-ca
+      - internal-ca-vmalertmanager
+      - internal-ca-cnpg-server
+      - postgres-client-ca
+      - letsencrypt-production
+      - internal-selfsigned
+      - namespaced-issuers
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cert-manager-approver-policy:use
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cert-manager-approver-policy:use
+subjects:
+  - kind: ServiceAccount
+    name: cert-manager
+    namespace: cert-manager

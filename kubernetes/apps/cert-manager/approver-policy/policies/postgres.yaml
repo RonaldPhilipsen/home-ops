@@ -1,0 +1,92 @@
+---
+# Server certificates of the CNPG clusters from internal-ca. CNPG's own
+# certificate names carry a common name and bare Service names (postgres-rw),
+# which the generic internal-ca policy does not allow, because a bare name
+# would also match a Service of that name in any other namespace. Here they
+# are limited to the -rw/-ro/-r Services of the clusters listed per namespace,
+# and to the <cluster>-server-tls Certificate of each.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policy.cert-manager.io/certificaterequestpolicy_v1alpha1.json
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: internal-ca-cnpg-server
+spec:
+  allowed:
+    commonName:
+      required: true
+      value: "*"
+      validations:
+        - rule: >-
+            {
+              'database': ['postgres', 'immich-postgres'],
+              'ai': ['pg-memini']
+            }[cr.namespace].exists(c,
+              self == c + '-rw' && cr.name.matches('^' + c + '-server-tls-[0-9]+$'))
+          message: the common name must be the -rw Service of the CNPG cluster
+    dnsNames:
+      required: true
+      values: ["*"]
+      validations:
+        - rule: >-
+            {
+              'database': ['postgres', 'immich-postgres'],
+              'ai': ['pg-memini']
+            }[cr.namespace].exists(c,
+              cr.name.matches('^' + c + '-server-tls-[0-9]+$') &&
+              [c + '-rw', c + '-ro', c + '-r'].exists(s,
+                self == s ||
+                self == s + '.' + cr.namespace ||
+                self == s + '.' + cr.namespace + '.svc' ||
+                self == s + '.' + cr.namespace + '.svc.cluster.local'))
+          message: DNS names must be the -rw/-ro/-r Services of the CNPG cluster
+    usages:
+      - digital signature
+      - key encipherment
+      - server auth
+  constraints:
+    maxDuration: 2160h
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: ClusterIssuer
+      name: internal-ca
+    namespace:
+      matchNames:
+        - database # postgres, immich-postgres
+        - ai # pg-memini
+---
+# Client certificates from postgres-client-ca, which every CNPG cluster
+# trusts for its own users. A certificate here logs in as that Postgres user,
+# so only the replication user (all clusters) and the PgBouncer auth user
+# (Pooler in database) may be requested, only from the namespaces of the
+# clusters, and only for client auth.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policy.cert-manager.io/certificaterequestpolicy_v1alpha1.json
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: postgres-client-ca
+spec:
+  allowed:
+    commonName:
+      required: true
+      value: "*"
+      validations:
+        - rule: >-
+            self == 'streaming_replica' ||
+            (self == 'cnpg_pooler_pgbouncer' && cr.namespace == 'database')
+          message: only streaming_replica, and cnpg_pooler_pgbouncer in database
+    usages:
+      - digital signature
+      - key encipherment
+      - client auth
+  constraints:
+    maxDuration: 2160h
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: ClusterIssuer
+      name: postgres-client-ca
+    namespace:
+      matchNames:
+        - database # postgres, immich-postgres, Pooler
+        - ai # pg-memini
