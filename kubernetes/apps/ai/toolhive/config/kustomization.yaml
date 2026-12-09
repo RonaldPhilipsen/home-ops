@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./mcp-group.yaml
   - ./configured-disabled-group.yaml
+  - ./auth.yaml
   - ./memini-auth.yaml
   - ./memini-entry.yaml
   - ./home-assistant-entry.yaml
@@ -13,6 +14,7 @@ resources:
   - ./flux-operator-mcp-rbac.yaml
   - ./flux-operator-mcp-entry.yaml
   - ./httproute.yaml
+  - ./netpol.yaml
   - ./virtualmcpserver.yaml
   - ./telemetry-config.yaml
   - ./dashboard/

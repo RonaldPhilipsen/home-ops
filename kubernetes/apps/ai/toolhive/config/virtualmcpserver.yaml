@@ -21,7 +21,80 @@ spec:
   telemetryConfigRef:
     name: shared-otel
     serviceName: vmcp
+  # The vMCP is its own OAuth server for MCP clients (Claude Code registers
+  # itself, RFC 7591). Users log in at Authelia (client toolhive, group
+  # lldap_admin only). The keys are in auth.yaml. Storage is in memory, so
+  # after a restart of the pod, clients must log in again.
+  # Turnstone logs in without a user: its pods present their X.509 SVID on
+  # the TLS listener (port 8443) and get a token with client_credentials. A
+  # token lives at most as long as the SVID that requested it, and a JWT-SVID
+  # lives 5 minutes, so the X.509 method is used.
+  authServerConfig:
+    issuer: https://toolhive.rphilipsen.nl
+    tlsListener:
+      certificateSecretRef:
+        name: ai-mcp-authserver-tls
+        key: tls.crt
+      privateKeySecretRef:
+        name: ai-mcp-authserver-tls
+        key: tls.key
+    spiffeTrustDomains:
+      - name: cluster
+        trustDomain: spiffe.rphilipsen.nl
+        methods:
+          - spiffe_x509
+        # The SPIRE bundle, which spire-ca-bridge (database namespace) copies
+        # into this namespace every 5 minutes
+        bundleSource:
+          type: file
+          file:
+            configMapName: spire-trust-bundle
+            configMapKey: bundle.spiffe
+    inboundGrants:
+      spiffeClientAuth:
+        - clientId: turnstone
+          trustDomainRef: cluster
+          principalPattern: spiffe://spiffe.rphilipsen.nl/ns/ai/sa/turnstone
+          methods:
+            - spiffe_x509
+          grantTypes:
+            - client_credentials
+          scopes:
+            - openid
+          resources:
+            - https://toolhive.rphilipsen.nl/mcp
+    signingKeySecretRefs:
+      - name: toolhive-authserver-signing
+        key: tls.key
+    hmacSecretRefs:
+      - name: toolhive-authserver-hmac
+        key: hmac
+    upstreamProviders:
+      - name: authelia
+        type: oidc
+        oidcConfig:
+          issuerUrl: https://auth.rphilipsen.nl
+          clientId: toolhive
+          clientSecretRef:
+            name: toolhive-oidc
+            key: TOOLHIVE_OIDC_CLIENT_SECRET
+          # The default is {resourceUrl}/oauth/callback, which is under /mcp
+          redirectUri: https://toolhive.rphilipsen.nl/oauth/callback
+          scopes:
+            - openid
+            - offline_access
+            - profile
+            - email
+            - groups
+          # auth.rphilipsen.nl resolves in-cluster to the external gateway,
+          # a private address
+          allowPrivateIPs: true
   incomingAuth:
-    type: anonymous
+    type: oidc
+    oidcConfigRef:
+      name: ai-mcp
+      # The OAuth server sets aud to resourceUrl, so both must be the same
+      audience: &resource https://toolhive.rphilipsen.nl/mcp
+      resourceUrl: *resource
   outgoingAuth:
     source: discovered

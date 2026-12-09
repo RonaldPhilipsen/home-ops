@@ -1,7 +1,8 @@
 ---
 # Lets the database-namespace CA bridge (spire-ca-bridge CronJob in
 # kubernetes/apps/database/cloudnative-pg/cluster/ca-bridge.yaml) read the pg-memini
-# CA and write its combined client CA (pg-memini-spiffe-client-ca).
+# CA and write its combined client CA (pg-memini-spiffe-client-ca), and write
+# the SPIRE bundle for the ToolHive vMCP (spire-trust-bundle).
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/role.json
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -20,6 +21,13 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames: ["pg-memini-spiffe-client-ca"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["spire-trust-bundle"]
     verbs: ["get", "update", "patch"]
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/rolebinding.json
