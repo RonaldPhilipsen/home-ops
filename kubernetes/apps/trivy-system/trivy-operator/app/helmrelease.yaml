@@ -1,0 +1,143 @@
+---
+# Scans the cluster: vulnerabilities, SBOMs and exposed secrets in the images,
+# the configuration of workloads, RBAC, the nodes, and compliance reports.
+# The reports are custom resources, and their counts are metrics.
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: trivy-operator
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 0.32.1
+        digest: sha256:39caa565eaac9388bf5d86b9853e7535ae41703b4068475ea553c3e97754c06f
+      url: oci://ghcr.io/aquasecurity/helm-charts/trivy-operator
+  maxHistory: 2
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  uninstall:
+    keepHistory: false
+
+  values:
+    operator:
+      # One Trivy server downloads the databases, and the scan jobs ask it.
+      # Without it, each scan job downloads the databases again.
+      builtInTrivyServer: true
+      scanJobsConcurrentLimit: 3
+      vulnerabilityScannerEnabled: true
+      sbomGenerationEnabled: true
+      clusterSbomCacheEnabled: true
+      exposedSecretScannerEnabled: true
+      configAuditScannerEnabled: true
+      rbacAssessmentScannerEnabled: true
+      infraAssessmentScannerEnabled: true
+      clusterComplianceEnabled: true
+      # Metrics with one series for each finding, so Grafana can list them
+      metricsFindingsEnabled: true
+      metricsVulnIdEnabled: true
+      metricsExposedSecretInfo: true
+      metricsConfigAuditInfo: true
+      metricsRbacAssessmentInfo: true
+      metricsInfraAssessmentInfo: true
+      metricsImageInfo: true
+      metricsClusterComplianceInfo: true
+
+    trivy:
+      # The scan jobs download the images from Zot on the NAS, not from the
+      # registries, so the scans do not count against the Docker Hub limits.
+      # Zot stores each registry under its name, and readers need no login.
+      # The operator puts the mirror in front of the full image name, so
+      # Docker Hub is index.docker.io. Without Zot the scans fail, and the
+      # operator tries again later.
+      registry:
+        mirror:
+          index.docker.io: registry.rphilipsen.nl/docker.io
+          ghcr.io: registry.rphilipsen.nl/ghcr.io
+          quay.io: registry.rphilipsen.nl/quay.io
+          registry.k8s.io: registry.rphilipsen.nl/registry.k8s.io
+      # The database is downloaded again when the server restarts
+      storageClassEnabled: false
+      server:
+        resources:
+          requests:
+            cpu: 50m
+            memory: 512Mi
+          limits:
+            memory: 2Gi
+        podSecurityContext:
+          runAsUser: 65534
+          runAsNonRoot: true
+          fsGroup: 65534
+          seccompProfile: { type: RuntimeDefault }
+        securityContext:
+          privileged: false
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+      # The scan jobs
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 1Gi
+
+    resources:
+      requests:
+        cpu: 20m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile: { type: RuntimeDefault }
+
+    # Talos has no kube-scheduler, kube-controller-manager or /etc/systemd
+    # directories on the host, and its /etc is read-only. Without these
+    # volumes, containerd does not try to create the missing directories.
+    nodeCollector:
+      volumeMounts:
+        - name: var-lib-etcd
+          mountPath: /var/lib/etcd
+          readOnly: true
+        - name: var-lib-kubelet
+          mountPath: /var/lib/kubelet
+          readOnly: true
+        - name: lib-systemd
+          mountPath: /lib/systemd/
+          readOnly: true
+        - name: etc-kubernetes
+          mountPath: /etc/kubernetes
+          readOnly: true
+        - name: etc-cni-netd
+          mountPath: /etc/cni/net.d/
+          readOnly: true
+      volumes:
+        - name: var-lib-etcd
+          hostPath:
+            path: /var/lib/etcd
+        - name: var-lib-kubelet
+          hostPath:
+            path: /var/lib/kubelet
+        - name: lib-systemd
+          hostPath:
+            path: /lib/systemd
+        - name: etc-kubernetes
+          hostPath:
+            path: /etc/kubernetes
+        - name: etc-cni-netd
+          hostPath:
+            path: /etc/cni/net.d/
