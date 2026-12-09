@@ -13,6 +13,12 @@ spec:
         tag: 0.7.0
         digest: sha256:ec517ccfb3232cea9c85a21ad01af0e055b3e42ab1f12d723693b0123e36595a
       url: oci://ghcr.io/home-operations/charts/konflate
+      # Accept only charts that the release workflow of konflate signed
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: ^https://token\.actions\.githubusercontent\.com$
+            subject: ^https://github\.com/home-operations/konflate/\.github/workflows/release\.yaml@refs/tags/.+$
   interval: 1h
   values:
     config:
