@@ -54,3 +54,28 @@ jobs:
           persist-credentials: false
       - name: Test the version rules
         run: scripts/test_release_version.sh
+
+  gitleaks:
+    name: gitleaks
+    runs-on: home-ops-runner
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The scan needs the commits of the change, not only the last one
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          # The version comes from .mise.toml. The other tools are not needed here.
+          install_args: aqua:gitleaks/gitleaks
+          # The environment in .mise.toml creates a Python venv
+          env: false
+      - name: Scan the new commits
+        env:
+          GITLEAKS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GITLEAKS_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: scripts/lint_gitleaks.sh
