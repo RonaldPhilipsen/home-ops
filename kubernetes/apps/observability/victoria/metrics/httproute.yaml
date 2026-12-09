@@ -12,6 +12,24 @@ spec:
       namespace: kube-system
       sectionName: https
   rules:
-    - backendRefs:
+    # Forward auth at the gateway (see default/restfox). Only lldap_admin gets in.
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia
+              namespace: security
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                - accept
+                - cookie
+                - proxy-authorization
+                - x-forwarded-for
+                - x-forwarded-host
+                - x-forwarded-proto
+      backendRefs:
         - name: vmalertmanager-vmetrics
           port: 9093

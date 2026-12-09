@@ -96,6 +96,36 @@ access_control:
         - "group:lldap_admin"
     - domain: "restfox.rphilipsen.nl"
       policy: deny
+    # Observability and operations interfaces. They have no
+    # login of their own and show private data: metrics, logs, traces, profiles,
+    # flows, and the Flux and Renovate state. Their routes use forward auth at
+    # the gateway. Only administrators get in.
+    - domain:
+        - "vmsingle.rphilipsen.nl"
+        - "vlogs.rphilipsen.nl"
+        - "vtraces.rphilipsen.nl"
+        - "vmagent.rphilipsen.nl"
+        - "vmalert.rphilipsen.nl"
+        - "alertmanager.rphilipsen.nl"
+        - "pyroscope.rphilipsen.nl"
+        - "hubble.rphilipsen.nl"
+        - "flux-operator.rphilipsen.nl"
+        - "renovate.rphilipsen.nl"
+      policy: two_factor
+      subject:
+        - "group:lldap_admin"
+    - domain:
+        - "vmsingle.rphilipsen.nl"
+        - "vlogs.rphilipsen.nl"
+        - "vtraces.rphilipsen.nl"
+        - "vmagent.rphilipsen.nl"
+        - "vmalert.rphilipsen.nl"
+        - "alertmanager.rphilipsen.nl"
+        - "pyroscope.rphilipsen.nl"
+        - "hubble.rphilipsen.nl"
+        - "flux-operator.rphilipsen.nl"
+        - "renovate.rphilipsen.nl"
+      policy: deny
     - domain: "*.rphilipsen.nl"
       policy: two_factor
 session:
