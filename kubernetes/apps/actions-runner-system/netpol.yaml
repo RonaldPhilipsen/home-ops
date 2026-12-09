@@ -1,0 +1,63 @@
+---
+# Default deny for the namespace that runs pull request code. Flux owns this
+# object. It has the same name as an older copy that existed only in the cluster.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-gateway-and-local-ingress
+spec:
+  endpointSelector: {}
+  ingress:
+    # Kubelet probes. Nothing else may connect to the pods: the controller and
+    # the listeners only make outgoing connections and expose no metrics.
+    - fromEntities:
+        - host
+        - remote-node
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # GitHub (the listener long poll, the controller, the jobs) and the package registries
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # Omada controller for the live API tests of the omada runner
+    # (the omada runner policy lifts its deny for this address)
+    - toCIDR:
+        - 192.168.0.2/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "8043"
+              protocol: TCP
+    # The NAS and Zot, used by the home-ops runner, are allowed in
+    # runners/home-ops/netpol.yaml.
+---
+# The controller and the listeners call the Kubernetes API to scale the runners.
+# The runners do not: the workflows run without job containers.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-controller-and-listener-apiserver-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          - controller-manager
+          - runner-scale-set-listener
+  egress:
+    - toEntities:
+        - kube-apiserver
