@@ -43,12 +43,12 @@ spec:
         trustDomain: spiffe.rphilipsen.nl
         methods:
           - spiffe_x509
-        # The SPIRE bundle, which spire-ca-bridge (database namespace) copies
-        # into this namespace every 5 minutes
+        # The SPIRE bundle, which the SPIRE server publishes into this
+        # namespace itself (kubernetes/apps/ai/spire-bundle-publisher.yaml)
         bundleSource:
           type: file
           file:
-            configMapName: spire-trust-bundle
+            configMapName: spire-bundle
             configMapKey: bundle.spiffe
     inboundGrants:
       spiffeClientAuth:
