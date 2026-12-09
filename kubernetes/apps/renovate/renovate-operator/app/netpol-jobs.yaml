@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
+# The Renovate jobs run code from the repositories they update (package
+# managers, post-upgrade steps). They mount no service account token and
+# never call the Kubernetes API, so they may not reach it or the nodes, even
+# if a namespace policy allows it for the operator.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-renovate-jobs-api
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: renovate-operator.mogenius.com/renovatejob
+        operator: Exists
+  egressDeny:
+    - toEntities:
+        - kube-apiserver
+        - host
+        - remote-node

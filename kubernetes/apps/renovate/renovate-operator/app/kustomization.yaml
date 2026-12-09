@@ -11,6 +11,7 @@ resources:
   - ./discus.yaml
   - ./discus-tls.yaml
   - ./serviceaccount.yaml
+  - ./netpol-jobs.yaml
 patches:
   - path: patch-role.yaml
     target:
