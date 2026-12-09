@@ -103,9 +103,14 @@ spec:
             # VAAPI hardware acceleration. The AMD device plugin mounts
             # /dev/dri and allows it in the device cgroup. A hostPath mount
             # alone gives EPERM on open without privileged.
+            # The memory limit keeps a bad upload or transcode from taking the
+            # node down. The peak in 30 days was 850Mi.
             resources:
+              requests:
+                memory: 1Gi
               limits:
                 amd.com/gpu: 1
+                memory: 4Gi
 
         # Enables Jellyfin's native HTTPS (8920, tls.yaml) in network.xml on
         # every start, so the setting lives in git. HTTP 8096 stays for
