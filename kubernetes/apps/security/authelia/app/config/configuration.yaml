@@ -62,6 +62,11 @@ ntp:
 identity_validation:
   reset_password:
     jwt_secret: "{{ .RESET_PASSWORD_JWT }}"
+# Authelia checks new passwords at a reset. LLDAP has no password policy.
+password_policy:
+  zxcvbn:
+    enabled: true
+    min_score: 3
 authentication_backend:
   password_reset:
     disable: false
@@ -245,7 +250,6 @@ identity_providers:
         authorization_policy: "two_factor"
         redirect_uris:
           - "https://hass.rphilipsen.nl/auth/oidc/callback"
-          - "https://172.16.10.24/auth/oidc/callback"
         scopes:
           - "openid"
           - "profile"
