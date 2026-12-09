@@ -8,6 +8,11 @@ route:
     - receiver: "null"
       matchers:
         - alertname = "InfoInhibitor"
+    # Fires for about an hour for each new vulnerability (trivy-operator), so a
+    # resolved message tells nothing
+    - receiver: email-no-resolved
+      matchers:
+        - alertname = "TrivyNewVulnerability"
     - receiver: "null"
       matchers:
         - alertname = "Watchdog"
@@ -42,3 +47,13 @@ receivers:
         require_tls: true
         force_implicit_tls: false
         send_resolved: true
+  - name: email-no-resolved
+    email_configs:
+      - to: k8s@rphilipsen.nl
+        from: "{{ .SMTP_USERNAME }}"
+        smarthost: "{{ .SMTP_HOST }}:{{ .SMTP_PORT }}"
+        auth_username: "{{ .SMTP_USERNAME }}"
+        auth_password: "{{ .SMTP_PASSWORD }}"
+        require_tls: true
+        force_implicit_tls: false
+        send_resolved: false

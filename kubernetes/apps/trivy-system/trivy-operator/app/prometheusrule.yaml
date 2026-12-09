@@ -1,0 +1,49 @@
+---
+# One alert for each Critical or High vulnerability that is new in an image
+# repository. A vulnerability is new when the repository had no report of it
+# during the 7 days before the last hour, so the alert fires for about an hour,
+# and a newer tag of the same image does not repeat the vulnerabilities of the
+# older one. A repository counts only after its first successful scan, so a
+# new app or a first scan does not send every vulnerability it has.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: trivy-operator
+spec:
+  groups:
+    - name: trivy-operator.rules
+      rules:
+        - alert: TrivyNewVulnerability
+          # severity becomes the severity of the alert, vuln_severity keeps the
+          # severity of the vulnerability
+          expr: |-
+            label_replace(
+              label_replace(
+                label_replace(
+                  group by (namespace, resource_kind, resource_name, container_name, image_registry, image_repository, image_tag, vuln_id, severity, resource, installed_version, fixed_version, vuln_title) (
+                    trivy_vulnerability_id{severity=~"Critical|High"}
+                  )
+                  unless on (image_registry, image_repository, vuln_id)
+                    max_over_time(trivy_vulnerability_id{severity=~"Critical|High"}[7d] offset 1h),
+                  "vuln_severity", "$1", "severity", "(.*)"
+                ),
+                "severity", "critical", "vuln_severity", "Critical"
+              ),
+              "severity", "warning", "vuln_severity", "High"
+            )
+            and on (image_registry, image_repository)
+              group by (image_registry, image_repository) (
+                max_over_time(trivy_image_vulnerabilities[7d] offset 1h)
+              )
+          annotations:
+            summary: >-
+              New {{ $labels.vuln_severity }} vulnerability {{ $labels.vuln_id }} in
+              {{ $labels.image_registry }}/{{ $labels.image_repository }}:{{ $labels.image_tag }}
+            description: >-
+              {{ $labels.vuln_title }}.
+              Package {{ $labels.resource }} {{ $labels.installed_version }},
+              {{ if $labels.fixed_version }}fixed in {{ $labels.fixed_version }}{{ else }}no fixed version yet{{ end }}.
+              Used by {{ $labels.resource_kind }} {{ $labels.namespace }}/{{ $labels.resource_name }},
+              container {{ $labels.container_name }}.
+              Details: https://avd.aquasec.com/nvd/{{ $labels.vuln_id | toLower }}

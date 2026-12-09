@@ -6,3 +6,4 @@ resources:
   - ./helmrelease.yaml
   - ./vmservicescrape.yaml
   - ./grafanadashboard.yaml
+  - ./prometheusrule.yaml
