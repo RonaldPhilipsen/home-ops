@@ -53,10 +53,14 @@ spec:
     - name: internal-ca
       configMap:
         name: internal-ca
+    # No hostPath type on purpose. On Talos the kubelet runs in its own mount
+    # namespace without /var/log/audit, so any type check fails with "does not
+    # exist". With no type the kubelet skips the check and containerd, which
+    # sees the host paths, does the bind mount. Talos mounts this directory
+    # into its kube-apiserver static pod the same way.
     - name: audit
       hostPath:
         path: /var/log/audit/kube
-        type: Directory
   config:
     receivers:
       filelog/audit:
