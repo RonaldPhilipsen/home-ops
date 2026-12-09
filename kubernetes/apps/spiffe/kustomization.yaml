@@ -6,5 +6,4 @@ namespace: spiffe
 resources:
   - ./namespace.yaml
   - ./netpol.yaml
-  - ./ca-bridge-rbac.yaml
   - ./spire/ks.yaml
