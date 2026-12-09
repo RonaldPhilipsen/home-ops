@@ -18,7 +18,16 @@
           ]
         },
         {
-          "repositories": ["docker.io/**", "ghcr.io/**", "quay.io/**", "registry.k8s.io/**"],
+          "repositories": [
+            "docker.io/**",
+            "ghcr.io/**",
+            "quay.io/**",
+            "registry.k8s.io/**",
+            "cgr.dev/**",
+            "mirror.gcr.io/**",
+            "forgejo.ellis.link/**",
+            "registry.erwanleboucher.dev/**"
+          ],
           "deleteReferrers": true,
           "deleteUntagged": true,
           "keepTags": [{ "patterns": [".*"], "pulledWithin": "2160h" }],
@@ -82,6 +91,22 @@
           "defaultPolicy": ["read"]
         },
         "registry.k8s.io/**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"]
+        },
+        "cgr.dev/**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"]
+        },
+        "mirror.gcr.io/**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"]
+        },
+        "forgejo.ellis.link/**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"]
+        },
+        "registry.erwanleboucher.dev/**": {
           "anonymousPolicy": ["read"],
           "defaultPolicy": ["read"]
         },
@@ -165,6 +190,38 @@
           "maxConcurrentStreams": 32,
           "manifestCheckTimeout": "5s",
           "content": [{ "prefix": "**", "destination": "/registry.k8s.io" }]
+        },
+        {
+          "urls": ["https://cgr.dev"],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [{ "prefix": "**", "destination": "/cgr.dev" }]
+        },
+        {
+          "urls": ["https://mirror.gcr.io"],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [{ "prefix": "**", "destination": "/mirror.gcr.io" }]
+        },
+        {
+          "urls": ["https://forgejo.ellis.link"],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [{ "prefix": "**", "destination": "/forgejo.ellis.link" }]
+        },
+        {
+          "urls": ["https://registry.erwanleboucher.dev"],
+          "onDemand": true,
+          "stream": true,
+          "maxConcurrentStreams": 32,
+          "manifestCheckTimeout": "5s",
+          "content": [{ "prefix": "**", "destination": "/registry.erwanleboucher.dev" }]
         }
       ]
     }

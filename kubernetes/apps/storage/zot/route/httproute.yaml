@@ -1,7 +1,7 @@
 ---
-# The image cache for the nodes. containerd names the original registry in ns, and
-# Zot stores the images of ghcr.io under /v2/ghcr.io/. Other registries get a 404,
-# and containerd then uses the original registry.
+# The image cache for the nodes and the scan jobs of trivy-operator. containerd names
+# the original registry in ns, and Zot stores the images of ghcr.io under /v2/ghcr.io/.
+# Other registries get a 404, and containerd then uses the original registry.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -105,6 +105,150 @@ spec:
             path:
               type: ReplacePrefixMatch
               replacePrefixMatch: /v2/registry.k8s.io/
+        # Zot lets only this login read the cache, see zot-cache-auth
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: Authorization
+                value: "${ZOT_CACHE_AUTHORIZATION}"
+      backendRefs:
+        - name: zot
+          port: 443
+      # Image layers can be large
+      timeouts:
+        request: 0s
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v2/
+          queryParams:
+            - name: ns
+              value: cgr.dev
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v2/cgr.dev/
+        # Zot lets only this login read the cache, see zot-cache-auth
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: Authorization
+                value: "${ZOT_CACHE_AUTHORIZATION}"
+      backendRefs:
+        - name: zot
+          port: 443
+      # Image layers can be large
+      timeouts:
+        request: 0s
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v2/
+          queryParams:
+            - name: ns
+              value: mirror.gcr.io
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v2/mirror.gcr.io/
+        # Zot lets only this login read the cache, see zot-cache-auth
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: Authorization
+                value: "${ZOT_CACHE_AUTHORIZATION}"
+      backendRefs:
+        - name: zot
+          port: 443
+      # Image layers can be large
+      timeouts:
+        request: 0s
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v2/
+          queryParams:
+            - name: ns
+              value: forgejo.ellis.link
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v2/forgejo.ellis.link/
+        # Zot lets only this login read the cache, see zot-cache-auth
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: Authorization
+                value: "${ZOT_CACHE_AUTHORIZATION}"
+      backendRefs:
+        - name: zot
+          port: 443
+      # Image layers can be large
+      timeouts:
+        request: 0s
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v2/
+          queryParams:
+            - name: ns
+              value: registry.erwanleboucher.dev
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /v2/registry.erwanleboucher.dev/
+        # Zot lets only this login read the cache, see zot-cache-auth
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: Authorization
+                value: "${ZOT_CACHE_AUTHORIZATION}"
+      backendRefs:
+        - name: zot
+          port: 443
+      # Image layers can be large
+      timeouts:
+        request: 0s
+    # Clients that name the registry in the path, such as the scan jobs of
+    # trivy-operator, use the paths of Zot as they are. /v2/ answers their check
+    # of the registry.
+    - matches:
+        - path:
+            type: Exact
+            value: /v2/
+        - path:
+            type: PathPrefix
+            value: /v2/docker.io/
+        - path:
+            type: PathPrefix
+            value: /v2/ghcr.io/
+        - path:
+            type: PathPrefix
+            value: /v2/quay.io/
+        - path:
+            type: PathPrefix
+            value: /v2/registry.k8s.io/
+        - path:
+            type: PathPrefix
+            value: /v2/cgr.dev/
+        - path:
+            type: PathPrefix
+            value: /v2/mirror.gcr.io/
+        - path:
+            type: PathPrefix
+            value: /v2/forgejo.ellis.link/
+        - path:
+            type: PathPrefix
+            value: /v2/registry.erwanleboucher.dev/
+      filters:
         # Zot lets only this login read the cache, see zot-cache-auth
         - type: RequestHeaderModifier
           requestHeaderModifier:

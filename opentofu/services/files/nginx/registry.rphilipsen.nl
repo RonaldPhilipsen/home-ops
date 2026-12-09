@@ -1,11 +1,15 @@
 # containerd asks a mirror for an image and names the original registry in ns
 map $arg_ns $image_cache {
-    default         unknown;
-    ""              "";
-    docker.io       docker.io;
-    ghcr.io         ghcr.io;
-    quay.io         quay.io;
-    registry.k8s.io registry.k8s.io;
+    default                     unknown;
+    ""                          "";
+    docker.io                   docker.io;
+    ghcr.io                     ghcr.io;
+    quay.io                     quay.io;
+    registry.k8s.io             registry.k8s.io;
+    cgr.dev                     cgr.dev;
+    mirror.gcr.io               mirror.gcr.io;
+    forgejo.ellis.link          forgejo.ellis.link;
+    registry.erwanleboucher.dev registry.erwanleboucher.dev;
 }
 
 server {
