@@ -256,7 +256,11 @@ spec:
         advancedMounts:
           sonarr:
             app:
-              - path: /data
+              # downloads (to import) and own library only, not the whole share
+              - path: /data/Downloads
+                subPath: Downloads
+              - path: /data/TV
+                subPath: TV
       tmp:
         type: emptyDir
         globalMounts:

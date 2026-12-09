@@ -158,3 +158,7 @@ spec:
                 readOnly: true
       data:
         existingClaim: media-nfs
+        # only the downloads folder, not the whole library
+        globalMounts:
+          - path: /data/Downloads
+            subPath: Downloads

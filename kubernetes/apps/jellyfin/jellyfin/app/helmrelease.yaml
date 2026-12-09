@@ -209,6 +209,10 @@ spec:
 
       data:
         existingClaim: jellyfin-nfs
+        # read-only: Jellyfin must not write into the library
+        globalMounts:
+          - path: /data
+            readOnly: true
 
       transcode:
         type: emptyDir

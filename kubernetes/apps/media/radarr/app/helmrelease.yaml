@@ -251,7 +251,11 @@ spec:
         advancedMounts:
           radarr:
             app:
-              - path: /data
+              # downloads (to import) and own library only, not the whole share
+              - path: /data/Downloads
+                subPath: Downloads
+              - path: /data/Movies
+                subPath: Movies
       tmp:
         type: emptyDir
         globalMounts:
