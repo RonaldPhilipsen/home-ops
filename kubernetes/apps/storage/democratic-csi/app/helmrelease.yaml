@@ -65,9 +65,11 @@ spec:
                       # Only the zfs, lustre and onedata drivers use the
                       # host root, through chroot. local-hostpath does
                       # not. The kubelet and data mounts stay.
+                      # volumeMounts merge on mountPath, not on name.
+                      # Without mountPath, the delete removes every mount.
                       - name: csi-driver
                         volumeMounts:
-                          - name: host-dir
+                          - mountPath: /host
                             $patch: delete
                     volumes:
                       - name: host-dir
