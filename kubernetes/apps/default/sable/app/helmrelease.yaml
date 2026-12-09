@@ -22,7 +22,7 @@ spec:
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
-        runAsNonRoot: false
+        runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
       hostNetwork: false
 
