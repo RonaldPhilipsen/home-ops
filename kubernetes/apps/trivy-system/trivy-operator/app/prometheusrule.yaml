@@ -5,6 +5,9 @@
 # and a newer tag of the same image does not repeat the vulnerabilities of the
 # older one. A repository counts only after its first successful scan, so a
 # new app or a first scan does not send every vulnerability it has.
+# The alert is for each image, not for each workload: when several workloads
+# use the same image, there is one alert, and its value is the number of
+# containers with the image.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -21,7 +24,7 @@ spec:
             label_replace(
               label_replace(
                 label_replace(
-                  group by (namespace, resource_kind, resource_name, container_name, image_registry, image_repository, image_tag, vuln_id, severity, resource, installed_version, fixed_version, vuln_title) (
+                  count by (image_registry, image_repository, image_tag, vuln_id, severity, resource, installed_version, fixed_version, vuln_title) (
                     trivy_vulnerability_id{severity=~"Critical|High"}
                   )
                   unless on (image_registry, image_repository, vuln_id)
@@ -44,6 +47,6 @@ spec:
               {{ $labels.vuln_title }}.
               Package {{ $labels.resource }} {{ $labels.installed_version }},
               {{ if $labels.fixed_version }}fixed in {{ $labels.fixed_version }}{{ else }}no fixed version yet{{ end }}.
-              Used by {{ $labels.resource_kind }} {{ $labels.namespace }}/{{ $labels.resource_name }},
-              container {{ $labels.container_name }}.
+              Found in {{ $value }} container(s); the Trivy Operator - Vulnerabilities
+              dashboard lists them.
               Details: https://avd.aquasec.com/nvd/{{ $labels.vuln_id | toLower }}

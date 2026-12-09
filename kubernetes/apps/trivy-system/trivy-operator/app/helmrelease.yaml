@@ -32,6 +32,10 @@ spec:
 
   values:
     operator:
+      # The operator reads the trivy-operator ConfigMap (skipResourceByLabels
+      # below) only at start, and the chart checksum does not cover it
+      annotations:
+        configmap.reloader.stakater.com/reload: trivy-operator
       # One Trivy server downloads the databases, and the scan jobs ask it.
       # Without it, each scan job downloads the databases again.
       builtInTrivyServer: true
@@ -56,6 +60,16 @@ spec:
       metricsInfraAssessmentInfo: true
       metricsImageInfo: true
       metricsClusterComplianceInfo: true
+
+    trivyOperator:
+      # A vulnerability report belongs to a workload, not to an image, so each
+      # workload with the same image gets its own copy. Renovate starts one Job
+      # for each repository every hour, all with the same image, and each Job
+      # got a report: about 30 copies of the same findings. Skip the Jobs for a
+      # repository (they have this label key). The discovery Job of the same
+      # RenovateJob has the same image and does not have the label, so the
+      # Renovate image keeps one report.
+      skipResourceByLabels: renovate-operator.mogenius.com/project
 
     trivy:
       # Before 0.72.0, Trivy names its temporary directory after its PID. The
