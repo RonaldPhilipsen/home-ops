@@ -105,6 +105,18 @@ access_control:
         - "group:lldap_admin"
     - domain: "qb.rphilipsen.nl"
       policy: deny
+    # Prowlarr and Lidarr (media) are behind forward auth at the gateway
+    # and have no login of their own. Only administrators get in.
+    - domain:
+        - "prowlarr.rphilipsen.nl"
+        - "lidarr.rphilipsen.nl"
+      policy: two_factor
+      subject:
+        - "group:lldap_admin"
+    - domain:
+        - "prowlarr.rphilipsen.nl"
+        - "lidarr.rphilipsen.nl"
+      policy: deny
     # Observability and operations interfaces. They have no
     # login of their own and show private data: metrics, logs, traces, profiles,
     # flows, and the Flux and Renovate state. Their routes use forward auth at

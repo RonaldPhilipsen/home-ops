@@ -32,7 +32,8 @@ spec:
       name: authelia
 ---
 # Routes in media may name Authelia as the backend of an ExternalAuth
-# filter (forward auth at the gateway): media/qbittorrent.
+# filter (forward auth at the gateway): media/qbittorrent, media/prowlarr,
+# media/lidarr.
 # yaml-language-server: $schema=https://schemas.budimanjojo.com/gateway.networking.k8s.io/referencegrant_v1beta1.json
 apiVersion: gateway.networking.k8s.io/v1beta1
 kind: ReferenceGrant
