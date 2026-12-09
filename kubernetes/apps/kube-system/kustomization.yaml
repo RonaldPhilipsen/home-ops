@@ -17,6 +17,7 @@ resources:
   - ./intel-device-plugin/ks.yaml
   - ./metrics-server/ks.yaml
   - ./nfs-subdir-external-provisioner/ks.yaml
+  - ./nfs-volume-policy/ks.yaml
   - ./gateway-api-crds/ks.yaml
   - ./reloader/ks.yaml
   - ./spegel/ks.yaml

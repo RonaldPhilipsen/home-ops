@@ -11,7 +11,12 @@ cd "$(dirname "$(readlink -f "${0}")")"
 
 unit=/etc/systemd/system/garage.service
 backup=/var/backups/opentofu-garage.service
-data=/exports/data/garage
+data=/mnt/storage/garage
+# Until 2026-12 the data was in the "data" NFS share. NFS clients could read the
+# files there without S3 authentication.
+old=/mnt/storage/data/garage
+old_link=/exports/data/garage
+moved=false
 
 # The two pods in the cluster must serve all requests during the restart, so all
 # three nodes must be up. Garage says "fully operational" only in that case.
@@ -27,7 +32,7 @@ healthy() {
 }
 
 # Without the data disk, Garage would start empty on the eMMC
-mountpoint -q /exports/data || { echo "/exports/data is not mounted" >&2; exit 1; }
+mountpoint -q /mnt/storage || { echo "/mnt/storage is not mounted" >&2; exit 1; }
 
 # After a new installation of the NAS, "services" still has to install the binary
 # and the configuration. The data on the disk can be there already.
@@ -43,6 +48,11 @@ rollback() {
     echo "failed, restoring the previous unit" >&2
     journalctl -u garage.service -n 30 --no-pager >&2
     systemctl stop garage.service
+    if [[ ${moved} == true ]]; then
+        mv --no-copy -T "${data}" "${old}"
+        ln -sfn "${old_link}/data" /var/lib/garage/data
+        ln -sfn "${old_link}/meta" /var/lib/garage/meta
+    fi
     install -m 0644 "${backup}" "${unit}"
     systemctl daemon-reload
     systemctl reset-failed garage.service
@@ -65,6 +75,14 @@ fi
 install -d -m 0755 -o root -g root /opt/garage
 install -d -m 0755 -o tofu -g tofu /opt/garage/bin
 install -d -m 2750 -o tofu -g garage /etc/garage
+
+# Move the data out of the NFS share. Both paths are on the same file system,
+# so this is a rename. --no-copy makes it fail instead of copying.
+if [[ -d ${old} && ! -e ${data} ]]; then
+    [[ ${installed} == false ]] || systemctl stop garage.service
+    mv --no-copy -T "${old}" "${data}"
+    moved=true
+fi
 
 # The unit and the configuration use these links
 install -d -m 0755 -o garage -g garage /var/lib/garage
