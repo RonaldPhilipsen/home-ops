@@ -12,7 +12,6 @@ spec:
         - cluster
     - fromEntities:
         - ingress
-        - world
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system

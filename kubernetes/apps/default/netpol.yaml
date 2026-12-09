@@ -11,14 +11,6 @@ spec:
         - remote-node
     - fromEntities:
         - ingress
-        - world
-    - fromEntities:
-        - ingress
-        - world
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: default
