@@ -113,6 +113,12 @@ spec:
         initContainers:
           network-tls:
             image: *image
+            env:
+              KEYSTORE_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: jellyfin-keystore
+                    key: password
             command:
               - /bin/sh
               - -c
@@ -126,8 +132,8 @@ spec:
                   -e 's|<InternalHttpsPort>[^<]*</InternalHttpsPort>|<InternalHttpsPort>8920</InternalHttpsPort>|' \
                   -e 's|<CertificatePath */>|<CertificatePath>/tls/keystore.p12</CertificatePath>|' \
                   -e 's|<CertificatePath>[^<]*</CertificatePath>|<CertificatePath>/tls/keystore.p12</CertificatePath>|' \
-                  -e 's|<CertificatePassword */>|<CertificatePassword>jellyfin</CertificatePassword>|' \
-                  -e 's|<CertificatePassword>[^<]*</CertificatePassword>|<CertificatePassword>jellyfin</CertificatePassword>|' \
+                  -e 's|<CertificatePassword */>|<CertificatePassword>'"$KEYSTORE_PASSWORD"'</CertificatePassword>|' \
+                  -e 's|<CertificatePassword>[^<]*</CertificatePassword>|<CertificatePassword>'"$KEYSTORE_PASSWORD"'</CertificatePassword>|' \
                   "$f"
                 grep -E 'EnableHttps|CertificatePath|InternalHttpsPort' "$f"
             securityContext:
