@@ -9,4 +9,5 @@ resources:
   - ./netpol.yaml
   - ./spiffeid.yaml
   - ./tls.yaml
+  - ./keystore.yaml
   - ../../media-nfs.yaml

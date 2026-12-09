@@ -1,8 +1,9 @@
 ---
 # Backend TLS for Prowlarr (served natively on 6969). Issued by the internal
 # CA; Prowlarr loads the PKCS#12 keystore at startup, and Reloader restarts
-# it when cert-manager renews the secret. The keystore password is not a
-# secret: the secret also holds the key in clear.
+# it when cert-manager renews the secret. The keystore password is a
+# generated Secret (prowlarr-keystore, keystore.yaml). It only stops
+# accidental reads: the TLS secret also holds the key in clear.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -23,7 +24,9 @@ spec:
   keystores:
     pkcs12:
       create: true
-      password: prowlarr
+      passwordSecretRef:
+        name: prowlarr-keystore
+        key: password
       profile: Modern2023
   issuerRef:
     group: cert-manager.io
