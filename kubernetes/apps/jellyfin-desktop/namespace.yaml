@@ -8,9 +8,9 @@ metadata:
   labels:
     kustomize.toolkit.fluxcd.io/name: jellyfin-desktop
     kustomize.toolkit.fluxcd.io/namespace: jellyfin-desktop
-    # privileged: seatd runs privileged with hostPath /dev/input, so
-    # keyboards and remotes plugged in later work without a new pod. The
-    # hostPath /run/udev (libinput) also rules out baseline.
+    # privileged: seatd adds CAP_SYS_TTY_CONFIG (for the console VT), which
+    # baseline does not allow. No container runs privileged and the pod
+    # mounts no hostPath: the device plugins hand out the device nodes.
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/audit: privileged
     pod-security.kubernetes.io/warn: privileged

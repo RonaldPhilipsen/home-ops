@@ -21,10 +21,14 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
-  # Exposes the HDMI sound card of the kiosk nodes as devic.es/hdmi-audio,
-  # so the Jellyfin Desktop client gets /dev/snd with device cgroup access
-  # without running privileged. The plugin itself runs unprivileged: it
-  # only lists /dev/snd and talks to the kubelet over its socket.
+  # Exposes the devices of the Jellyfin Desktop kiosks, so that no kiosk
+  # container runs privileged or mounts a hostPath:
+  #   hdmi-audio - the HDMI sound card, for the client
+  #   input      - the input devices and the console VTs, for seatd
+  #   udev       - the udev database (read-only mount), for weston
+  # The kubelet adds the device nodes to the container's device cgroup.
+  # The plugin itself runs unprivileged: it only lists the host paths
+  # below and talks to the kubelet over its socket.
   values:
     image:
       repository: ghcr.io/squat/generic-device-plugin
@@ -33,12 +37,34 @@ spec:
       pullPolicy: IfNotPresent
     serviceAccount:
       automount: false
-    # Mount only /dev/snd (read-only) instead of the chart default /dev
+    # Mount only the host paths that the devices below list (read-only)
+    # instead of the chart default /dev. The plugin finds devices by
+    # listing these paths in its own filesystem.
     hostPathMounts:
       - name: snd
         hostPath: /dev/snd
         readOnly: true
         type: Directory
+      - name: input
+        hostPath: /dev/input
+        readOnly: true
+        type: Directory
+      - name: udev
+        hostPath: /run/udev
+        readOnly: true
+        type: Directory
+      - name: tty0
+        hostPath: /dev/tty0
+        readOnly: true
+        type: CharDevice
+      - name: tty1
+        hostPath: /dev/tty1
+        readOnly: true
+        type: CharDevice
+      - name: tty2
+        hostPath: /dev/tty2
+        readOnly: true
+        type: CharDevice
     devices:
       # One device per node with every node of the HDMI card (card 0,
       # snd_hda_intel on the PCH). The PCM numbers are the HDMI/DP ports of
@@ -60,6 +86,59 @@ spec:
                 optional: true
               - path: /dev/snd/pcmC0D9p
                 optional: true
+      # One device per node for seatd: every evdev node that exists when
+      # the plugin lists /dev/input, and the VTs. seatd opens tty0 to find
+      # the active VT (tty1 on beta, tty2 on charlie, where the Talos
+      # dashboard runs) and puts that VT in graphics mode with the
+      # keyboard off, so that keystrokes do not reach the console and
+      # Ctrl+Alt+Del does not reboot the node (Talos 1.14 reboots on it).
+      # The paths are listed one by one, because squat makes a separate
+      # device of each match of a glob. The kubelet hands the nodes to the
+      # container at pod start, so an input device plugged in later needs
+      # a new pod. "rw" leaves out "m" (mknod).
+      - name: input
+        groups:
+          - count: 1
+            paths:
+              - path: /dev/tty0
+                permissions: rw
+              - path: /dev/tty1
+                permissions: rw
+              - path: /dev/tty2
+                permissions: rw
+              - {path: /dev/input/event0, permissions: rw, optional: true}
+              - {path: /dev/input/event1, permissions: rw, optional: true}
+              - {path: /dev/input/event2, permissions: rw, optional: true}
+              - {path: /dev/input/event3, permissions: rw, optional: true}
+              - {path: /dev/input/event4, permissions: rw, optional: true}
+              - {path: /dev/input/event5, permissions: rw, optional: true}
+              - {path: /dev/input/event6, permissions: rw, optional: true}
+              - {path: /dev/input/event7, permissions: rw, optional: true}
+              - {path: /dev/input/event8, permissions: rw, optional: true}
+              - {path: /dev/input/event9, permissions: rw, optional: true}
+              - {path: /dev/input/event10, permissions: rw, optional: true}
+              - {path: /dev/input/event11, permissions: rw, optional: true}
+              - {path: /dev/input/event12, permissions: rw, optional: true}
+              - {path: /dev/input/event13, permissions: rw, optional: true}
+              - {path: /dev/input/event14, permissions: rw, optional: true}
+              - {path: /dev/input/event15, permissions: rw, optional: true}
+              - {path: /dev/input/event16, permissions: rw, optional: true}
+              - {path: /dev/input/event17, permissions: rw, optional: true}
+              - {path: /dev/input/event18, permissions: rw, optional: true}
+              - {path: /dev/input/event19, permissions: rw, optional: true}
+              - {path: /dev/input/event20, permissions: rw, optional: true}
+              - {path: /dev/input/event21, permissions: rw, optional: true}
+              - {path: /dev/input/event22, permissions: rw, optional: true}
+              - {path: /dev/input/event23, permissions: rw, optional: true}
+      # The udev database as a read-only bind mount, for libinput in
+      # weston. A device mount keeps hostPath out of the pod spec.
+      - name: udev
+        groups:
+          - count: 1
+            paths:
+              - path: /run/udev
+                type: Mount
+                readOnly: true
   # Chart 0.2.0 has no scheduling values and sets privileged: true in the
   # template (main makes it a value). The plugin only lists /dev/snd and
   # serves the kubelet socket, so it runs without privileges here. It stays
