@@ -1,0 +1,47 @@
+---
+# Public certificates through the Cloudflare DNS-01 solver. Each namespace
+# may only request the names listed for it below; other namespaces are not
+# selected, so their requests are never approved. To add a host, add it to
+# both lists (selector and rule).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policy.cert-manager.io/certificaterequestpolicy_v1alpha1.json
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: letsencrypt-production
+spec:
+  allowed:
+    commonName:
+      value: rphilipsen.nl
+      validations:
+        - rule: cr.namespace in ['cert-manager', 'kube-system']
+          message: only the wildcard certificates may set a common name
+    dnsNames:
+      required: true
+      values: ["rphilipsen.nl", "*.rphilipsen.nl"]
+      validations:
+        - rule: >-
+            self in {
+              'cert-manager': ['rphilipsen.nl', '*.rphilipsen.nl'],
+              'kube-system': ['rphilipsen.nl', '*.rphilipsen.nl'],
+              'database': ['mqtt.rphilipsen.nl'],
+              'network': ['omada.rphilipsen.nl'],
+              'storage': ['registry-cluster.rphilipsen.nl', 'manifests.rphilipsen.nl']
+            }[cr.namespace]
+          message: this namespace may not request this DNS name
+    usages:
+      - digital signature
+      - key encipherment
+      - server auth
+      - client auth
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: ClusterIssuer
+      name: letsencrypt-production
+    namespace:
+      matchNames:
+        - cert-manager # rphilipsen-nl-production (wildcard)
+        - kube-system # rphilipsen-nl-production (Cilium gateway wildcard)
+        - database # vernemq-tls
+        - network # omada-controller
+        - storage # zot-tls

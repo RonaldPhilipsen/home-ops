@@ -13,3 +13,4 @@ resources:
   - ./trust-manager/ks.yaml
   - ./internal-ca/ks.yaml
   - ./postgres-ca/ks.yaml
+  - ./approver-policy/ks.yaml
