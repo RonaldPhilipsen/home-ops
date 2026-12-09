@@ -24,13 +24,15 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: home-ops-runner
     timeout-minutes: 10
+    # semVersie is an action from outside this repository, so this job gets
+    # no write access. The tag job below writes the tag.
     permissions:
-      # For the version tag
-      contents: write
+      contents: read
       # semVersie reads the title of the pull request
       pull-requests: read
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.semversie.outputs.release }}
+      version: ${{ steps.semversie.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,14 +44,31 @@ jobs:
         id: semversie
         uses: RonaldPhilipsen/semVersie@d9fb879058f41166c1b18f7974eaed5620dd596b # v2.3.6
 
+  tag:
+    name: Tag
+    needs: version
+    runs-on: home-ops-runner
+    timeout-minutes: 10
+    # Only this job can write. It runs no action except the checkout.
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       # The tag comes before the publish. It reserves the version, so that a failed
       # publish cannot leave its version to a different commit.
       - name: Tag the commit
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE: ${{ steps.semversie.outputs.release }}
-          VERSION: ${{ steps.semversie.outputs.version }}
+          RELEASE: ${{ needs.version.outputs.release }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
           version=$(scripts/release_version.sh "${RELEASE}" "${VERSION}")
@@ -63,7 +82,7 @@ jobs:
 
   publish:
     name: Publish and sign
-    needs: version
+    needs: tag
     runs-on: home-ops-runner
     timeout-minutes: 10
     permissions:
@@ -77,7 +96,7 @@ jobs:
       # Zot in the cluster, through the internal gateway, see kubernetes/apps/storage/zot
       CLUSTER: registry-push.rphilipsen.nl
       REPOSITORY: home-ops/manifests
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.tag.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
