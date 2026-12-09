@@ -21,6 +21,8 @@ spec:
       template:
         spec:
           restartPolicy: Never
+          # vmbackup talks to vmsingle and S3 over HTTPS only
+          automountServiceAccountToken: false
           # vmsingle's data (and the snapshots vmbackup reads) live on the
           # RWO local-hostpath PVC vmsingle-vmetrics, so the job must run on
           # the same node as vmsingle.

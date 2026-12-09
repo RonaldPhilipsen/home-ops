@@ -1,0 +1,8 @@
+---
+# No pod in the cluster uses the default ServiceAccount to call the API, so
+# new pods that fall back to it get no API token.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+automountServiceAccountToken: false

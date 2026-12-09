@@ -76,6 +76,8 @@ spec:
         type: Recreate
       template:
         spec:
+          # The pod has no RBAC. The operator, not Grafana, calls the API.
+          automountServiceAccountToken: false
           containers:
             - name: grafana
               # the operator writes an HTTP readiness probe

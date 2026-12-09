@@ -9,6 +9,7 @@ resources:
   - ./audit.yaml
   - ./events.yaml
   - ./rbac.yaml
+  - ./sa.yaml
   - ./syslog-lb.yaml
   - ./gateway-l4.yaml
   - ./external.yaml

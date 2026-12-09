@@ -25,6 +25,8 @@ spec:
       memory: 512Mi
   podTemplateSpec:
     spec:
+      # The server talks to its backend over HTTP and never calls the Kubernetes API
+      automountServiceAccountToken: false
       volumes:
         - name: internal-ca-bundle
           configMap:

@@ -1,0 +1,39 @@
+---
+# The pod-security labels only. Kubernetes or Helm created this namespace and
+# Flux must not own or delete it. It has no pods.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cilium-secrets
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# The pod-security labels only. Kubernetes or Helm created this namespace and
+# Flux must not own or delete it. It has no pods.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-public
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# The pod-security labels only. Kubernetes or Helm created this namespace and
+# Flux must not own or delete it. It has no pods.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-node-lease
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

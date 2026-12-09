@@ -195,6 +195,8 @@ spec:
     vmalert:
       enabled: true
       spec:
+        # No RBAC and no Kubernetes API calls: no API token in the pod
+        disableAutomountServiceAccountToken: true
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # trust store = public CAs + internal CA, for HTTPS to the other
@@ -250,6 +252,8 @@ spec:
     vmsingle:
       enabled: true
       spec:
+        # No RBAC and no Kubernetes API calls: no API token in the pod
+        disableAutomountServiceAccountToken: true
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # trust store = public CAs + internal CA, for HTTPS to the other
@@ -316,6 +320,8 @@ spec:
     vlsingle:
       enabled: true
       spec:
+        # No RBAC and no Kubernetes API calls: no API token in the pod
+        disableAutomountServiceAccountToken: true
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # trust store = public CAs + internal CA, for HTTPS to the other
@@ -403,6 +409,8 @@ spec:
     vtsingle:
       enabled: true
       spec:
+        # No RBAC and no Kubernetes API calls: no API token in the pod
+        disableAutomountServiceAccountToken: true
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # trust store = public CAs + internal CA, for HTTPS to the other
