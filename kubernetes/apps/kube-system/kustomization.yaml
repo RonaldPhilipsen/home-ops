@@ -10,6 +10,7 @@ resources:
   - ./namespace.yaml
   - ./netpol.yaml
   - ./cilium/ks.yaml
+  - ./system-namespaces/ks.yaml
   - ./coredns/ks.yaml
   - ./amd-device-plugin/ks.yaml
   - ./descheduler/ks.yaml

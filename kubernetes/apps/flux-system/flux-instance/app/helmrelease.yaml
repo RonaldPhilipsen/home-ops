@@ -73,6 +73,21 @@ spec:
             target:
               kind: OCIRepository
               name: flux-system
+          - # Enforce the restricted Pod Security level in flux-system. Every pod there
+            # (the controllers, the operator, Konflate, the tofu-controller and its
+            # runners) already meets it. The operator owns this Namespace, so the
+            # label goes in here and not in a Namespace manifest.
+            patch: |
+              apiVersion: v1
+              kind: Namespace
+              metadata:
+                name: flux-system
+                labels:
+                  pod-security.kubernetes.io/enforce: restricted
+                  pod-security.kubernetes.io/audit: restricted
+            target:
+              kind: Namespace
+              name: flux-system
           - # Increase the number of workers
             patch: |
               - op: add

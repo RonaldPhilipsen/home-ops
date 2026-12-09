@@ -5,6 +5,9 @@ kind: OpenTelemetryCollector
 metadata:
   name: gateway
 spec:
+  # Own ServiceAccount (sa.yaml) with no API token. The collector has no
+  # k8s processors, so it never calls the API.
+  serviceAccount: otel-gateway
   volumes:
     - name: internal-ca
       configMap:

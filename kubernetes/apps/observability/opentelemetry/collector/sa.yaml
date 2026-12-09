@@ -1,0 +1,15 @@
+---
+# ServiceAccounts for collectors that never call the Kubernetes API. The
+# OpenTelemetryCollector spec has no automount field, so a ServiceAccount with
+# automountServiceAccountToken: false is the way to drop the token.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: otel-gateway
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: otel-syslog
+automountServiceAccountToken: false
