@@ -17,7 +17,7 @@ server:
     key: /tls/tls.key
   disable_healthcheck: true
 log:
-  level: debug
+  level: info
 totp:
   disable: false
 webauthn:
