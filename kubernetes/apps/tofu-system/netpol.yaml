@@ -1,0 +1,69 @@
+---
+# The controller needs the API server, the artifacts of source-controller and
+# the event endpoint of notification-controller. The runners need the API
+# server for the state, and the internet for the providers, Cloudflare and
+# Pi-hole. The SSH rule for the NAS is in tofu-controller/nas/netpol.yaml.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-local-ingress
+spec:
+  endpointSelector: {}
+  ingress:
+    # kubelet probes
+    - fromEntities:
+        - host
+        - remote-node
+    # The controller calls the runners over gRPC
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tofu-system
+    # metric scrapes
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    # The Kubernetes API server only. No other port on the nodes.
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tofu-system
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # The artifacts of source-controller and the events to
+    # notification-controller. Both listen on port 9090.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app: source-controller
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app: notification-controller
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    # The provider registries, Cloudflare and Pi-hole on the NAS
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/source.toolkit.fluxcd.io/ocirepository_v1.json
+# The same signed artifact as the OCIRepository flux-system. The controller
+# reads sources only in its own namespace, so it needs a copy here. Keep the
+# URL, the version range and the signature check equal to the patch in
+# flux-system/flux-instance/app/helmrelease.yaml.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: home-ops
+spec:
+  interval: 5m
+  url: oci://manifests.rphilipsen.nl/home-ops/manifests
+  ref:
+    semver: ">=6.0.0"
+  # Accept only manifests that the publish workflow on main signed
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: ^https://token\.actions\.githubusercontent\.com$
+        subject: ^https://github\.com/RonaldPhilipsen/home-ops/\.github/workflows/publish-manifests\.yaml@refs/heads/main$

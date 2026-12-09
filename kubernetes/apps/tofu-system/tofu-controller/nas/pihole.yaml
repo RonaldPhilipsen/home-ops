@@ -5,14 +5,16 @@ kind: Terraform
 metadata:
   name: pihole
 spec:
-  approvePlan: auto
+  # No approval during the move to tofu-system. The controller makes a plan
+  # and waits. Set this back to auto after a plan without changes.
+  # approvePlan: auto
   storeReadablePlan: human
   interval: 1h
   retryInterval: 15m
   path: ./opentofu/pihole
   sourceRef:
     kind: OCIRepository
-    name: flux-system
+    name: home-ops
   # A destroy deletes the lists and the upstream servers, and DNS stops
   destroyResourcesOnDeletion: false
   vars:

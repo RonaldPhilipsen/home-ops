@@ -10,26 +10,28 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each s
 
 ## Runs in the cluster
 
-tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/flux-system/tofu-controller`. It reads `services` and `pihole` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password.
+tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/tofu-system/tofu-controller`. It reads `services` and `pihole` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password.
 
 After a merge to `main`, the controller makes a plan and applies it without approval. If a run fails, the Flux Kustomization `tofu-nas` fails and sends an alert. To see the state and the last plan, run these commands:
 
 ```sh
-kubectl -n flux-system get terraforms
-kubectl -n flux-system get configmap tfplan-default-services -o jsonpath='{.data.tfplan}'
-kubectl -n flux-system get configmap tfplan-default-pihole -o jsonpath='{.data.tfplan}'
+kubectl -n tofu-system get terraforms
+kubectl -n tofu-system get configmap tfplan-default-services -o jsonpath='{.data.tfplan}'
+kubectl -n tofu-system get configmap tfplan-default-pihole -o jsonpath='{.data.tfplan}'
 ```
+
+The controller and its runners run in the namespace `tofu-system`. The state is in the secrets `tfstate-default-services` and `tfstate-default-pihole` there. The runners can read every secret in `tofu-system`, so keep other secrets out of it.
 
 The controller has its own state in the cluster. Use your workstation for `services` only for a repair or when the cluster is down. Use it for `pihole` only when the cluster is down. The state on your workstation does not know the changes from the cluster.
 
 To stop the controller, for example during work on the NAS, suspend both levels. Flux otherwise removes the suspension from the `Terraform` resource.
 
 ```sh
-flux suspend kustomization tofu-nas
-kubectl -n flux-system patch terraform services --type=merge -p '{"spec":{"suspend":true}}'
+flux -n tofu-system suspend kustomization tofu-nas
+kubectl -n tofu-system patch terraform services --type=merge -p '{"spec":{"suspend":true}}'
 ```
 
-To continue, set `suspend` to `false` in the second command, and then run `flux resume kustomization tofu-nas`.
+To continue, set `suspend` to `false` in the second command, and then run `flux -n tofu-system resume kustomization tofu-nas`.
 
 ## The user tofu
 
@@ -183,7 +185,10 @@ If the workflow publishes while the NAS is off, the NAS returns with an older ve
 ```sh
 kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite
 flux suspend source oci flux-system
+flux -n tofu-system suspend source oci home-ops
 ```
+
+tofu-controller has its own copy of the source, `home-ops` in `tofu-system`. Suspend it too, or the controller can apply an old version to the NAS.
 
 Turn the NAS on. Wait until this command shows the newest version:
 
@@ -195,6 +200,7 @@ Then continue:
 
 ```sh
 flux resume source oci flux-system
+flux -n tofu-system resume source oci home-ops
 kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=enabled --overwrite
 ```
 
@@ -206,6 +212,8 @@ Flux accepts only artifacts that the workflow signed. Turn off this check first:
 kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite
 kubectl -n flux-system patch ocirepository flux-system --type=json -p '[{"op":"remove","path":"/spec/verify"}]'
 ```
+
+The source `home-ops` of tofu-controller keeps the check. The controller changes the NAS only after the workflow signs the version.
 
 Log in to the registry as an administrator, see "Log in to the web page". Commit the change on your local `main`. Select the next version, which must be higher than all others. Then run these commands in a clean checkout of the commit, with the Flux version from `.mise.toml`:
 

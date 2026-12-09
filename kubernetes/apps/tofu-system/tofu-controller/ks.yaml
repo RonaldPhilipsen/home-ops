@@ -6,13 +6,13 @@ metadata:
   name: tofu-controller
 spec:
   interval: 1h
-  path: ./kubernetes/apps/flux-system/tofu-controller/app
+  path: ./kubernetes/apps/tofu-system/tofu-controller/app
   prune: true
   sourceRef:
     kind: OCIRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: flux-system
+  targetNamespace: tofu-system
   wait: true
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
@@ -33,13 +33,13 @@ spec:
       failed: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'False')
       current: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'True')
   interval: 10m
-  path: ./kubernetes/apps/flux-system/tofu-controller/nas
+  path: ./kubernetes/apps/tofu-system/tofu-controller/nas
   prune: true
   sourceRef:
     kind: OCIRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: flux-system
+  targetNamespace: tofu-system
   # New certificates for all sites take six minutes
   timeout: 20m
   wait: true

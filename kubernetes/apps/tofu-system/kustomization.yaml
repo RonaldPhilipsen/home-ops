@@ -2,8 +2,11 @@
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: tofu-system
+components:
+  - ../../components/common
+  - ../../components/flux-alerts
 resources:
-  - ./externalsecret.yaml
+  - ./namespace.yaml
   - ./netpol.yaml
-  - ./pihole.yaml
-  - ./services.yaml
+  - ./tofu-controller/ks.yaml

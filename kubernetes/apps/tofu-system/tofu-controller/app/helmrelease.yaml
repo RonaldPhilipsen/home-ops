@@ -29,7 +29,14 @@ spec:
       repository: ghcr.io/flux-iac/tofu-controller
       # renovate: datasource=docker depName=ghcr.io/flux-iac/tofu-controller
       tag: v0.17.0@sha256:0bda307fe93e9707d66224be44fbcc0e050c6c4533f449390b9ad81ed2201331
+    # The controller sees only the Terraform objects, sources and secrets in
+    # its own namespace
     watchAllNamespaces: false
+    allowCrossNamespaceRefs: false
+    # The chart binds its roles to the whole cluster. rbac.yaml grants the same
+    # rights in this namespace only.
+    rbac:
+      create: false
     awsPackage:
       install: false
     runner:
@@ -39,8 +46,9 @@ spec:
         # renovate: datasource=docker depName=ghcr.io/flux-iac/tf-runner
         tag: v0.17.0@sha256:f355a568c4f803ee4276122f8b661382d058d7dc5cded285fd4616f824295516
       serviceAccount:
-        # The runners can read only the secrets in this namespace
-        namespacedRoleBindings: true
+        # The chart also adds flux-system by default. The runners run only here.
+        allowedNamespaces:
+          - tofu-system
     metrics:
       enabled: true
       serviceMonitor:
