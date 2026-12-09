@@ -1,0 +1,64 @@
+---
+# TLS certificates of the CNPG cluster immich-postgres, issued by cert-manager instead of
+# CNPG, so CNPG needs no CA key (see kubernetes/apps/cert-manager/postgres-ca).
+# Server certificate: same names as the one CNPG generates. Clients verify it
+# with ConfigMap postgres-server-ca (trust-manager), which holds the internal
+# CA. CNPG reloads Postgres when cert-manager renews it.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: immich-postgres-server-tls
+spec:
+  secretName: immich-postgres-server-tls
+  commonName: immich-postgres-rw
+  dnsNames:
+    - immich-postgres-rw
+    - immich-postgres-rw.database
+    - immich-postgres-rw.database.svc
+    - immich-postgres-rw.database.svc.cluster.local
+    - immich-postgres-r
+    - immich-postgres-r.database
+    - immich-postgres-r.database.svc
+    - immich-postgres-r.database.svc.cluster.local
+    - immich-postgres-ro
+    - immich-postgres-ro.database
+    - immich-postgres-ro.database.svc
+    - immich-postgres-ro.database.svc.cluster.local
+  usages:
+    - server auth
+    - digital signature
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
+---
+# Client certificate of the replicas (user streaming_replica), trusted
+# through Secret postgres-client-ca (clientCASecret).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: immich-postgres-replication-tls
+spec:
+  secretName: immich-postgres-replication-tls
+  commonName: streaming_replica
+  usages:
+    - client auth
+    - digital signature
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: postgres-client-ca

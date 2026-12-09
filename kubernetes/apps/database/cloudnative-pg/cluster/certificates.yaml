@@ -1,0 +1,88 @@
+---
+# TLS certificates of the CNPG cluster postgres, issued by cert-manager instead of
+# CNPG, so CNPG needs no CA key (see kubernetes/apps/cert-manager/postgres-ca).
+# Server certificate: same names as the one CNPG generates. Clients verify it
+# with ConfigMap postgres-server-ca (trust-manager), which holds the internal
+# CA. CNPG reloads Postgres when cert-manager renews it.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-server-tls
+spec:
+  secretName: postgres-server-tls
+  commonName: postgres-rw
+  dnsNames:
+    - postgres-rw
+    - postgres-rw.database
+    - postgres-rw.database.svc
+    - postgres-rw.database.svc.cluster.local
+    - postgres-r
+    - postgres-r.database
+    - postgres-r.database.svc
+    - postgres-r.database.svc.cluster.local
+    - postgres-ro
+    - postgres-ro.database
+    - postgres-ro.database.svc
+    - postgres-ro.database.svc.cluster.local
+  usages:
+    - server auth
+    - digital signature
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
+---
+# Client certificate of the replicas (user streaming_replica), trusted
+# through Secret postgres-client-ca (clientCASecret).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-replication-tls
+spec:
+  secretName: postgres-replication-tls
+  commonName: streaming_replica
+  usages:
+    - client auth
+    - digital signature
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: postgres-client-ca
+---
+# Client certificate of the PgBouncer pooler (user cnpg_pooler_pgbouncer,
+# its auth_query user), trusted through Secret postgres-client-ca.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pooler-client-tls
+spec:
+  secretName: pooler-client-tls
+  commonName: cnpg_pooler_pgbouncer
+  usages:
+    - client auth
+    - digital signature
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: postgres-client-ca

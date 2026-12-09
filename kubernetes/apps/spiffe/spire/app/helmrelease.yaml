@@ -41,5 +41,61 @@ spec:
         persistence:
           # Replicated, so the single-replica server can start on another node.
           storageClass: linstor-replicated
+    spire-server:
+      # The server publishes its trust bundle into two more ConfigMaps
+      # itself, so no other workload needs access to the SPIRE bundle:
+      #   cert-manager/spire-x509-bundle (PEM, key ca.crt): source of the
+      #     trust-manager Bundle postgres-client-ca, which CNPG uses as client
+      #     CA for SPIFFE logins (kubernetes/apps/cert-manager/postgres-ca)
+      #   ai/spire-bundle (SPIFFE JWKS, key bundle.spiffe): read by the
+      #     ToolHive vMCP to verify Turnstone's SVIDs
+      # The chart writes extra ConfigMaps only through a kubeconfig. This one
+      # points back at this cluster with the server's own service account
+      # token. The Roles that allow the writes (one ConfigMap name each) are
+      # kubernetes/apps/{cert-manager,ai}/spire-bundle-publisher-rbac.yaml.
+      kubeConfigs:
+        local:
+          kubeConfig: |
+            apiVersion: v1
+            kind: Config
+            clusters:
+              - name: local
+                cluster:
+                  server: https://kubernetes.default.svc
+                  certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            users:
+              - name: spire-server
+                user:
+                  tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+            contexts:
+              - name: local
+                context:
+                  cluster: local
+                  user: spire-server
+            current-context: local
+      # Both are on by default for every kubeConfigs entry: one would let
+      # nodes of a "cluster" named local attest, the other would run a second
+      # controller manager. The kubeconfig is for publishing only.
+      nodeAttestor:
+        externalK8sPSAT:
+          enabled: false
+      externalControllerManagers:
+        enabled: false
+      bundlePublisher:
+        externalK8sConfigMap:
+          enabled: true
+          clusters:
+            cert-manager-pem:
+              kubeConfigName: local
+              namespace: cert-manager
+              configMapName: spire-x509-bundle
+              configMapKey: ca.crt
+              format: pem
+            ai-spiffe:
+              kubeConfigName: local
+              namespace: ai
+              configMapName: spire-bundle
+              configMapKey: bundle.spiffe
+              format: spiffe
     spiffe-oidc-discovery-provider:
       enabled: false

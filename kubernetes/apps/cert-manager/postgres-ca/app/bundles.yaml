@@ -1,0 +1,135 @@
+---
+# Client CA bundle of the CNPG clusters, as Secret postgres-client-ca (key
+# ca.crt, no key) in the namespaces of the clusters. Each Cluster uses it as
+# spec.certificates.clientCASecret (Postgres ssl_ca_file):
+#   - postgres-client-root-ca: CNPG's own client certificates
+#     (streaming_replica, cnpg_pooler_pgbouncer), issued by cert-manager
+#   - spire-x509-bundle: the SPIRE X.509 CAs, so the apps' SVIDs log in.
+#     The SPIRE server rewrites this ConfigMap on every CA rotation and
+#     trust-manager follows within seconds.
+#   - inLine: the old CNPG-generated CAs (public certificates only) of
+#     postgres, immich-postgres and pg-memini, so their old replication and
+#     pooler certificates stay valid while the clusters switch over. Remove
+#     them once the clusters use the certificates from cert-manager.
+# cnpg.io/reload: CNPG re-reads a user-supplied clientCASecret only with this
+# label. Without it, Postgres keeps the old SPIRE CAs after a rotation and
+# rejects every SVID.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/trust.cert-manager.io/bundle_v1alpha1.json
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: postgres-client-ca
+spec:
+  sources:
+    - secret:
+        name: postgres-client-root-ca
+        key: tls.crt
+    - configMap:
+        name: spire-x509-bundle
+        key: ca.crt
+    - inLine: |
+        -----BEGIN CERTIFICATE-----
+        MIIBizCCATKgAwIBAgIQSwc9H3LziqgWuh+pncqQrTAKBggqhkjOPQQDAjAmMREw
+        DwYDVQQLEwhkYXRhYmFzZTERMA8GA1UEAxMIcG9zdGdyZXMwHhcNMjYxMjAyMjIw
+        NzU2WhcNMjcwMzAyMjIwNzU2WjAmMREwDwYDVQQLEwhkYXRhYmFzZTERMA8GA1UE
+        AxMIcG9zdGdyZXMwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS6RUuKA+nrU4+6
+        zpmZtJ27g5dDdXMgzqJGcfGMccSWes0qEDIXoX8s10J2qJmIyBlVb/vFnZmmG43U
+        jaA52w4mo0IwQDAOBgNVHQ8BAf8EBAMCAgQwDwYDVR0TAQH/BAUwAwEB/zAdBgNV
+        HQ4EFgQUZzdQv/rx6C6HdXT9N7HNWzKtIX8wCgYIKoZIzj0EAwIDRwAwRAIgPDEb
+        jlHg3Kd1E14RSBnjhWcMpMOaIW8sah21qQd78OYCIEOsUdk56tKE/MSIX9osEXUq
+        DRxne568HA63LjsSmACV
+        -----END CERTIFICATE-----
+        -----BEGIN CERTIFICATE-----
+        MIIBmjCCAUGgAwIBAgIRAKlqdnFlSyBvJ4Da2aKpT74wCgYIKoZIzj0EAwIwLTER
+        MA8GA1UECxMIZGF0YWJhc2UxGDAWBgNVBAMTD2ltbWljaC1wb3N0Z3JlczAeFw0y
+        NjEyMDIyMjA3NTZaFw0yNzAzMDIyMjA3NTZaMC0xETAPBgNVBAsTCGRhdGFiYXNl
+        MRgwFgYDVQQDEw9pbW1pY2gtcG9zdGdyZXMwWTATBgcqhkjOPQIBBggqhkjOPQMB
+        BwNCAARSsi8VSA9CYxm5piM+sc/n9KBVpqg1b6eGhtjyifTKKL6I4ckK9WP1derl
+        J/W5kPVZEyD0xI9akb9AAo01Pfalo0IwQDAOBgNVHQ8BAf8EBAMCAgQwDwYDVR0T
+        AQH/BAUwAwEB/zAdBgNVHQ4EFgQUhS4fPTBd23vyL77mZ2Ad28An6hUwCgYIKoZI
+        zj0EAwIDRwAwRAIgEAwXMcKrZVaNzbeVMTYie1aK7iqBGX5cuW0chRrnYPUCIE/E
+        CjRJuU2MMH6UuTCIejYw8G2VU2MTXSbD+/7681WJ
+        -----END CERTIFICATE-----
+        -----BEGIN CERTIFICATE-----
+        MIIBgjCCASmgAwIBAgIRAO5HJkAuRmKAO0g+4KpwxMwwCgYIKoZIzj0EAwIwITEL
+        MAkGA1UECxMCYWkxEjAQBgNVBAMTCXBnLW1lbWluaTAeFw0yNjEwMjgxNjE2MjJa
+        Fw0yNzAxMjYxNjE2MjJaMCExCzAJBgNVBAsTAmFpMRIwEAYDVQQDEwlwZy1tZW1p
+        bmkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQAUPImvbXm3jK2uUeSaTdu6pHq
+        4dO+MsIq1aevL2QasYoK0jO/2jNuunO0BhKuT+KaVG7zcTvR81Hkwx09zdOyo0Iw
+        QDAOBgNVHQ8BAf8EBAMCAgQwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQU25Ug
+        LMznWfpYKGqQ+39I+OqMG10wCgYIKoZIzj0EAwIDRwAwRAIgS5dKz2h6BHCpl69S
+        a1Jsv1Gs5tWj/sNmynVC1dnxLwcCIBhEdAcEtbPms9WEqNHlLh5TxxAOIFnacNUg
+        XToVxmbA
+        -----END CERTIFICATE-----
+  target:
+    secret:
+      key: ca.crt
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["database", "ai"]
+---
+# Server CA bundle of the CNPG clusters, as ConfigMap postgres-server-ca (key
+# ca.crt) in every namespace with a db-bridge sidecar. db-bridge mounts it at
+# /cnpg-ca and verifies the Postgres server certificate with it:
+#   - internal-root-ca: the clusters' server certificates come from the
+#     internal-ca ClusterIssuer (Certificates next to each Cluster)
+#   - inLine: the old CNPG-generated server CAs (public certificates only),
+#     so the bridges keep working while the clusters switch over. Remove them
+#     once the clusters serve the certificates from cert-manager.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/trust.cert-manager.io/bundle_v1alpha1.json
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: postgres-server-ca
+spec:
+  sources:
+    - secret:
+        name: internal-root-ca
+        key: tls.crt
+    - inLine: |
+        -----BEGIN CERTIFICATE-----
+        MIIBizCCATKgAwIBAgIQSwc9H3LziqgWuh+pncqQrTAKBggqhkjOPQQDAjAmMREw
+        DwYDVQQLEwhkYXRhYmFzZTERMA8GA1UEAxMIcG9zdGdyZXMwHhcNMjYxMjAyMjIw
+        NzU2WhcNMjcwMzAyMjIwNzU2WjAmMREwDwYDVQQLEwhkYXRhYmFzZTERMA8GA1UE
+        AxMIcG9zdGdyZXMwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS6RUuKA+nrU4+6
+        zpmZtJ27g5dDdXMgzqJGcfGMccSWes0qEDIXoX8s10J2qJmIyBlVb/vFnZmmG43U
+        jaA52w4mo0IwQDAOBgNVHQ8BAf8EBAMCAgQwDwYDVR0TAQH/BAUwAwEB/zAdBgNV
+        HQ4EFgQUZzdQv/rx6C6HdXT9N7HNWzKtIX8wCgYIKoZIzj0EAwIDRwAwRAIgPDEb
+        jlHg3Kd1E14RSBnjhWcMpMOaIW8sah21qQd78OYCIEOsUdk56tKE/MSIX9osEXUq
+        DRxne568HA63LjsSmACV
+        -----END CERTIFICATE-----
+        -----BEGIN CERTIFICATE-----
+        MIIBmjCCAUGgAwIBAgIRAKlqdnFlSyBvJ4Da2aKpT74wCgYIKoZIzj0EAwIwLTER
+        MA8GA1UECxMIZGF0YWJhc2UxGDAWBgNVBAMTD2ltbWljaC1wb3N0Z3JlczAeFw0y
+        NjEyMDIyMjA3NTZaFw0yNzAzMDIyMjA3NTZaMC0xETAPBgNVBAsTCGRhdGFiYXNl
+        MRgwFgYDVQQDEw9pbW1pY2gtcG9zdGdyZXMwWTATBgcqhkjOPQIBBggqhkjOPQMB
+        BwNCAARSsi8VSA9CYxm5piM+sc/n9KBVpqg1b6eGhtjyifTKKL6I4ckK9WP1derl
+        J/W5kPVZEyD0xI9akb9AAo01Pfalo0IwQDAOBgNVHQ8BAf8EBAMCAgQwDwYDVR0T
+        AQH/BAUwAwEB/zAdBgNVHQ4EFgQUhS4fPTBd23vyL77mZ2Ad28An6hUwCgYIKoZI
+        zj0EAwIDRwAwRAIgEAwXMcKrZVaNzbeVMTYie1aK7iqBGX5cuW0chRrnYPUCIE/E
+        CjRJuU2MMH6UuTCIejYw8G2VU2MTXSbD+/7681WJ
+        -----END CERTIFICATE-----
+        -----BEGIN CERTIFICATE-----
+        MIIBgjCCASmgAwIBAgIRAO5HJkAuRmKAO0g+4KpwxMwwCgYIKoZIzj0EAwIwITEL
+        MAkGA1UECxMCYWkxEjAQBgNVBAMTCXBnLW1lbWluaTAeFw0yNjEwMjgxNjE2MjJa
+        Fw0yNzAxMjYxNjE2MjJaMCExCzAJBgNVBAsTAmFpMRIwEAYDVQQDEwlwZy1tZW1p
+        bmkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQAUPImvbXm3jK2uUeSaTdu6pHq
+        4dO+MsIq1aevL2QasYoK0jO/2jNuunO0BhKuT+KaVG7zcTvR81Hkwx09zdOyo0Iw
+        QDAOBgNVHQ8BAf8EBAMCAgQwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQU25Ug
+        LMznWfpYKGqQ+39I+OqMG10wCgYIKoZIzj0EAwIDRwAwRAIgS5dKz2h6BHCpl69S
+        a1Jsv1Gs5tWj/sNmynVC1dnxLwcCIBhEdAcEtbPms9WEqNHlLh5TxxAOIFnacNUg
+        XToVxmbA
+        -----END CERTIFICATE-----
+  target:
+    configMap:
+      key: ca.crt
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["database", "ai", "media", "security", "immich"]

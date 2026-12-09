@@ -5,6 +5,7 @@ resources:
   - ./externalsecret-superuser.yaml
   - ./externalsecret-backup.yaml
   - ./objectstore.yaml
+  - ./certificates.yaml
   - ./cluster.yaml
   - ./database.yaml
   - ./scheduledbackup.yaml

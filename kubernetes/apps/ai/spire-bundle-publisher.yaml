@@ -1,0 +1,40 @@
+---
+# The SPIRE server (spiffe namespace) publishes its trust bundle into
+# ConfigMap spire-bundle here as SPIFFE JWKS (key bundle.spiffe). The ToolHive vMCP verifies
+# Turnstone's SVIDs with it (kubernetes/apps/ai/toolhive/config).
+# The server rewrites it on every CA rotation. Its BundlePublisher config is in
+# kubernetes/apps/spiffe/spire/app/helmrelease.yaml.
+# Created empty if missing (IfNotPresent), so the write never depends on
+# create rights; Flux never touches it after that.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/configmap.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spire-bundle
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/role.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spire-bundle-publisher
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["spire-bundle"]
+    verbs: ["get", "patch", "create"]
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/rolebinding.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spire-bundle-publisher
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: spire-bundle-publisher
+subjects:
+  - kind: ServiceAccount
+    name: spire-server
+    namespace: spiffe
