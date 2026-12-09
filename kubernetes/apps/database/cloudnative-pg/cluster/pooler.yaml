@@ -33,6 +33,16 @@ spec:
               memory: 128Mi
   pgbouncer:
     poolMode: session
+    # PgBouncer logs in to Postgres for its auth_query as cnpg_pooler_pgbouncer
+    # with this certificate from cert-manager (certificates.yaml). CNPG can
+    # no longer issue it, because its client CA has no key. Setting it turns
+    # off CNPG's automatic pooler setup, so the auth query and auth_user are
+    # given here (the CNPG defaults). The role and the user_search function
+    # already exist in the database.
+    serverTLSSecret:
+      name: pooler-client-tls
+    authQuery: SELECT usename, passwd FROM public.user_search($1)
     parameters:
+      auth_user: cnpg_pooler_pgbouncer
       max_client_conn: "1000"
       default_pool_size: "10"

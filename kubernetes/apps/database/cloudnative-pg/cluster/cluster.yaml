@@ -27,9 +27,16 @@ spec:
     name: cloudnative-pg-secret
   enableSuperuserAccess: true
   certificates:
-    # Combined CNPG + SPIRE CA (kept current by the spire-ca-bridge CronJob):
-    # Postgres trusts its own CA (replication/pooler) and the SPIRE CA (app SVIDs).
-    clientCASecret: postgres-spipe-client-ca
+    # All from cert-manager and trust-manager, so CNPG holds no CA key that
+    # it would have to share (kubernetes/apps/cert-manager/postgres-ca):
+    # server certificate from the internal CA; its secret's ca.crt is the
+    # server CA. Client CA = postgres client CA + SPIRE CAs (app SVIDs);
+    # CNPG needs no client CA key because the replication certificate is
+    # given too.
+    serverTLSSecret: postgres-server-tls
+    serverCASecret: postgres-server-tls
+    clientCASecret: postgres-client-ca
+    replicationTLSSecret: postgres-replication-tls
   env:
     - name: AWS_ACCESS_KEY_ID
       valueFrom:
