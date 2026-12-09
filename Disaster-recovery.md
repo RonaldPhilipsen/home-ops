@@ -252,7 +252,7 @@ chmod 600 talos/talsecret.yaml
 
 ### Recreate the 1Password Connect secret
 
-External Secrets reads every other secret from 1Password through 1Password Connect. Connect needs the Secret `onepassword-connect-secret` in the namespace `external-secrets`, and only that Secret is not created by Flux. `scripts/bootstrap-apps.sh` creates it from the 1Password item `1pwconnect` in the vault `Kubernetes`. If the Secret is lost on a running cluster, create it by hand.
+External Secrets reads every other secret from 1Password through 1Password Connect. Connect needs the Secret `onepassword-connect-secret` in the namespace `external-secrets`, and only that Secret is not created by Flux. `scripts/bootstrap-apps.sh` creates it from the 1Password item `1pwconnect` in the vault `Kubernetes-admin`. If the Secret is lost on a running cluster, create it by hand.
 
 The item has three fields. `credentials` is the `1password-credentials.json` of the Connect server. `token` is the access token for the vault `Kubernetes` only, for the store `onepassword-connect`. `admin_token` is the access token for the vaults `Kubernetes-admin` and `Kubernetes`, for the store `onepassword-connect-admin`.
 
@@ -261,16 +261,16 @@ Do not keep a copy of this Secret in a file on disk. 1Password is the only copy.
 1. Sign in to the 1Password CLI on your workstation, and make sure that you can read the item:
 
     ```sh
-    op item get 1pwconnect --vault Kubernetes --fields label=credentials,label=token,label=admin_token --format json >/dev/null && echo ok
+    op item get 1pwconnect --vault Kubernetes-admin --fields label=credentials,label=token,label=admin_token --format json >/dev/null && echo ok
     ```
 
 2. Create the Secret. The values go from `op` to `kubectl` through standard input, so they do not appear in the shell history or in the process list:
 
     ```sh
     kubectl --namespace external-secrets create secret generic onepassword-connect-secret \
-        --from-file=1pw_credentials_json=<(op read --no-newline op://Kubernetes/1pwconnect/credentials) \
-        --from-file=token=<(op read --no-newline op://Kubernetes/1pwconnect/token) \
-        --from-file=admin_token=<(op read --no-newline op://Kubernetes/1pwconnect/admin_token) \
+        --from-file=1pw_credentials_json=<(op read --no-newline op://Kubernetes-admin/1pwconnect/credentials) \
+        --from-file=token=<(op read --no-newline op://Kubernetes-admin/1pwconnect/token) \
+        --from-file=admin_token=<(op read --no-newline op://Kubernetes-admin/1pwconnect/admin_token) \
         --dry-run=client --output=yaml \
         | kubectl apply --server-side --filename -
     ```
