@@ -11,7 +11,6 @@ spec:
         - remote-node
     - fromEntities:
         - ingress
-        - world
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: media
@@ -45,8 +44,23 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
-    - toEntities:
-        - world
+    # The internet on HTTP and HTTPS. The except list keeps out the LAN, the
+    # NAS, the router, the gateway addresses and cloud metadata. Apps that call
+    # a route on a gateway need their own rule for it.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: jellyfin
@@ -66,4 +80,46 @@ spec:
       toPorts:
         - ports:
             - port: "50413"
+              protocol: TCP
+---
+# BitTorrent peers and trackers use any port, but only on the internet.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: qbittorrent-public-peer-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: qbittorrent
+  egress:
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+---
+# The Usenet server, NNTP over TLS
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: sabnzbd-news-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: sabnzbd
+  egress:
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+      toPorts:
+        - ports:
+            - port: "563"
               protocol: TCP

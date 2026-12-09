@@ -11,7 +11,6 @@ spec:
         - remote-node
     - fromEntities:
         - ingress
-        - world
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: storage
@@ -55,6 +54,13 @@ spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: garage
+  ingress:
+    - fromCIDR:
+        - 172.16.20.7/32 # Garage on the NAS
+      toPorts:
+        - ports:
+            - port: "3901"
+              protocol: TCP
   egress:
     - toCIDR:
         - 172.16.20.7/32 # Garage on the NAS
@@ -94,6 +100,7 @@ spec:
 # Flux reads the manifests from Zot, and the Actions runner pushes them. A pod that can
 # reach Zot can also use the image cache through the gateway, which adds the login. The
 # runner executes code from public pull requests, so its own policy limits the paths.
+# LAN clients use registry.rphilipsen.nl, the LoadBalancer IP, and arrive as world.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -113,6 +120,12 @@ spec:
         # The scan jobs of trivy-operator, through the image-cache route
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: trivy-system
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+    - fromEntities:
+        - world
       toPorts:
         - ports:
             - port: "5000"
