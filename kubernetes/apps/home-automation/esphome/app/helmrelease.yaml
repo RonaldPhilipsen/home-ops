@@ -84,8 +84,6 @@ spec:
       peer-link:
         type: ClusterIP
         ports:
-          http:
-            port: &port 6052
           pairing:
             port: &link 6055
     route:
