@@ -53,15 +53,20 @@ spec:
     # vchord (VectorChord) must be preloaded
     shared_preload_libraries:
       - vchord.so
-    # SPIFFE cert auth for memini (user-defined section: precedes the
-    # default scram catch-all). SVID CN = role name.
+    # SPIFFE cert auth (user-defined section). CNPG puts its fixed rules
+    # (local peer, streaming_replica, cnpg_pooler_pgbouncer) before this
+    # section and the default "host all all all scram-sha-256" after it.
+    # SVID CN = role name. Each app role may connect only to its own
+    # database: the "host ... reject" line stops it at every other database
+    # (Postgres grants CONNECT on a new database to PUBLIC) and on non-TLS
+    # connections. pgAdmin (superuser) may connect to all databases.
     pg_hba:
-      - hostssl all memini all cert
-      - hostnossl all memini all reject
-      - hostssl all turnstone all cert
-      - hostnossl all turnstone all reject
+      - hostssl memini memini all cert
+      - host all memini all reject
+      - hostssl turnstone turnstone all cert
+      - host all turnstone all reject
       - hostssl all pgadmin all cert
-      - hostnossl all pgadmin all reject
+      - host all pgadmin all reject
   plugins:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true

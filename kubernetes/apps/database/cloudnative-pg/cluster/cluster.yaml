@@ -53,25 +53,30 @@ spec:
       # Hybrid post-quantum key exchange first, classical groups as fallback.
       # Needs OpenSSL 3.5 or later in the image.
       ssl_groups: "X25519MLKEM768:X25519:prime256v1"
-    # SPIFFE cert auth for migrated roles (user-defined section: precedes the
-    # default scram catch-all). SVID CN = role name.
+    # SPIFFE cert auth (user-defined section). CNPG puts its fixed rules
+    # (local peer, streaming_replica, cnpg_pooler_pgbouncer) before this
+    # section and the default "host all all all scram-sha-256" after it.
+    # SVID CN = role name. Each app role may connect only to its own
+    # database: the "host ... reject" line stops it at every other database
+    # (Postgres grants CONNECT on a new database to PUBLIC) and on non-TLS
+    # connections. pgAdmin (superuser) may connect to all databases.
     pg_hba:
-      - hostssl all radarr all cert
-      - hostnossl all radarr all reject
-      - hostssl all sonarr all cert
-      - hostnossl all sonarr all reject
-      - hostssl all lidarr all cert
-      - hostnossl all lidarr all reject
-      - hostssl all prowlarr all cert
-      - hostnossl all prowlarr all reject
-      - hostssl all lldap all cert
-      - hostnossl all lldap all reject
-      - hostssl all authelia all cert
-      - hostnossl all authelia all reject
-      - hostssl all seerr all cert
-      - hostnossl all seerr all reject
+      - hostssl radarr radarr all cert
+      - host all radarr all reject
+      - hostssl sonarr sonarr all cert
+      - host all sonarr all reject
+      - hostssl lidarr lidarr all cert
+      - host all lidarr all reject
+      - hostssl prowlarr prowlarr all cert
+      - host all prowlarr all reject
+      - hostssl lldap lldap all cert
+      - host all lldap all reject
+      - hostssl authelia authelia all cert
+      - host all authelia all reject
+      - hostssl seerr seerr all cert
+      - host all seerr all reject
       - hostssl all pgadmin all cert
-      - hostnossl all pgadmin all reject
+      - host all pgadmin all reject
 
   plugins:
     - name: barman-cloud.cloudnative-pg.io
