@@ -149,6 +149,10 @@ spec:
         disableSelfServiceScrape: true
         disableNamespaceMatcher: true
         configSecret: alertmanager-config
+        # The operator default lags behind the Alertmanager releases
+        image:
+          # renovate: datasource=docker depName=prom/alertmanager
+          tag: v0.35.1
         # HTTPS only, with a certificate from the internal CA (tls.yaml). The
         # chart then builds vmalert's notifier URL with https; vmalert
         # verifies it through its SSL_CERT_FILE bundle.

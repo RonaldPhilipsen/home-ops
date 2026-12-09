@@ -24,6 +24,11 @@ spec:
   # Exposes the AMD iGPU on alpha as amd.com/gpu, so pods get /dev/dri
   # and /dev/kfd with device cgroup access without running privileged.
   values:
+    # The chart default lags behind the plugin releases
+    dp:
+      image:
+        # renovate: datasource=docker depName=docker.io/rocm/k8s-device-plugin
+        tag: 1.31.0.12
     node_selector_enabled: true
     node_selector:
       # No node-feature-discovery labels in this cluster: drop the chart

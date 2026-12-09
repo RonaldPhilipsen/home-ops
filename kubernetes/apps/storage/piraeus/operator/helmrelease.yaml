@@ -23,6 +23,45 @@ spec:
       retries: 3
   values:
     installCRDs: true
+    # The operator release pins older patch releases of the CSI images.
+    # These override the operator defaults, and Renovate keeps them current.
+    imageConfigOverride:
+      - base: quay.io/piraeusdatastore
+        components:
+          linstor-csi:
+            image: piraeus-csi
+            # renovate: datasource=docker depName=quay.io/piraeusdatastore/piraeus-csi
+            tag: v1.13.4
+          nfs-server:
+            image: piraeus-csi-nfs-server
+            # renovate: datasource=docker depName=quay.io/piraeusdatastore/piraeus-csi-nfs-server
+            tag: v1.13.4
+      - base: registry.k8s.io/sig-storage
+        components:
+          csi-attacher:
+            image: csi-attacher
+            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-attacher
+            tag: v4.13.1
+          csi-livenessprobe:
+            image: livenessprobe
+            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/livenessprobe
+            tag: v2.20.1
+          csi-provisioner:
+            image: csi-provisioner
+            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-provisioner
+            tag: v6.4.1
+          csi-snapshotter:
+            image: csi-snapshotter
+            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-snapshotter
+            tag: v8.7.1
+          csi-resizer:
+            image: csi-resizer
+            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-resizer
+            tag: v2.3.1
+          csi-node-driver-registrar:
+            image: csi-node-driver-registrar
+            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-node-driver-registrar
+            tag: v2.18.1
     # Talos ships LVM with metadata backups off and /etc/lvm read-only.
     # The satellites (piraeus-cluster) mount this as /etc/lvm.
     extraManifests:

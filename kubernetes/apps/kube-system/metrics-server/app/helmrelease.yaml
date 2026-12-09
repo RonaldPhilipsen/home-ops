@@ -22,6 +22,10 @@ spec:
     remediation:
       retries: 3
   values:
+    # The chart default lags behind the metrics-server releases
+    image:
+      # renovate: datasource=docker depName=registry.k8s.io/metrics-server/metrics-server
+      tag: v0.9.1
     args:
       - --kubelet-insecure-tls
       - --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname
