@@ -4,6 +4,11 @@ kind: KubeletConfig
 image: ghcr.io/siderolabs/kubelet:v1.37.4@sha256:fd044185da778d850533eb5b5c5ce0fde12c5265efea8b3f9857cc3c301cb87a
 config:
   serializeImagePulls: false
+  # The kubelet asks for its serving certificate with a
+  # kubernetes.io/kubelet-serving CSR (signed by the cluster CA) instead of
+  # signing its own. kubelet-serving-cert-approver approves the CSRs.
+  # Same as the deprecated --rotate-server-certificates flag.
+  serverTLSBootstrap: true
 extraArgs:
   max-pods: "200"
 

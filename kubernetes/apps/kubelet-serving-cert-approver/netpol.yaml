@@ -1,0 +1,17 @@
+---
+# Default deny for the namespace. The approver only talks to the API server.
+# It reaches it by the in-cluster service IP, so it needs no DNS.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-apiserver-egress
+spec:
+  endpointSelector: {}
+  ingress:
+    # kubelet probes
+    - fromEntities:
+        - host
+        - remote-node
+  egress:
+    - toEntities:
+        - kube-apiserver
