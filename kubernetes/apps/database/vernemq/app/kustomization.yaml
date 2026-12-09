@@ -9,3 +9,4 @@ resources:
   - ./externalsecret-victron.yaml
   - ./gateway-l4.yaml
   - ./certificate.yaml
+  - ./tls.yaml

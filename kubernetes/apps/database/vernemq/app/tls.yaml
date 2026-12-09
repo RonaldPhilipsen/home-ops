@@ -1,0 +1,48 @@
+---
+# Backend TLS for the VerneMQ status page: an HTTPS listener on 8889 next to
+# the plain HTTP listener on 8888, which stays for the probes and the metrics
+# scrape inside the pod network. Issued by the internal CA; Reloader restarts
+# VerneMQ when cert-manager renews the secret. (vernemq-tls in
+# certificate.yaml is the public certificate for MQTT clients.)
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vernemq-internal-tls
+spec:
+  secretName: vernemq-internal-tls
+  dnsNames:
+    - vernemq.database.svc.cluster.local
+    - vernemq.database.svc
+    - vernemq.database
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
+---
+# The gateway connects to VerneMQ's HTTPS listener and verifies it against
+# the internal CA (ConfigMap internal-ca from trust-manager; Cilium accepts
+# only ConfigMap CA refs).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/backendtlspolicy_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: vernemq
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: vernemq
+      sectionName: api-https
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: internal-ca
+    hostname: vernemq.database.svc.cluster.local

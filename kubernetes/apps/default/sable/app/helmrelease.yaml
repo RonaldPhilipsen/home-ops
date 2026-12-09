@@ -51,7 +51,8 @@ spec:
                 spec:
                   httpGet:
                     path: /
-                    port: &port 8080
+                    port: &port 8443
+                    scheme: HTTPS
                   initialDelaySeconds: 0
                   periodSeconds: 10
                   timeoutSeconds: 1
@@ -65,6 +66,7 @@ spec:
                   httpGet:
                     path: /
                     port: *port
+                    scheme: HTTPS
                   initialDelaySeconds: 0
                   periodSeconds: 10
                   timeoutSeconds: 1
@@ -74,8 +76,8 @@ spec:
       app:
         controller: sable
         ports:
-          http:
-            port: 8080
+          https:
+            port: *port
 
     route:
       app:
@@ -98,4 +100,17 @@ spec:
         globalMounts:
           - path: /app/config.json
             subPath: config.json
+            readOnly: true
+      caddyfile:
+        type: configMap
+        name: sable-caddyfile
+        globalMounts:
+          - path: /etc/caddy/Caddyfile
+            subPath: Caddyfile
+            readOnly: true
+      tls:
+        type: secret
+        name: sable-tls
+        globalMounts:
+          - path: /tls
             readOnly: true
