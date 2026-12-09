@@ -67,7 +67,7 @@ spec:
       - name: vchord
         image:
           # renovate: datasource=docker depName=ghcr.io/ronaldphilipsen/vchord
-          reference: ghcr.io/ronaldphilipsen/vchord:1.5.0-19-trixie
+          reference: ghcr.io/ronaldphilipsen/vchord:1.5.0.1-19-trixie
     parameters:
       max_connections: "200"
       shared_buffers: 256MB

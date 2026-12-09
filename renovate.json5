@@ -67,15 +67,14 @@
       automerge: true,
     },
     {
-      // Tags are the upstream version and an image revision, such as 2.1.0-pre2-r4.
-      // Docker versioning reads "pre2-r4" as a suffix and only compares tags with
-      // the same suffix, so it never offers r3 -> r4 or pre2 -> pre3. Regex
-      // versioning compares the build (the revision) before the prerelease: this
-      // works because the containers repo never resets REVISION.
-      description: ['Jellyfin Desktop tags: upstream version, prerelease and image revision'],
+      // Tags are the upstream version and an image build number, such as 2.1.0-pre2.4.
+      // Docker versioning reads "pre2.4" as a prerelease suffix and never offers
+      // 2.1.0-pre2.4 -> 2.1.0-pre2.5. Regex versioning compares the build before the
+      // prerelease: this works because the containers repo never resets BUILD.
+      description: ['Jellyfin Desktop tags: upstream version, prerelease and image build'],
       matchDatasources: ['docker'],
       matchPackageNames: ['ghcr.io/ronaldphilipsen/jellyfin-desktop'],
-      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-pre(?<prerelease>\\d+))?-r(?<build>\\d+)$',
+      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-pre(?<prerelease>\\d+))?\\.(?<build>\\d+)$',
     },
     {
       // Helm rejects "version: x@sha256:..." and Renovate cannot read the digest back,
