@@ -1,0 +1,33 @@
+---
+# qBittorrent on top of the namespace policy (kubernetes/apps/media/netpol.yaml).
+#
+# qBittorrent skips its own login for the pod network, because the gateway
+# checks every request with Authelia (the ExternalAuth filter of the route in
+# helmrelease.yaml). The namespace policy also allows the Web UI port from
+# outside the cluster and from other pods, which skips that check, so both
+# are denied here. Only the gateway (entity "ingress") and the kubelet probes
+# (entity "host") reach the Web UI. No other app uses the qBittorrent API.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: qbittorrent-webui
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: qbittorrent
+  ingressDeny:
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
