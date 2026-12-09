@@ -15,7 +15,6 @@ resources:
   - ./discus-tls.yaml
   - ./discus-token.yaml
   - ./pgadmin-secretstore.yaml
-  - ./hermes-webui-secretstore.yaml
   - ./radarr-secretstore.yaml
   - ./sonarr-secretstore.yaml
   - ./toolhive-secretstore.yaml

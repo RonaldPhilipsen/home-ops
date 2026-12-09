@@ -10,7 +10,6 @@ resources:
   - ./netpol.yaml
   - ./spire-bundle-publisher.yaml
   - ./cnpg/ks.yaml
-  - ./hermes-webui/ks.yaml
   - ./turnstone/ks.yaml
   - ./claude-platform/ks.yaml
   - ./rerank/ks.yaml
