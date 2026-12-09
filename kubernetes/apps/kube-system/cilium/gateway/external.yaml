@@ -30,12 +30,31 @@ spec:
       hostname: "*.rphilipsen.nl"
       port: 443
       protocol: HTTPS
+      # This listener is reachable from the internet through the tunnel.
+      # Allowed namespaces are listed explicitly so a new app namespace cannot publish hostnames by accident.
+      # Add the namespace of a new HTTPRoute here.
+      # Keep it to namespaces that publish a public route.
       allowedRoutes:
         kinds:
           - kind: HTTPRoute
           - kind: GRPCRoute
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values:
+                  - ai
+                  - default
+                  - flux-system
+                  - games
+                  - immich
+                  - jellyfin
+                  - media
+                  - observability
+                  - renovate
+                  - security
       tls:
         mode: Terminate
         certificateRefs:
@@ -53,11 +72,16 @@ spec:
       hostname: "rphilipsen.nl"
       port: 443
       protocol: HTTPS
+      # The apex hostname is served by routes in default only.
+      # Add a namespace here only if it must publish rphilipsen.nl itself.
       allowedRoutes:
         kinds:
           - kind: HTTPRoute
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
       tls:
         mode: Terminate
         certificateRefs:
@@ -66,12 +90,26 @@ spec:
     - name: minecraft
       protocol: TCP
       port: 25565
+      # Only games may attach to this listener: Minecraft Java port
+      # To hand it to another namespace, change the selector deliberately.
       allowedRoutes:
+        kinds:
+          - kind: TCPRoute
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: games
     - name: minecraft-bedrock
       protocol: UDP
       port: 19132
+      # Only games may attach to this listener: Minecraft Bedrock port
+      # To hand it to another namespace, change the selector deliberately.
       allowedRoutes:
+        kinds:
+          - kind: UDPRoute
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: games
