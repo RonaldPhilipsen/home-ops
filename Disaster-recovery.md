@@ -103,12 +103,21 @@ Do not create a new array or a new file system. Both commands destroy the data.
 1. On the NAS, add the shares and load them:
 
     ```sh
-    echo "/exports *(ro,no_root_squash,no_subtree_check,fsid=0)" | sudo tee -a /etc/exports
+    clients="172.16.20.4 172.16.20.5 172.16.20.6 192.168.0.0/24"
+    line="/exports"
+    for c in $clients; do line="$line $c(ro,root_squash,no_subtree_check,fsid=0)"; done
+    echo "$line" | sudo tee -a /etc/exports
     for share in Media Photos config data Volsync; do
-        echo "/exports/$share 192.168.0.0/16(rw,no_root_squash,no_subtree_check) 172.16.20.0/16(rw,no_root_squash,no_subtree_check)" | sudo tee -a /etc/exports
+        line="/exports/$share"
+        for c in $clients; do line="$line $c(rw,no_root_squash,no_subtree_check)"; done
+        echo "$line" | sudo tee -a /etc/exports
     done
+    sudo sed -i '/^\/exports /s|$| 172.16.10.24(ro,root_squash,no_subtree_check,fsid=0)|' /etc/exports
+    echo "/exports/config/home-assistant 172.16.10.24(rw,no_root_squash,no_subtree_check)" | sudo tee -a /etc/exports
     sudo exportfs -ra
     ```
+
+    The clients are the three Kubernetes nodes and the management LAN. Home Assistant (172.16.10.24) gets only its backup folder. Do not add `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files.
 
 2. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
 3. Restart rpcbind with `sudo systemctl restart rpcbind`.
