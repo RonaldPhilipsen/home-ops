@@ -41,6 +41,11 @@ spec:
             env:
               CCACHE_DIR: /cache/.ccache
               PLATFORMIO_CACHING_DIR: /cache/.platformio-cache
+            # ESPHOME_USERNAME and ESPHOME_PASSWORD turn on the dashboard
+            # login (1Password item esphome)
+            envFrom:
+              - secretRef:
+                  name: esphome
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: false
