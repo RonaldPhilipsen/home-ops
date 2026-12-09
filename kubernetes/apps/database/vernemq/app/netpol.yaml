@@ -1,0 +1,54 @@
+---
+# VerneMQ status and management listeners (ports 8888 and 8889) on top of the namespace
+# policy (kubernetes/apps/database/netpol.yaml).
+#
+# The listener has no login of its own. The gateway checks every request with
+# Authelia (the ExternalAuth filter of the route in helmrelease.yaml). The
+# namespace policy also allows this port from outside the cluster and from
+# other pods, which skips that check, so both are denied here. Allowed are
+# the gateway (entity "ingress"), the kubelet probes (entity "host") and the
+# metrics scraper in the observability namespace (the ServiceMonitor scrapes
+# /metrics on the plain port 8888).
+#
+# Port 8889 is the HTTPS listener the gateway uses (BackendTLSPolicy in
+# tls.yaml). Only the gateway needs it, so it is denied for the world and
+# for every pod, including observability. The MQTT and websocket listeners
+# are not touched.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vernemq-api
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: vernemq
+  ingressDeny:
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - observability
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "8889"
+              protocol: TCP
+    - fromEndpoints:
+        - {}
+      toPorts:
+        - ports:
+            - port: "8889"
+              protocol: TCP

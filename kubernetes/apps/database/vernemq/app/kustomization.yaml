@@ -8,5 +8,6 @@ resources:
   - ./externalsecret.yaml
   - ./externalsecret-victron.yaml
   - ./gateway-l4.yaml
+  - ./netpol.yaml
   - ./certificate.yaml
   - ./tls.yaml
