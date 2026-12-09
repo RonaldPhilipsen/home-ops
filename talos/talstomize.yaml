@@ -196,7 +196,6 @@ patches:
 
 controlplanePatches:
   - ./patches/controller/cluster.yaml
-  - ./patches/controller/machine-features.yaml
   - ./patches/controller/network-rules.yaml
 
 workerPatches:
