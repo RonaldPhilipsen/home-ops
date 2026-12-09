@@ -90,21 +90,41 @@ function apply_onepassword_secret() {
 function apply_crds() {
     log debug "Applying CRDs"
 
+    # Each entry is "<sha256> <url>". When Renovate bumps a version, the
+    # checksum no longer matches and the script fails until it is updated:
+    # sha256sum of the new download.
     local -r crds=(
         # renovate: datasource=github-releases depName=kubernetes-sigs/external-dns
-        https://raw.githubusercontent.com/kubernetes-sigs/external-dns/refs/tags/v0.19.0/config/crd/standard/dnsendpoints.externaldns.k8s.io.yaml
+        "0dbd14aff7edbd9bffc0bb04068f53c6942c94e55567674844fea22fd5f9af9b https://raw.githubusercontent.com/kubernetes-sigs/external-dns/refs/tags/v0.19.0/config/crd/standard/dnsendpoints.externaldns.k8s.io.yaml"
         # renovate: datasource=github-releases depName=kubernetes-sigs/gateway-api
-        https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.0/experimental-install.yaml
+        "0414b160767377e85fd362855501200c6b83b84758bcd532652e3fe1cc677e49 https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.0/experimental-install.yaml"
         # renovate: datasource=github-releases depName=prometheus-operator/prometheus-operator
-        https://github.com/prometheus-operator/prometheus-operator/releases/download/v0.91.0/stripped-down-crds.yaml
+        "959d2f54b9bc8fe8268e0deec72d6ce7c4f4859a9c7297401c0bd5cc36448482 https://github.com/prometheus-operator/prometheus-operator/releases/download/v0.91.0/stripped-down-crds.yaml"
     )
 
-    for crd in "${crds[@]}"; do
-        if kubectl diff --filename "${crd}" &>/dev/null; then
+    local tmp_dir
+    tmp_dir="$(mktemp -d)"
+    trap 'rm -rf "${tmp_dir}"' EXIT
+
+    local entry crd expected actual file
+    for entry in "${crds[@]}"; do
+        expected="${entry%% *}"
+        crd="${entry#* }"
+        file="${tmp_dir}/crd.yaml"
+
+        if ! curl --fail --silent --show-error --location --output "${file}" "${crd}"; then
+            log error "Failed to download CRDs" "crd=${crd}"
+        fi
+        actual="$(sha256sum "${file}" | cut --delimiter=' ' --fields=1)"
+        if [[ "${actual}" != "${expected}" ]]; then
+            log error "Checksum mismatch for CRDs" "crd=${crd}" "expected=${expected}" "actual=${actual}"
+        fi
+
+        if kubectl diff --filename "${file}" &>/dev/null; then
             log info "CRDs are up-to-date" "crd=${crd}"
             continue
         fi
-        if kubectl apply --server-side --filename "${crd}" &>/dev/null; then
+        if kubectl apply --server-side --filename "${file}" &>/dev/null; then
             log info "CRDs applied" "crd=${crd}"
         else
             log error "Failed to apply CRDs" "crd=${crd}"
