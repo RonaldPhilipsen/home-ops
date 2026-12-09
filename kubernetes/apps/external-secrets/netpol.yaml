@@ -4,7 +4,13 @@ kind: CiliumNetworkPolicy
 metadata:
   name: allow-gateway-and-local-ingress
 spec:
-  endpointSelector: {}
+  # 1Password Connect has its own, narrower ingress policy (onepassword-connect-ingress).
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - onepassword-connect
   ingress:
     - fromEntities:
         - host
@@ -17,6 +23,53 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
 
+  egress:
+    - toEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: external-secrets
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+# The Connect pod keeps the namespace egress rules, but only the External
+# Secrets controller may call its API; the kubelet (host) reaches it for probes.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: onepassword-connect-ingress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: onepassword-connect
+  ingress:
+    - fromEntities:
+        - host
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: external-secrets
+            k8s:app.kubernetes.io/name: external-secrets
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "8443"
+              protocol: TCP
   egress:
     - toEntities:
         - host

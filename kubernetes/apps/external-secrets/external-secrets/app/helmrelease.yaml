@@ -18,6 +18,21 @@ spec:
     image:
       repository: ghcr.io/external-secrets/external-secrets
     installCRDs: true
+    # The 1Password Connect API serves a certificate from the internal CA.
+    # SSL_CERT_FILE replaces the system roots, so the bundle includes the
+    # default public CAs as well.
+    extraEnv:
+      - name: SSL_CERT_FILE
+        value: /etc/internal-ca/ca-certificates.crt
+    extraVolumes:
+      - name: internal-ca-bundle
+        configMap:
+          name: internal-ca-bundle
+          optional: true
+    extraVolumeMounts:
+      - name: internal-ca-bundle
+        mountPath: /etc/internal-ca
+        readOnly: true
     serviceMonitor:
       enabled: true
       interval: 1m
