@@ -182,7 +182,7 @@ spec:
           client:
             image:
               repository: ghcr.io/ronaldphilipsen/jellyfin-desktop
-              tag: 2.1.0-pre2-r4@sha256:fd944f01f14cdbaa6568bad87b42e624a3823f3d624c6d5549351e5414c2217e
+              tag: 2.1.0-pre2.4@sha256:725d95fe0d02a26028f79e9b2dae465c485d9893170a4933b4ebb9b64916b3c0
             # The image's launcher (PID 1) starts a session bus and runs the
             # client in TV mode, fullscreen, as its child. Before every
             # start it waits for a connected display (with the TV off it
