@@ -16,7 +16,6 @@ portSelector:
 ingress:
   - subnet: 172.16.20.0/23 # nodes
   - subnet: 10.42.0.0/16 # pods
-  - subnet: 192.168.0.0/24 # default LAN: the admin workstation (until it moves to Mgmt)
   - subnet: 192.168.99.0/24 # Mgmt VLAN 99: the admin workstation and network devices
 ---
 apiVersion: v1alpha1
@@ -55,3 +54,18 @@ portSelector:
 ingress:
   - subnet: 172.16.20.0/23 # nodes
   - subnet: 10.42.0.0/16 # pods: hubble-relay, vmagent
+---
+# cilium-health (4240) and the health check of the kube-proxy replacement
+# (10256). Cilium on the other nodes probes them. Nothing outside the
+# cluster needs them, and they tell anyone who asks which nodes are healthy.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: cilium-health-ingress
+portSelector:
+  ports:
+    - 4240
+    - 10256
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23 # nodes
+  - subnet: 10.42.0.0/16 # pods

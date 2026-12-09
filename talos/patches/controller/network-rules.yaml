@@ -37,3 +37,19 @@ portSelector:
 ingress:
   - subnet: 172.16.20.0/23
   - subnet: 10.42.0.0/16 # pods: vmagent
+---
+# The Kubernetes API. The nodes (kubelet through KubePrism) and pods (through
+# the kubernetes Service) use it, and kubectl runs from the admin
+# workstation on the Mgmt VLAN. The VIP 172.16.20.20 is on this node, so the
+# rule covers it too.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: kube-apiserver-ingress
+portSelector:
+  ports:
+    - 6443
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23 # nodes
+  - subnet: 10.42.0.0/16 # pods
+  - subnet: 192.168.99.0/24 # Mgmt VLAN 99: the admin workstation
