@@ -31,6 +31,12 @@ spec:
     keepHistory: false
 
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      registry: mirror.gcr.io
+      repository: aquasec/trivy-operator
+      # renovate: datasource=docker depName=mirror.gcr.io/aquasec/trivy-operator
+      tag: 0.37.0@sha256:4dfe61ed257069e865b695f4bf9b7a03c858507aa14a281358902c7716048a46
     operator:
       # The operator reads the trivy-operator ConfigMap (skipResourceByLabels
       # below) only at start, and the chart checksum does not cover it

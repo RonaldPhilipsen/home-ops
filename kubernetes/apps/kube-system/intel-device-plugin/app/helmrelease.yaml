@@ -24,5 +24,9 @@ spec:
       retries: 3
   values:
     manager:
+      # The chart default has no digest, so the tag could be moved.
+      image:
+        # renovate: datasource=docker depName=docker.io/intel/intel-deviceplugin-operator
+        tag: 0.37.3@sha256:101d61aa9573a451c4fb1274a4032f20eae95022f7a880ebaf947d7204d98f53
       devices:
         gpu: true

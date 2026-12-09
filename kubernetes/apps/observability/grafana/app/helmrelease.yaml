@@ -15,6 +15,12 @@ spec:
       url: oci://ghcr.io/grafana/helm-charts/grafana-operator
   interval: 1h
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      registry: ghcr.io
+      repository: grafana/grafana-operator
+      # renovate: datasource=docker depName=ghcr.io/grafana/grafana-operator
+      tag: v5.26.0@sha256:f7051c56e3e0d3581455c2755d3493d0c308e555e1b8604ce77bf6db7ed6c5df
     dashboard:
       enabled: true
     serviceMonitor:

@@ -9,9 +9,10 @@ metadata:
     grafana.internal/instance: grafana
 spec:
   # Without a version the operator runs its own default, which Renovate does
-  # not see and which lags behind the Grafana releases.
-  # renovate: datasource=docker depName=docker.io/grafana/grafana
-  version: 13.4.0
+  # not see and which lags behind the Grafana releases. A version with a
+  # slash is a full image name, so the digest can follow the tag. Renovate
+  # reads it through the Grafana rule in renovate.json5.
+  version: docker.io/grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
   config:
     analytics:
       check_for_updates: "false"

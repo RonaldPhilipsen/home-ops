@@ -22,6 +22,11 @@ spec:
     remediation:
       retries: 3
   values:
+    operator:
+      image:
+        repository: quay.io/piraeusdatastore/piraeus-operator
+        # renovate: datasource=docker depName=quay.io/piraeusdatastore/piraeus-operator
+        tag: v2.12.1@sha256:1ee785f74e247928f36899e8e41b1af552a0ea3b2df5ec5d2adfa3941247535c
     installCRDs: true
     # The operator release pins older patch releases of the CSI images.
     # These override the operator defaults, and Renovate keeps them current.

@@ -21,6 +21,10 @@ spec:
     remediation:
       retries: 3
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      # renovate: datasource=docker depName=docker.io/intel/intel-gpu-plugin
+      tag: 0.37.3@sha256:020e26fc01a9f22431af8e51b97506767a32f7e50599057546611d8399a0b28b
     name: i915
     nodeFeatureRule: false
     sharedDevNum: 99

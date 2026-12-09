@@ -111,6 +111,9 @@
       matchPackageNames: [
         'ghcr.io/stacklok/toolhive/toolhive-operator',
         'ghcr.io/stacklok/toolhive/toolhive-operator-crds',
+        'ghcr.io/stacklok/toolhive/operator',
+        'ghcr.io/stacklok/toolhive/proxyrunner',
+        'ghcr.io/stacklok/toolhive/vmcp',
       ],
       groupName: 'ToolHive operator',
     },
@@ -123,6 +126,59 @@
       matchDatasources: ['docker'],
       matchPackageNames: ['ghcr.io/jellyfin/jellyfin'],
       versioning: 'regex:^(?<major>\\d{4})(?<minor>\\d{2})(?<patch>\\d{4})$',
+    },
+    {
+      // The controllers run the image of the same release as the chart. The chart
+      // and its images have no pin to each other, so one branch moves them together.
+      description: ['Group cert-manager images with the chart'],
+      matchDatasources: ['docker'],
+      matchPackageNames: [
+        'quay.io/jetstack/charts/cert-manager',
+        'quay.io/jetstack/cert-manager-controller',
+        'quay.io/jetstack/cert-manager-webhook',
+        'quay.io/jetstack/cert-manager-cainjector',
+        'quay.io/jetstack/cert-manager-acmesolver',
+        'quay.io/jetstack/cert-manager-startupapicheck',
+      ],
+      groupName: 'cert-manager',
+    },
+    {
+      description: ['Group external-secrets image with the chart'],
+      matchDatasources: ['docker'],
+      matchPackageNames: [
+        'ghcr.io/external-secrets/charts/external-secrets',
+        'ghcr.io/external-secrets/external-secrets',
+      ],
+      groupName: 'external-secrets',
+    },
+    {
+      description: ['Group the CloudNativePG operator image with the chart'],
+      matchDatasources: ['docker'],
+      matchPackageNames: [
+        'ghcr.io/cloudnative-pg/charts/cloudnative-pg',
+        'ghcr.io/cloudnative-pg/cloudnative-pg',
+      ],
+      groupName: 'cloudnative-pg operator',
+    },
+    {
+      description: ['Group the Flux Operator images with the charts'],
+      matchDatasources: ['docker'],
+      matchPackageNames: [
+        'ghcr.io/controlplaneio-fluxcd/charts/flux-operator',
+        'ghcr.io/controlplaneio-fluxcd/charts/flux-operator-mcp',
+        'ghcr.io/controlplaneio-fluxcd/flux-operator',
+        'ghcr.io/controlplaneio-fluxcd/flux-operator-mcp',
+      ],
+      groupName: 'Flux Operator',
+    },
+    {
+      // The operator image carries the config reloader as a second tag series,
+      // config-reloader-v0.76.0. Docker versioning cannot compare it with v0.76.0.
+      // The compatibility group keeps each series apart.
+      description: ['VictoriaMetrics operator and config reloader tags'],
+      matchDatasources: ['docker'],
+      matchPackageNames: ['victoriametrics/operator'],
+      versioning: 'regex:^(?<compatibility>config-reloader-)?v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
     },
     {
       // A merge changes the NAS. The LAN, the nodes and Flux depend on it.
@@ -156,6 +212,30 @@
         'https://raw\\.githubusercontent\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/(?<currentValue>v\\d[^/\\s]*)/',
       ],
       datasourceTemplate: 'github-releases',
+    },
+    {
+      // Neither image key is a repository and tag pair, and the value is a whole image name
+      description: ['ToolHive runner and vMCP images in the operator values'],
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^kubernetes/apps/ai/toolhive/operator/helmrelease\\.yaml$/',
+      ],
+      matchStrings: [
+        '(?:toolhiveRunnerImage|vmcpImage): (?<depName>ghcr\\.io/stacklok/toolhive/[\\w-]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})',
+      ],
+      datasourceTemplate: 'docker',
+    },
+    {
+      // spec.version of the Grafana resource is a full image name with the digest
+      description: ['Grafana image in the version of the Grafana resource'],
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^kubernetes/apps/observability/grafana/instance/grafana\\.yaml$/',
+      ],
+      matchStrings: [
+        '  version: (?<depName>docker\\.io/grafana/grafana):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})',
+      ],
+      datasourceTemplate: 'docker',
     },
     {
       description: "Digest-pinned oci:// references",

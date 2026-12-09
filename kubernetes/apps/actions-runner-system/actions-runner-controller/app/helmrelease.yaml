@@ -24,6 +24,11 @@ spec:
     remediation:
       retries: 3
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: ghcr.io/actions/gha-runner-scale-set-controller
+      # renovate: datasource=docker depName=ghcr.io/actions/gha-runner-scale-set-controller
+      tag: 0.15.1@sha256:4b51a20db717b194e2f3fa96cfe2ddcb21602811f79053c75fd1a383517b9f90
     fullnameOverride: *name
     replicaCount: 1
     securityContext:

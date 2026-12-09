@@ -16,6 +16,11 @@ spec:
       url: oci://ghcr.io/cloudnative-pg/charts/cloudnative-pg
 
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: ghcr.io/cloudnative-pg/cloudnative-pg
+      # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/cloudnative-pg
+      tag: 1.30.2@sha256:f96f6be3d81ec93819b443c665c575c609342fca840df90d4d87dae314a5b913
     crds:
       create: true
     monitoring:

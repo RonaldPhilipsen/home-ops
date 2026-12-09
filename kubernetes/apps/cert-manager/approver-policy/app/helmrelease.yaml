@@ -27,6 +27,11 @@ spec:
     remediation:
       retries: 3
   values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: quay.io/jetstack/cert-manager-approver-policy
+      # renovate: datasource=docker depName=quay.io/jetstack/cert-manager-approver-policy
+      tag: v0.29.0@sha256:b516dba9e41d8e29957fa8f16479fb109741f7d3f418ef6aa2b47221dfdd5ef3
     crds:
       enabled: true
     app:

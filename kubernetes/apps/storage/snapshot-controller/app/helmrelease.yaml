@@ -16,6 +16,11 @@ spec:
       url: oci://ghcr.io/piraeusdatastore/helm-charts/snapshot-controller
   values:
     controller:
+      # The chart default has no digest, so the tag could be moved.
+      image:
+        repository: registry.k8s.io/sig-storage/snapshot-controller
+        # renovate: datasource=docker depName=registry.k8s.io/sig-storage/snapshot-controller
+        tag: v8.7.1@sha256:d3c3893704c86f0fe428a6429c705b7103a653bea151db0fc5ab0fdb25bb2290
       replicaCount: 1
       pod:
         topologySpreadConstraints:
