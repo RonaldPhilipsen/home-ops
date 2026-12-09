@@ -8,6 +8,10 @@ metadata:
     dashboards: grafana
     grafana.internal/instance: grafana
 spec:
+  # Without a version the operator runs its own default, which Renovate does
+  # not see and which lags behind the Grafana releases.
+  # renovate: datasource=docker depName=docker.io/grafana/grafana
+  version: 13.4.0
   config:
     analytics:
       check_for_updates: "false"
