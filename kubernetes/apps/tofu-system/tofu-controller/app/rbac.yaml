@@ -1,0 +1,83 @@
+---
+# The rules of the chart roles tofu-cluster-reconciler-role, tofu-manager-role
+# and tofu-leader-election-role, but only in this namespace. Compare them with
+# templates/rbac.yaml of the chart after each update.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tofu-controller
+rules:
+  - apiGroups: ["infra.contrib.fluxcd.io"]
+    resources: ["terraforms"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["infra.contrib.fluxcd.io"]
+    resources: ["terraforms/finalizers"]
+    verbs: ["get", "create", "update", "patch", "delete"]
+  - apiGroups: ["infra.contrib.fluxcd.io"]
+    resources: ["terraforms/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["source.toolkit.fluxcd.io"]
+    resources: ["buckets", "externalartifacts", "gitrepositories", "ocirepositories"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["source.toolkit.fluxcd.io"]
+    resources:
+      - buckets/status
+      - externalartifacts/status
+      - gitrepositories/status
+      - ocirepositories/status
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods", "configmaps", "secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["configmaps/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["serviceaccounts"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tofu-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tofu-controller
+subjects:
+  - kind: ServiceAccount
+    name: tofu-controller
+    namespace: tofu-system
+---
+# The rules of the chart role tf-runner-role. The runners keep the state, the
+# plans and the lock in this namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tf-runner
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tf-runner
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tf-runner
+subjects:
+  - kind: ServiceAccount
+    name: tf-runner
+    namespace: tofu-system

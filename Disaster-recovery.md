@@ -155,8 +155,8 @@ The groups and clients of Pi-hole are not in this repository. If you use them, c
 1. If the cluster operates, stop OpenTofu in the cluster first, so that it does not run at the same time:
 
     ```sh
-    flux suspend kustomization tofu-nas
-    kubectl -n flux-system patch terraform services pihole --type=merge -p '{"spec":{"suspend":true}}'
+    flux -n tofu-system suspend kustomization tofu-nas
+    kubectl -n tofu-system patch terraform services pihole --type=merge -p '{"spec":{"suspend":true}}'
     ```
 
 2. On your workstation, go to the directory `opentofu` in this repository.
@@ -183,8 +183,8 @@ The groups and clients of Pi-hole are not in this repository. If you use them, c
 6. If the cluster operates, start OpenTofu in the cluster again:
 
     ```sh
-    kubectl -n flux-system patch terraform services pihole --type=merge -p '{"spec":{"suspend":false}}'
-    flux resume kustomization tofu-nas
+    kubectl -n tofu-system patch terraform services pihole --type=merge -p '{"spec":{"suspend":false}}'
+    flux -n tofu-system resume kustomization tofu-nas
     ```
 
 `host` creates the users and the systemd units. `services` installs Zot and Garage, requests a certificate for each site, and installs the nginx sites. The certificates take about six minutes. The existing data of Zot and Garage stays.
@@ -201,7 +201,7 @@ After the installation, run `sudo pihole -g` on the NAS to download the block li
 4. On the NAS, run `garage status`. If the cluster operates, the list must show three healthy nodes.
 5. If the cluster operates, run `flux get sources oci -A` on your workstation. The source `flux-system` must be ready.
 
-The host key of the NAS is new. Read it with `ssh-keyscan -t ed25519 172.16.20.7` and replace the old key in `kubernetes/apps/flux-system/tofu-controller/nas/externalsecret.yaml`. Until then, OpenTofu in the cluster cannot log in to the NAS.
+The host key of the NAS is new. Read it with `ssh-keyscan -t ed25519 172.16.20.7` and replace the old key in `kubernetes/apps/tofu-system/tofu-controller/nas/externalsecret.yaml`. Until then, OpenTofu in the cluster cannot log in to the NAS.
 
 ## Restore the cluster
 
@@ -219,7 +219,7 @@ The NAS must operate first.
 5. Follow stage 5 in `Setup.md`, but skip the step that pushes to Git. The last command, `bash scripts/bootstrap-apps.sh`, starts Flux.
 6. When the Garage pods run, follow "Restore Garage" immediately. The databases cannot start without it.
 
-The OpenTofu state in the cluster is lost too. tofu-controller starts with an empty state and applies `services` again, which changes no data. For `pihole`, set `import_pihole` to `true` in `kubernetes/apps/flux-system/tofu-controller/nas/pihole.yaml` before you start Flux. After the first run, set it to `false` again.
+The OpenTofu state in the cluster is lost too. tofu-controller starts with an empty state and applies `services` again, which changes no data. For `pihole`, set `import_pihole` to `true` in `kubernetes/apps/tofu-system/tofu-controller/nas/pihole.yaml` before you start Flux. After the first run, set it to `false` again.
 
 ### Back up the Talos secrets
 

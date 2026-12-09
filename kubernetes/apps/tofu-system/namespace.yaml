@@ -1,0 +1,14 @@
+---
+# Only tofu-controller and its runners run here. The runners can read every
+# secret in this namespace, so keep all other secrets out of it. The
+# OpenTofu state is in this namespace too, so Flux never deletes it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: _
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

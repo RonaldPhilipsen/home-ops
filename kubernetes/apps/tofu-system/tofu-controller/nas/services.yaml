@@ -6,7 +6,9 @@ kind: Terraform
 metadata:
   name: services
 spec:
-  approvePlan: auto
+  # No approval during the move to tofu-system. The controller makes a plan
+  # and waits. Set this back to auto after a plan without changes.
+  # approvePlan: auto
   storeReadablePlan: human
   interval: 1h
   # A failed run restarts services on the NAS, so do not repeat it quickly
@@ -14,7 +16,7 @@ spec:
   path: ./opentofu/services
   sourceRef:
     kind: OCIRepository
-    name: flux-system
+    name: home-ops
   # Deletion of this resource must never change the NAS
   destroyResourcesOnDeletion: false
   # Not as TF_VAR_ in the environment, because the runner refuses these names
