@@ -103,7 +103,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
 1. On the NAS, add the shares and load them:
 
     ```sh
-    clients="172.16.20.4 172.16.20.5 172.16.20.6 192.168.0.0/24"
+    clients="172.16.20.4 172.16.20.5 172.16.20.6 192.168.0.0/24 192.168.99.0/24"
     line="/exports"
     for c in $clients; do line="$line $c(ro,root_squash,no_subtree_check,fsid=0)"; done
     echo "$line" | sudo tee -a /etc/exports
@@ -117,7 +117,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo exportfs -ra
     ```
 
-    The clients are the three Kubernetes nodes and the management LAN. Home Assistant (172.16.10.24) gets only its backup folder. Do not add `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files.
+    The clients are the three Kubernetes nodes, the default LAN (192.168.0.0/24) and the management VLAN (Mgmt, VLAN 99, 192.168.99.0/24). The admin workstation moves from the default LAN to Mgmt; after that move the default LAN is removed from this list. Home Assistant (172.16.10.24) gets only its backup folder. Do not add `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files.
 
 2. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
 3. Restart rpcbind with `sudo systemctl restart rpcbind`.
