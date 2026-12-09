@@ -67,6 +67,17 @@ spec:
           ghcr.io: image-cache.rphilipsen.nl/ghcr.io
           quay.io: image-cache.rphilipsen.nl/quay.io
           registry.k8s.io: image-cache.rphilipsen.nl/registry.k8s.io
+          cgr.dev: image-cache.rphilipsen.nl/cgr.dev
+          mirror.gcr.io: image-cache.rphilipsen.nl/mirror.gcr.io
+          forgejo.ellis.link: image-cache.rphilipsen.nl/forgejo.ellis.link
+          registry.erwanleboucher.dev: image-cache.rphilipsen.nl/registry.erwanleboucher.dev
+      # The databases come from mirror.gcr.io through the same cache. For a tag,
+      # Zot asks upstream for the current version each time, so a new database
+      # arrives as soon as Aqua publishes it.
+      dbRegistry: image-cache.rphilipsen.nl
+      dbRepository: mirror.gcr.io/aquasec/trivy-db
+      javaDbRegistry: image-cache.rphilipsen.nl
+      javaDbRepository: mirror.gcr.io/aquasec/trivy-java-db
       # The database is downloaded again when the server restarts
       storageClassEnabled: false
       server:
@@ -94,6 +105,11 @@ spec:
           memory: 128Mi
         limits:
           memory: 1Gi
+
+    # The checks for the configuration audits, through the same cache
+    policiesBundle:
+      registry: image-cache.rphilipsen.nl
+      repository: mirror.gcr.io/aquasec/trivy-checks
 
     resources:
       requests:
