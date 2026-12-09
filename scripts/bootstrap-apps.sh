@@ -67,14 +67,16 @@ function apply_onepassword_secret() {
         return
     fi
 
-    local credentials token
-    if ! credentials=$(op read "${item}/credentials") || ! token=$(op read "${item}/token"); then
+    if ! op read --no-newline "${item}/credentials" >/dev/null || ! op read --no-newline "${item}/token" >/dev/null; then
         log error "Failed to read 1Password Connect credentials" "item=${item}"
     fi
 
+    # The values go from op to kubectl through file descriptors, so they do
+    # not appear in the process list or the shell history. Disaster-recovery.md
+    # uses the same commands to recreate the Secret by hand.
     if kubectl --namespace "${namespace}" create secret generic "${name}" \
-        --from-literal=1pw_credentials_json="${credentials}" \
-        --from-literal=token="${token}" \
+        --from-file=1pw_credentials_json=<(op read --no-newline "${item}/credentials") \
+        --from-file=token=<(op read --no-newline "${item}/token") \
         --dry-run=client --output=yaml \
         | kubectl apply --server-side --filename - &>/dev/null;
     then

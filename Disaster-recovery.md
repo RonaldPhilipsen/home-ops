@@ -221,6 +221,44 @@ The NAS must operate first.
 
 The OpenTofu state in the cluster is lost too. tofu-controller starts with an empty state and applies `services` again, which changes no data. For `pihole`, set `import_pihole` to `true` in `kubernetes/apps/flux-system/tofu-controller/nas/pihole.yaml` before you start Flux. After the first run, set it to `false` again.
 
+### Recreate the 1Password Connect secret
+
+External Secrets reads every other secret from 1Password through 1Password Connect. Connect needs the Secret `onepassword-connect-secret` in the namespace `external-secrets`, and only that Secret is not created by Flux. `scripts/bootstrap-apps.sh` creates it from the 1Password item `1pwconnect` in the vault `Kubernetes`. If the Secret is lost on a running cluster, create it by hand.
+
+Do not keep a copy of this Secret in a file on disk. 1Password is the only copy.
+
+1. Sign in to the 1Password CLI on your workstation, and make sure that you can read the item:
+
+    ```sh
+    op item get 1pwconnect --vault Kubernetes --fields label=credentials,label=token --format json >/dev/null && echo ok
+    ```
+
+2. Create the Secret. The values go from `op` to `kubectl` through standard input, so they do not appear in the shell history or in the process list:
+
+    ```sh
+    kubectl --namespace external-secrets create secret generic onepassword-connect-secret \
+        --from-file=1pw_credentials_json=<(op read --no-newline op://Kubernetes/1pwconnect/credentials) \
+        --from-file=token=<(op read --no-newline op://Kubernetes/1pwconnect/token) \
+        --dry-run=client --output=yaml \
+        | kubectl apply --server-side --filename -
+    ```
+
+    The `<( )` syntax is for bash and zsh. In fish, use `(op read --no-newline ... | psub)` instead. Keep `--no-newline`: without it, the values get a trailing newline and Connect rejects the token.
+
+3. Restart Connect so that it reads the new Secret:
+
+    ```sh
+    kubectl --namespace external-secrets rollout restart deployment onepassword-connect
+    ```
+
+4. Make sure that the store is ready. The `READY` column must show `True`:
+
+    ```sh
+    kubectl get clustersecretstore onepassword-connect
+    ```
+
+If you replace the Connect server in 1Password, put the new `1password-credentials.json` content in the field `credentials` and the new access token in the field `token` of the item `1pwconnect`. Then do steps 2 to 4.
+
 ### Restore Garage
 
 Garage is the S3 storage. It keeps three copies of all data: one on the NAS, one in the pod `garage-0` and one in the pod `garage-1`. The pods use local disks, so a new cluster starts with two empty nodes. One node cannot answer requests alone, because Garage needs two of the three.
