@@ -83,7 +83,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
 3. Add the file system and the NFS directories to `/etc/fstab`, and mount them.
 
     ```sh
-    sudo mkdir -p /mnt/storage /exports/{config,Media,Photos,data,Volsync}
+    sudo mkdir -p /mnt/storage /exports/{config,Media,Photos,data,Volsync,home-assistant}
     sudo tee -a /etc/fstab <<'EOF'
     UUID=0f534007-59d8-42ee-b10e-c142cb46611a /mnt/storage btrfs defaults 0 0
     /mnt/storage/config  /exports/config  none defaults,bind 0 0
@@ -91,6 +91,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
     /mnt/storage/Photos  /exports/Photos  none defaults,bind 0 0
     /mnt/storage/data    /exports/data    none defaults,bind 0 0
     /mnt/storage/Volsync /exports/Volsync none defaults,bind 0 0
+    /mnt/storage/config/home-assistant /exports/home-assistant none defaults,bind 0 0
     EOF
     sudo systemctl daemon-reload
     sudo mount -a
@@ -112,12 +113,13 @@ Do not create a new array or a new file system. Both commands destroy the data.
         for c in $clients; do line="$line $c(rw,no_root_squash,no_subtree_check)"; done
         echo "$line" | sudo tee -a /etc/exports
     done
-    sudo sed -i '/^\/exports /s|$| 172.16.10.24(ro,root_squash,no_subtree_check,fsid=0)|' /etc/exports
-    echo "/exports/config/home-assistant 172.16.10.24(rw,no_root_squash,no_subtree_check)" | sudo tee -a /etc/exports
+    sudo sed -i -e '/^\/exports /s|$| 172.16.10.24(ro,root_squash,no_subtree_check,fsid=0)|' \
+        -e '/^\/exports\/Media /s|$| 172.16.10.24(ro,root_squash,no_subtree_check)|' /etc/exports
+    echo "/exports/home-assistant 172.16.10.24(rw,no_root_squash,no_subtree_check)" | sudo tee -a /etc/exports
     sudo exportfs -ra
     ```
 
-    The clients are the three Kubernetes nodes and the management LAN. Home Assistant (172.16.10.24) gets only its backup folder. Do not add `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files.
+    The clients are the three Kubernetes nodes and the management LAN. Home Assistant (172.16.10.24) gets read-only access to `Media`, and read and write access to its backup folder. The backup folder has its own bind mount, `/exports/home-assistant`, directly under the NFSv4 root. Because `/exports` has `fsid=0`, a client cannot pass through `/exports/config` without an export of it. In Home Assistant, the backup mount uses the path `/home-assistant`. Do not add `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files.
 
 2. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
 3. Restart rpcbind with `sudo systemctl restart rpcbind`.
