@@ -7,4 +7,3 @@ resources:
   - ./immich/ks.yaml
   - namespace.yaml
   - netpol.yaml
-  - ./ca-bridge-rbac.yaml
