@@ -25,6 +25,9 @@ spec:
     crds:
       enabled: true
     replicaCount: 1
+    # approver-policy (../../approver-policy) decides which CertificateRequests
+    # are approved. The built-in approver would approve every request.
+    disableAutoApproval: true
     dns01RecursiveNameservers: https://1.1.1.1:443/dns-query,https://1.0.0.1:443/dns-query
     dns01RecursiveNameserversOnly: true
     prometheus:

@@ -12,6 +12,7 @@ spec:
   dependsOn:
     - name: cert-manager
     - name: trust-manager
+    - name: approver-policy-policies
   healthChecks:
     - apiVersion: cert-manager.io/v1
       kind: ClusterIssuer
