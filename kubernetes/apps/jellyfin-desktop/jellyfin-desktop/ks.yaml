@@ -13,6 +13,8 @@ spec:
   dependsOn:
     - name: intel-device-plugin-gpu
       namespace: kube-system
+    - name: generic-device-plugin
+      namespace: kube-system
   path: ./kubernetes/apps/jellyfin-desktop/jellyfin-desktop/app
   prune: true
   sourceRef:

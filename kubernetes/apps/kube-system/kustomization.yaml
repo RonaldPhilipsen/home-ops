@@ -13,6 +13,7 @@ resources:
   - ./coredns/ks.yaml
   - ./amd-device-plugin/ks.yaml
   - ./descheduler/ks.yaml
+  - ./generic-device-plugin/ks.yaml
   - ./intel-device-plugin/ks.yaml
   - ./metrics-server/ks.yaml
   - ./nfs-subdir-external-provisioner/ks.yaml

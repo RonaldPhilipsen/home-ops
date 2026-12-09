@@ -19,7 +19,9 @@ spec:
     # affinity below, one pod per node (a StatefulSet with a local PVC per
     # pod, so each pod keeps its node and its settings):
     #   seatd   - privileged seat manager, hands DRM/input fds to weston
-    #             (privileged for /dev/input, which no device plugin provides)
+    #             (privileged for live /dev/input: a device plugin hands out
+    #             the nodes that exist at pod start, so a keyboard or remote
+    #             plugged in later would need a new pod)
     #   weston  - kiosk compositor on the DRM backend (owns the display)
     #   client  - Jellyfin Desktop, a wayland client, fullscreen in the
     #             kiosk shell, in TV mode
@@ -64,7 +66,7 @@ spec:
             fsGroup: 103
             fsGroupChangePolicy: OnRootMismatch
             supplementalGroups:
-              - 18 # audio: owns /dev/snd/* (Talos udev rule)
+              - 18 # audio: owns /dev/snd/* on the host (Talos udev rule)
         containers:
           seatd:
             image: &weston
@@ -132,8 +134,14 @@ spec:
             securityContext:
               runAsUser: 100
               runAsGroup: 103
+              runAsNonRoot: true
               privileged: false
               allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              seccompProfile:
+                type: RuntimeDefault
             resources:
               limits:
                 gpu.intel.com/i915: 1
@@ -183,15 +191,27 @@ spec:
                   - NODE_NAME
                   - POD_NAME
             # The Intel GPU plugin gives the client the render node for
-            # VA-API. privileged stays for the HDMI sound card (/dev/snd),
-            # which no device plugin here provides. The launcher reads the
-            # jack and ELD controls there too. The client runs as
-            # weston's uid, so it can open the wayland socket.
+            # VA-API, and the generic device plugin (kube-system) gives it
+            # the HDMI sound card: /dev/snd/controlC0, timer and the HDMI
+            # PCMs. The launcher reads the jack and ELD controls there too.
+            # containerd makes the container's uid and gid own these nodes
+            # (device_ownership_from_security_context in the Talos CRI
+            # config). The client is a Chromium with its sandbox off, so it
+            # runs without privileges, capabilities or privilege escalation,
+            # under the runtime's seccomp profile. It runs as weston's uid,
+            # so it can open the wayland socket.
             securityContext:
               runAsUser: 100
               runAsGroup: 103
-              privileged: true
+              runAsNonRoot: true
+              privileged: false
+              allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+              seccompProfile:
+                type: RuntimeDefault
             resources:
               requests:
                 cpu: 500m
@@ -199,6 +219,7 @@ spec:
               limits:
                 memory: 3Gi
                 gpu.intel.com/i915: 1
+                devic.es/hdmi-audio: 1
     # Both TVs run at 3840x2160. Scale 2 gives the interface the size of
     # 1080p and keeps it sharp. Weston matches [output] by connector name.
     configMaps:
