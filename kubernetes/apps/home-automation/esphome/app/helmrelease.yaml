@@ -41,6 +41,10 @@ spec:
             env:
               CCACHE_DIR: /cache/.ccache
               PLATFORMIO_CACHING_DIR: /cache/.platformio-cache
+              # The pod has no home directory (HOME=/), so uv and other
+              # tools that cache under ~/.cache need a writable path
+              UV_CACHE_DIR: /cache/.uv
+              XDG_CACHE_HOME: /cache/.xdg
             # ESPHOME_USERNAME and ESPHOME_PASSWORD turn on the dashboard
             # login (1Password item esphome)
             envFrom:
