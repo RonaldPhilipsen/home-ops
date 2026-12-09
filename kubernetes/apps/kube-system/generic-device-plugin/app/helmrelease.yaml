@@ -1,0 +1,96 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: generic-device-plugin
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 0.2.0
+        digest: sha256:80ba2135970329817f446f0430c69d792169f11665142e1c8a8200885b4c4685
+      url: oci://ghcr.io/squat/charts/generic-device-plugin
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  # Exposes the HDMI sound card of the kiosk nodes as devic.es/hdmi-audio,
+  # so the Jellyfin Desktop client gets /dev/snd with device cgroup access
+  # without running privileged. The plugin itself runs unprivileged: it
+  # only lists /dev/snd and talks to the kubelet over its socket.
+  values:
+    image:
+      repository: ghcr.io/squat/generic-device-plugin
+      # renovate: datasource=docker depName=ghcr.io/squat/generic-device-plugin
+      tag: 0.2.0@sha256:66c8d5c270eb2b721f1064c549b9b7898152a6d2f0163380a5d37dc7636c20ff
+      pullPolicy: IfNotPresent
+    serviceAccount:
+      automount: false
+    # Mount only /dev/snd (read-only) instead of the chart default /dev
+    hostPathMounts:
+      - name: snd
+        hostPath: /dev/snd
+        readOnly: true
+        type: Directory
+    devices:
+      # One device per node with every node of the HDMI card (card 0,
+      # snd_hda_intel on the PCH). The PCM numbers are the HDMI/DP ports of
+      # the Intel GPU, the same on beta and charlie. The kubelet hands the
+      # nodes to the container at pod start, so a card that appears later
+      # needs a new pod.
+      - name: hdmi-audio
+        groups:
+          - count: 1
+            paths:
+              - path: /dev/snd/controlC0
+              - path: /dev/snd/timer
+                optional: true
+              - path: /dev/snd/pcmC0D3p
+                optional: true
+              - path: /dev/snd/pcmC0D7p
+                optional: true
+              - path: /dev/snd/pcmC0D8p
+                optional: true
+              - path: /dev/snd/pcmC0D9p
+                optional: true
+  # Chart 0.2.0 has no scheduling values and sets privileged: true in the
+  # template (main makes it a value). The plugin only lists /dev/snd and
+  # serves the kubelet socket, so it runs without privileges here. It stays
+  # uid 0 to own its socket in the kubelet plugin directory.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: DaemonSet
+              name: generic-device-plugin
+            patch: |
+              - op: replace
+                path: /spec/template/spec/containers/0/securityContext
+                value:
+                  privileged: false
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+                  seccompProfile:
+                    type: RuntimeDefault
+              - op: add
+                path: /spec/template/spec/affinity
+                value:
+                  nodeAffinity:
+                    requiredDuringSchedulingIgnoredDuringExecution:
+                      nodeSelectorTerms:
+                        - matchExpressions:
+                            - key: kubernetes.io/hostname
+                              operator: In
+                              values:
+                                - k8s-neo-beta
+                                - k8s-neo-charlie
