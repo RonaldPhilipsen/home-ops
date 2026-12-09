@@ -37,10 +37,11 @@ spec:
               repository: mauriceboe/trek
               tag: 5.2.2@sha256:593377c1aa873fca6d5b513b00abde369fbcfae22ec57754bf1a287e2682d1ee
             # Use the local entrypoint variant (ConfigMap trek-entrypoint)
-            # instead of the image's /usr/local/bin/trek-entrypoint: the
-            # upstream chown forces group 1000 on the data dirs, which breaks
-            # the kopiur backup mover (uid/gid 2000). Keep dumb-init as the
-            # entrypoint (signal handling), override only the CMD.
+            # instead of the image's /usr/local/bin/trek-entrypoint. The
+            # upstream script needs root: it changes file owners and then
+            # drops to the node user with gosu. The local script starts as
+            # the node user. Keep dumb-init as the entrypoint (signal
+            # handling), override only the CMD.
             command: ["dumb-init", "--"]
             args: ["/etc/trek/entrypoint.sh"]
             env:
@@ -91,6 +92,9 @@ spec:
                     path: /api/health/ready
                     port: 3000
                   periodSeconds: 10
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
             resources:
               requests:
                 cpu: 100m
@@ -100,11 +104,13 @@ spec:
                 memory: 1Gi
     defaultPodOptions:
       securityContext:
-        # The image entrypoint drops from root to its in-image `node` user
-        # (uid 1000), so the pod must start as root.
-        # Group 2000 is shared with the kopiur backup mover (runs as uid/gid 2000);
-        # the hostpath dirs carry setgid, so app files are group 2000 and readable
-        # by the mover (e.g. 644 1000:2000).
+        # Run as the in-image `node` user (uid 1000).
+        # Group 2000 is shared with the kopiur backup mover (runs as uid/gid 2000).
+        # It is the primary group, and the hostpath dirs carry setgid, so app
+        # files are group 2000 and readable by the mover (e.g. 644 1000:2000).
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 2000
         fsGroup: 2000
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }

@@ -8,14 +8,20 @@
 # and the mover loses all read access, so every snapshot fails with
 # "upload error: permission denied" (see trek-20261101031819).
 #
-# This is a verbatim copy of /usr/local/bin/trek-entrypoint from
-# mauriceboe/trek:5.1.0 with the chown target changed to node:2000, keeping
-# the data dirs group-readable by the backup mover (the group the hostpath
-# dirs and the mover are built around). Mount it over the image entrypoint
-# via the HelmRelease command/args override.
+# This is a copy of /usr/local/bin/trek-entrypoint from mauriceboe/trek:5.1.0
+# with two changes:
+#
+# - The chown target is node:2000, which keeps the data dirs group-readable by
+#   the backup mover (the group the hostpath dirs and the mover are built
+#   around).
+# - The pod runs as the node user (uid 1000), not as root, so the script
+#   starts node directly instead of through gosu. The node user owns the data
+#   dirs and is in group 2000, so the chown and chmod still work.
+#
+# Mount it over the image entrypoint via the HelmRelease command/args override.
 #
 # If the upstream entrypoint changes in a new TREK release, re-sync this
-# script (keep the chown target at node:2000).
+# script (keep the chown target at node:2000 and do not use gosu).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -24,11 +30,12 @@ data:
   entrypoint.sh: |
     #!/bin/sh
     # Container start-up: check the image layout, correct ownership of the mounted
-    # data dirs while still root, then drop to the node user.
+    # data dirs, then start the server. The container runs as the node user.
     #
     # Local variant of /usr/local/bin/trek-entrypoint (mauriceboe/trek): the chown
     # target is node:2000 instead of node:node so the kopiur backup mover
-    # (uid/gid 2000) keeps read access to the data dirs.
+    # (uid/gid 2000) keeps read access to the data dirs, and there is no gosu
+    # because the container does not start as root.
     set -e
 
     # If the app code is missing, a volume was almost certainly mounted over /app
@@ -54,4 +61,4 @@ data:
     # cd into server/ so tsconfig-paths/register finds tsconfig.json and
     # ../node_modules resolves correctly.
     cd /app/server
-    exec gosu node node --require tsconfig-paths/register dist/index.js
+    exec node --require tsconfig-paths/register dist/index.js

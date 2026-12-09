@@ -32,6 +32,15 @@ spec:
         pod:
           # The start script reads the pod list from the Kubernetes API for discovery
           automountServiceAccountToken: true
+          # The image already runs as its vernemq user (UID 10000). Set it here
+          # too, so that Kubernetes refuses to start the pod as root.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10000
+            runAsGroup: 10000
+            fsGroup: 10000
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile: { type: RuntimeDefault }
           topologySpreadConstraints:
             - maxSkew: 1
               topologyKey: kubernetes.io/hostname
