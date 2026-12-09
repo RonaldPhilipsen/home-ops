@@ -14,6 +14,64 @@ spec:
         tag: 0.15.1
         digest: sha256:71d37a00f607f6c4f3f5e19e44293ad1582450cf0c47205774c23804fef78040
       url: oci://ghcr.io/democratic-csi/charts/democratic-csi
+  # The chart has no switches for these, so the patches below change the
+  # rendered objects. The ClusterRole patch tests the rule before it removes
+  # it, so a chart upgrade that moves the rule fails the release and does
+  # not remove the wrong rule.
+  postRenderers:
+    - kustomize:
+        patches:
+          # Nothing here uses node-stage secrets or secret parameters.
+          - target:
+              group: rbac.authorization.k8s.io
+              version: v1
+              kind: ClusterRole
+              name: democratic-csi-node-cr
+            patch: |
+              - op: test
+                path: /rules/6/resources/0
+                value: secrets
+              - op: remove
+                path: /rules/6
+          - target:
+              group: apps
+              version: v1
+              kind: DaemonSet
+              name: democratic-csi-node
+            patch: |
+              apiVersion: apps/v1
+              kind: DaemonSet
+              metadata:
+                name: democratic-csi-node
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: external-provisioner
+                        securityContext: &sidecar
+                          allowPrivilegeEscalation: false
+                          capabilities:
+                            drop: [ALL]
+                          seccompProfile:
+                            type: RuntimeDefault
+                      - name: external-snapshotter
+                        securityContext: *sidecar
+                      - name: csi-proxy
+                        securityContext: *sidecar
+                      - name: driver-registrar
+                        securityContext: *sidecar
+                      - name: cleanup
+                        securityContext: *sidecar
+                      # Only the zfs, lustre and onedata drivers use the
+                      # host root, through chroot. local-hostpath does
+                      # not. The kubelet and data mounts stay.
+                      - name: csi-driver
+                        volumeMounts:
+                          - name: host-dir
+                            $patch: delete
+                    volumes:
+                      - name: host-dir
+                        $patch: delete
   values:
     csiDriver:
       name: "org.democratic-csi.local-hostpath"
@@ -74,6 +132,10 @@ spec:
           - --node-deployment=true
 
     node:
+      # The chart sets both for iSCSI and multipath. local-hostpath uses
+      # neither, so the node pod uses the pod network and its own IPC.
+      hostNetwork: false
+      hostIPC: false
       cleanup:
         image:
           registry: docker.io/busybox
