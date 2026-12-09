@@ -146,7 +146,7 @@ spec:
               LIDARR__APP__INSTANCENAME: Lidarr
               LIDARR__APP__THEME: dark
               LIDARR__AUTH__METHOD: External
-              LIDARR__AUTH__REQUIRED: DisabledForLocalAddresses
+              LIDARR__AUTH__REQUIRED: Enabled
               LIDARR__LOG__DBENABLED: "False"
               LIDARR__LOG_LEVEL: info
               LIDARR__SERVER__PORT: &port 8686
@@ -209,8 +209,35 @@ spec:
             namespace: kube-system
             sectionName: https
         rules:
-          # HTTPS backend; BackendTLSPolicy lidarr (tls.yaml) verifies it
-          - backendRefs:
+          # The app has no login of its own (auth method External), so the
+          # gateway asks Authelia before it forwards a request (forward
+          # auth). Authelia allows only the group lldap_admin: see the lidarr
+          # rule in security/authelia/app/config/configuration.yaml. The
+          # gateway fails closed when Authelia does not answer.
+          - filters:
+              - type: ExternalAuth
+                externalAuth:
+                  protocol: HTTP
+                  backendRef:
+                    name: authelia
+                    namespace: security
+                    port: 9091
+                  http:
+                    path: /api/authz/ext-authz/
+                    allowedHeaders:
+                      - accept
+                      - cookie
+                      - proxy-authorization
+                      - x-forwarded-for
+                      - x-forwarded-host
+                      - x-forwarded-proto
+                    allowedResponseHeaders:
+                      - remote-user
+                      - remote-groups
+                      - remote-email
+                      - remote-name
+            # HTTPS backend; BackendTLSPolicy lidarr (tls.yaml) verifies it
+            backendRefs:
               - name: *app
                 port: *tlsport
 

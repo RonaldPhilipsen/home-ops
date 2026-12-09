@@ -1,0 +1,46 @@
+---
+# Prowlarr on top of the namespace policy (kubernetes/apps/media/netpol.yaml).
+#
+# Prowlarr has no login of its own (auth method External), because the
+# gateway checks every request with Authelia (the ExternalAuth filter of the
+# route in helmrelease.yaml). The namespace policy also allows both ports from
+# outside the cluster and from every pod, which skips that check, so those
+# are denied here. Allowed are the gateway (entity "ingress"), the kubelet
+# probes (entity "host") and the Arr apps that call each other in the
+# cluster: Sonarr, Radarr, Lidarr and Prowlarr. Those calls still need the
+# API key of the app.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: prowlarr-ui
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: prowlarr
+  ingressDeny:
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+            - port: "6969"
+              protocol: TCP
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+            - key: k8s:app.kubernetes.io/name
+              operator: NotIn
+              values:
+                - sonarr
+                - radarr
+                - lidarr
+                - prowlarr
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+            - port: "6969"
+              protocol: TCP
