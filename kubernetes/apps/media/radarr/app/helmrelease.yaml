@@ -117,6 +117,8 @@ spec:
                 cpu: 10m
                 memory: 64Mi
               limits:
+                # the namespace default (100m) throttles the bridge
+                cpu: 500m
                 memory: 128Mi
             securityContext:
               allowPrivilegeEscalation: false
