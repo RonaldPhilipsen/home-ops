@@ -54,7 +54,13 @@ spec:
       plugin_admin_enabled: "false"
     security:
       angular_support_enabled: "false"
-      allow_embedding: "false"
+      # Public dashboards are shown in an iframe in the Slidev decks. Embedding
+      # stops Grafana from sending X-Frame-Options: deny. The CSP below then
+      # limits framing to the slides site and the local Slidev dev server. The
+      # session cookie keeps SameSite=lax: public dashboards need no login.
+      allow_embedding: "true"
+      content_security_policy: "true"
+      content_security_policy_template: frame-ancestors 'self' https://rphilipsen.nl http://localhost:3030
     server:
       enable_gzip: "true"
       root_url: https://grafana.rphilipsen.nl

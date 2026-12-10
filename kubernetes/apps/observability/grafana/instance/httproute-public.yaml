@@ -1,0 +1,35 @@
+---
+# Public dashboards on the internet, for the iframes in the Slidev decks. Only
+# the paths a public dashboard needs are public. The login page, the rest of
+# the API and all other dashboards stay on the internal gateway (grafana.yaml).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: grafana-public-dashboards
+  labels:
+    expose: public
+    # The LAN DNS instances skip this route. On the LAN the hostname must keep
+    # pointing at the internal gateway, which serves all of Grafana.
+    dns.rphilipsen.nl/lan: "false"
+spec:
+  hostnames: ["grafana.rphilipsen.nl"]
+  parentRefs:
+    - name: external
+      namespace: kube-system
+      sectionName: https
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /public-dashboards
+        - path:
+            type: PathPrefix
+            value: /api/public/dashboards
+        # Static files: scripts, styles, fonts and images
+        - path:
+            type: PathPrefix
+            value: /public
+      backendRefs:
+        - name: grafana-service
+          port: 3000
