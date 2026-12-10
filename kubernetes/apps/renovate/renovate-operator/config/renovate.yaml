@@ -22,9 +22,8 @@ spec:
   serviceAccount:
     name: renovate-job
     automountServiceAccountToken: false
-  # Keep forks: several forks of upstream projects get their updates from
-  # this Renovate (for example local-action and the venus-os forks).
-  skipForks: false
+  # Renovate does not process forks of upstream projects.
+  skipForks: true
   webhook:
     enabled: true
   provider:
