@@ -92,6 +92,9 @@ spec:
         forceRename: zot
         controller: zot
         type: LoadBalancer
+        # Cilium answers on the LB address itself. A NodePort would only open
+        # the same port on every node address of the LAN.
+        allocateLoadBalancerNodePorts: false
         annotations:
           lbipam.cilium.io/ips: 172.16.21.92
         ports:

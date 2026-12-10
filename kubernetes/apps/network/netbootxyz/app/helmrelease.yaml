@@ -135,6 +135,9 @@ spec:
       tftp:
         controller: netbootxyz
         type: LoadBalancer
+        # Cilium answers on the LB address itself. A NodePort would only open
+        # the same port on every node address of the LAN.
+        allocateLoadBalancerNodePorts: false
         # Cluster, because the L2 announcement node can differ from the
         # pod node.
         externalTrafficPolicy: Cluster

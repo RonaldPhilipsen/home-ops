@@ -1,0 +1,15 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumgatewayclassconfig_v2alpha1.json
+# Settings for the Services that Cilium creates for every Gateway of the
+# "cilium" GatewayClass. The Cilium HelmRelease points the class here.
+apiVersion: cilium.io/v2alpha1
+kind: CiliumGatewayClassConfig
+metadata:
+  name: cilium
+spec:
+  service:
+    # Cilium reads an empty type as no type, so set the default explicitly.
+    type: LoadBalancer
+    # Cilium answers on the LB address itself. A NodePort would only open
+    # every listener port on every node address of the LAN.
+    allocateLoadBalancerNodePorts: false

@@ -21,6 +21,28 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
+  # The chart creates the "cilium" GatewayClass but has no value for its
+  # parametersRef. The referenced CiliumGatewayClassConfig lives in
+  # ../gateway/gatewayclassconfig.yaml.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: gateway.networking.k8s.io
+              version: v1
+              kind: GatewayClass
+              name: cilium
+            patch: |
+              apiVersion: gateway.networking.k8s.io/v1
+              kind: GatewayClass
+              metadata:
+                name: cilium
+              spec:
+                parametersRef:
+                  group: cilium.io
+                  kind: CiliumGatewayClassConfig
+                  name: cilium
+                  namespace: kube-system
   values:
     autoDirectNodeRoutes: true
     bpf:
