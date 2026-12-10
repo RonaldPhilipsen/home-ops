@@ -49,8 +49,11 @@ spec:
     monitoring:
       serviceMonitor:
         enabled: true
+    # A change under a namespace kustomization renders the whole cluster
+    # graph. That peaks above 1Gi and got the pod OOM-killed.
     resources:
       requests:
         cpu: 50m
+        memory: 512Mi
       limits:
-        memory: 1Gi
+        memory: 4Gi
