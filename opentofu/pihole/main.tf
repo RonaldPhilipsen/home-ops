@@ -85,7 +85,7 @@ resource "pihole_config_dns" "this" {
   cache_optimizer      = 3600
   cache_size           = 10000
   cname_deep_inspect   = true
-  dnssec               = false
+  dnssec               = true
   domain_local         = true
   domain_name          = "rphilipsen.nl"
   domain_needed        = false
