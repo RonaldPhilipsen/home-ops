@@ -25,9 +25,6 @@ spec:
     size: 5Gi
     storageClass: local-hostpath
     resizeInUseVolumes: True
-  superuserSecret:
-    name: cloudnative-pg-secret
-  enableSuperuserAccess: true
   env:
     - name: AWS_ACCESS_KEY_ID
       valueFrom:

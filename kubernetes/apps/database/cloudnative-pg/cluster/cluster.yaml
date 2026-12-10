@@ -23,9 +23,6 @@ spec:
     size: 15Gi
     storageClass: local-hostpath
     resizeInUseVolumes: True
-  superuserSecret:
-    name: cloudnative-pg-secret
-  enableSuperuserAccess: true
   certificates:
     # All from cert-manager and trust-manager, so CNPG holds no CA key that
     # it would have to share (kubernetes/apps/cert-manager/postgres-ca):
