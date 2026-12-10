@@ -895,7 +895,7 @@ spec:
           "id": 13,
           "type": "timeseries",
           "title": "Top wired talkers",
-          "description": "Only wired clients, so device names from the rest of the house stay off a public dashboard.",
+          "description": "Only the home lab hosts in the allow-list of the query, so other device names and MAC addresses stay off a public dashboard.",
           "datasource": {
             "type": "prometheus",
             "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
@@ -912,7 +912,7 @@ spec:
                 "type": "prometheus",
                 "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
               },
-              "expr": "topk(6, sum by (\"client.name\") ({__name__=\"omada.client.activity\", \"client.connection\"=\"wired\"}))",
+              "expr": "topk(6, sum by (\"client.name\") ({__name__=\"omada.client.activity\", \"client.connection\"=\"wired\", \"client.name\"=~\"k8s-neo-.+|odin|cm3588|homeassistant|Omada Controller\"}))",
               "refId": "A",
               "legendFormat": "{{client.name}}"
             }
