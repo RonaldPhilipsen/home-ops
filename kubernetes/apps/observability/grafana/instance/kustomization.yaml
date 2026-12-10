@@ -6,5 +6,6 @@ resources:
   - ./grafanadatasource.yaml
   - ./backup.yaml
   - ./grafana.yaml
+  - ./httproute-public.yaml
   - ./servicemonitor.yaml
   - ./tls.yaml
