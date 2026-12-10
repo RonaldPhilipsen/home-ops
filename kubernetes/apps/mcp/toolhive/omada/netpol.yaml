@@ -1,0 +1,21 @@
+---
+# The omada MCP server pod (StatefulSet, label toolhive-basename=omada). Its
+# proxy talks to it over stdio through the Kubernetes API, so the default
+# deny of the namespace blocks all ingress. Egress: only its backend.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mcp-server-omada
+spec:
+  endpointSelector:
+    matchLabels:
+      toolhive-basename: omada
+  egress:
+    # The Omada controller API over HTTPS (OMADA_BASE_URL)
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

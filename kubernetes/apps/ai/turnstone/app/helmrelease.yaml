@@ -184,7 +184,7 @@ spec:
               - |
                 import json, os, ssl, time, urllib.error, urllib.parse, urllib.request
 
-                URL = "https://vmcp-ai-mcp.ai.svc.cluster.local:8443/oauth/token"
+                URL = "https://vmcp-ai-mcp.mcp.svc.cluster.local:8443/oauth/token"
                 OUT = "/run/mcp-token/toolhive"
                 FORM = urllib.parse.urlencode({
                     "grant_type": "client_credentials",

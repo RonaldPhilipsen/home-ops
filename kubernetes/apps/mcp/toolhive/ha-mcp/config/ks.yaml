@@ -1,0 +1,29 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: toolhive-ha-mcp
+  namespace: mcp
+spec:
+  targetNamespace: mcp
+  dependsOn:
+    - name: toolhive-config
+      namespace: mcp
+    - name: toolhive-ha-mcp-secret
+      namespace: mcp
+  path: ./kubernetes/apps/mcp/toolhive/ha-mcp/config
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  # The secret URL must stay out of git, so Flux substitutes it at build time.
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: toolhive-ha-mcp
+  wait: true
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m

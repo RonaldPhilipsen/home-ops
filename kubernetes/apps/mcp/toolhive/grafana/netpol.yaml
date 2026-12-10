@@ -1,0 +1,31 @@
+---
+# The grafana MCP server pod (StatefulSet, label toolhive-basename=grafana). Its
+# proxy talks to it over stdio through the Kubernetes API, so the default
+# deny of the namespace blocks all ingress. Egress: only its backend.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mcp-server-grafana
+spec:
+  endpointSelector:
+    matchLabels:
+      toolhive-basename: grafana
+  egress:
+    # Grafana at grafana.rphilipsen.nl, through the internal gateway. Cilium
+    # checks gateway traffic with the original identities on both sides, so
+    # the Grafana pod itself must be allowed too.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app: grafana
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP

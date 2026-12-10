@@ -23,6 +23,25 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: renovate
+    # The ToolHive pods in mcp: OTLP from the vMCP (4318), the Grafana MCP
+    # server through the internal gateway (Grafana 3000, checked with its
+    # own identity), and the VictoriaMetrics, VictoriaLogs and
+    # VictoriaTraces MCP servers (TLS ports)
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: mcp
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+            - port: "4318"
+              protocol: TCP
+            - port: "18428"
+              protocol: TCP
+            - port: "19428"
+              protocol: TCP
+            - port: "20428"
+              protocol: TCP
   egress:
     # The Kubernetes API server: the operators, service discovery of vmagent,
     # kube-state-metrics, the events collector, Pyroscope and the kopiur

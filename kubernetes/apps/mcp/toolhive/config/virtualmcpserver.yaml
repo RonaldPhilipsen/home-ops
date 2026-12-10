@@ -1,0 +1,102 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: VirtualMCPServer
+metadata:
+  name: ai-mcp
+spec:
+  groupRef:
+    name: ai-tools
+  config:
+    aggregation:
+      conflictResolution: priority
+      conflictResolutionConfig:
+        priorityOrder:
+          - memini
+    optimizer:
+      embeddingProvider: openai
+      # memini's embedding server in namespace ai
+      embeddingService: http://memini-embed.ai.svc:8000/v1
+      embeddingModel: qwen3-embedding-0.6b
+      embeddingServiceTimeout: 180s
+  telemetryConfigRef:
+    name: shared-otel
+    serviceName: vmcp
+  # The vMCP is its own OAuth server for MCP clients (Claude Code registers
+  # itself, RFC 7591). Users log in at Authelia (client toolhive, group
+  # lldap_admin only). The keys are in auth.yaml. Storage is in memory, so
+  # after a restart of the pod, clients must log in again.
+  # Turnstone logs in without a user: its pods present their X.509 SVID on
+  # the TLS listener (port 8443) and get a token with client_credentials. A
+  # token lives at most as long as the SVID that requested it, and a JWT-SVID
+  # lives 5 minutes, so the X.509 method is used.
+  authServerConfig:
+    issuer: https://toolhive.rphilipsen.nl
+    tlsListener:
+      certificateSecretRef:
+        name: ai-mcp-authserver-tls
+        key: tls.crt
+      privateKeySecretRef:
+        name: ai-mcp-authserver-tls
+        key: tls.key
+    spiffeTrustDomains:
+      - name: cluster
+        trustDomain: spiffe.rphilipsen.nl
+        methods:
+          - spiffe_x509
+        # The SPIRE bundle, which the SPIRE server publishes into this
+        # namespace itself (kubernetes/apps/mcp/spire-bundle-publisher.yaml)
+        bundleSource:
+          type: file
+          file:
+            configMapName: spire-bundle
+            configMapKey: bundle.spiffe
+    inboundGrants:
+      spiffeClientAuth:
+        - clientId: turnstone
+          trustDomainRef: cluster
+          # Turnstone stays in namespace ai
+          principalPattern: spiffe://spiffe.rphilipsen.nl/ns/ai/sa/turnstone
+          methods:
+            - spiffe_x509
+          grantTypes:
+            - client_credentials
+          scopes:
+            - openid
+          resources:
+            - https://toolhive.rphilipsen.nl/mcp
+    signingKeySecretRefs:
+      - name: toolhive-authserver-signing
+        key: tls.key
+    hmacSecretRefs:
+      - name: toolhive-authserver-hmac
+        key: hmac
+    upstreamProviders:
+      - name: authelia
+        type: oidc
+        oidcConfig:
+          issuerUrl: https://auth.rphilipsen.nl
+          clientId: toolhive
+          clientSecretRef:
+            name: toolhive-oidc
+            key: TOOLHIVE_OIDC_CLIENT_SECRET
+          # The default is {resourceUrl}/oauth/callback, which is under /mcp
+          redirectUri: https://toolhive.rphilipsen.nl/oauth/callback
+          scopes:
+            - openid
+            - offline_access
+            - profile
+            - email
+            - groups
+          # auth.rphilipsen.nl resolves in-cluster to the external gateway,
+          # a private address
+          allowPrivateIPs: true
+  incomingAuth:
+    type: oidc
+    oidcConfigRef:
+      name: ai-mcp
+      # The OAuth server sets aud to resourceUrl, so both must be the same
+      audience: &resource https://toolhive.rphilipsen.nl/mcp
+      resourceUrl: *resource
+  outgoingAuth:
+    source: discovered

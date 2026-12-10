@@ -1,0 +1,26 @@
+---
+# The memini API key for the vMCP's calls to memini (memini-auth.yaml), as
+# a Bearer header. Only this value is copied into mcp; memini's own secret
+# (DSN and the rest of item memini) stays in namespace ai.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: toolhive-memini
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: toolhive-memini
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        authorization: "Bearer {{ .api_key }}"
+  data:
+    - secretKey: api_key
+      remoteRef:
+        key: memini
+        property: api_key
