@@ -20,13 +20,14 @@ _... automated via [Flux](https://fluxcd.io), [Renovate](https://github.com/reno
 This is a monorepository for my home Kubernetes cluster.
 I try to adhere to Infrastructure as Code (IaC) and GitOps practices using tools like, [Kubernetes](https://kubernetes.io/), [Flux](https://github.com/fluxcd/flux2), [Renovate](https://github.com/renovatebot/renovate), and [GitHub Actions](https://github.com/features/actions).
 
-The purpose here is to learn Kubernetes, while practicing GitOps. I have two longer-term goals:
+The purpose here is to learn Kubernetes, while practicing GitOps. I have a few longer-term goals:
 
 1. ~~migrate many of the services that I currently run on different raspberry pi's or servers around the house into a single, congruous k8s environment~~
 2. ~~Learn more about managing K8s clusters in prod~~
 3. ~~Get some decent NVME SSD's to use as boot drives~~
-4. ~~Set up ceph instead of using NFS for PVC s~~
-5. Set up OIDC for more appliations.
+4. ~~Set up replicated block storage instead of NFS for PVCs~~ (first Ceph, now [Piraeus](https://piraeus.io/) and LINSTOR)
+5. ~~Set up OIDC for more applications~~
+6. ~~Learn about SPIFFE/SPIRE~~
 
 ---
 
@@ -36,34 +37,43 @@ There is a template over at [onedr0p/flux-cluster-template](https://github.com/o
 
 ### Installation
 
-My cluster is built using [talos](https://talos.dev/), provisioned on bare-metal using netboot. This is a hyper-converged cluster, workloads and block storage are sharing the same available resources on my nodes. I also have a separate NAS server for NFS shares, bulk file storage and backups.
+My cluster runs [Talos](https://talos.dev/) on bare metal. The nodes boot the installer over the network from [netboot.xyz](https://netboot.xyz/). This is a hyper-converged cluster: workloads and block storage share the same nodes. Piraeus replicates the block storage across the nodes with DRBD. I also have a separate NAS for NFS shares, bulk file storage, backups, and the NAS half of the [multi-homed storage](#-multi-homed-storage).
 
 ## Core Components
 
-- [actions-runner-controller](https://github.com/actions/actions-runner-controller): self-hosted Github runners
-- [cert-manager](https://cert-manager.io/docs/): Configured to create TLS certs for all ingress services automatically using LetsEncrypt.
-- [external-dns](https://github.com/kubernetes-sigs/external-dns): monitors service and ingress resources, and automatically generates DNS updates for them. This lets me maintain DNS mappings and LetsEncrypt certificates without a cloudflare account or domain.
-- [external-secrets](https://github.com/external-secrets/external-secrets/): managed Kubernetes secrets using [1Password](https://1password.com/).
-- [agentgateway](https://github.com/agentgateway/agentgateway): High performance [gateway-api](https://gateway-api.sigs.k8s.io/) implementation
+- [Cilium](https://cilium.io/): CNI, load balancer IPs, and the [Gateway API](https://gateway-api.sigs.k8s.io/) implementation for the `external` and `internal` gateways.
+- [cert-manager](https://cert-manager.io/docs/) and [trust-manager](https://cert-manager.io/docs/trust/trust-manager/): Let's Encrypt certificates for the gateways, and internal CAs for TLS between services.
+- [external-dns](https://github.com/kubernetes-sigs/external-dns): writes DNS records for the gateway routes to Pi-hole, the Omada controller, and Cloudflare (see [DNS](#-dns)).
+- [external-secrets](https://github.com/external-secrets/external-secrets/): Kubernetes secrets from [1Password](https://1password.com/).
+- [Piraeus](https://piraeus.io/): replicated block storage with LINSTOR and DRBD.
+- [CloudNativePG](https://cloudnative-pg.io/): Postgres clusters, with backups to Garage.
+- [SPIRE](https://spiffe.io/): workload identities, for example for database access without passwords.
+- [Authelia](https://www.authelia.com/) and [LLDAP](https://github.com/lldap/lldap): OIDC login and the user directory.
+- [VictoriaMetrics](https://victoriametrics.com/) and [Grafana](https://grafana.com/): metrics, logs, traces, and dashboards.
+- [Spegel](https://spegel.dev/): shares container images between the nodes.
+- [tofu-controller](https://github.com/flux-iac/tofu-controller): applies the OpenTofu configuration of the NAS.
+- [actions-runner-controller](https://github.com/actions/actions-runner-controller): self-hosted GitHub runners.
 
 ### GitOps
 
-[Flux](https://github.com/fluxcd/flux2) watches the clusters in my [kubernetes](./kubernetes/) folder (see Directories below) and makes the changes to my clusters based on the state of my Git repository.
+[Flux](https://github.com/fluxcd/flux2) applies the [kubernetes](./kubernetes/) folder (see Directories below) to my cluster. Flux does not read the Git repository directly. After a merge to `main`, a GitHub Actions workflow pushes the repository as a signed OCI artifact to the two [Zot registries](#-multi-homed-storage). Flux pulls that artifact from `manifests.rphilipsen.nl`.
 
 The way Flux works for me here is it will recursively search the `kubernetes/apps` folder until it finds the most top level `kustomization.yaml` per directory and then apply all the resources listed in it. That aforementioned `kustomization.yaml` will generally only have a namespace resource and one or many Flux kustomizations. Those Flux kustomizations will generally have a `HelmRelease` or other resources related to the application underneath it which will be applied.
 
-[Renovate](https://github.com/renovatebot/renovate) watches my **entire** repository looking for dependency updates, when they are found a PR is automatically created. When some PRs are merged Flux applies the changes to my cluster.
+[Renovate](https://github.com/renovatebot/renovate) runs in the cluster through renovate-operator. It watches my **entire** repository for dependency updates and opens a PR for each update. When I merge a PR, Flux applies the change to my cluster.
 
 ### Directories
 
-This Git repository contains the following directories under [Kubernetes](./kubernetes/).
+This Git repository contains the following directories.
 
 ```sh
+📁 bootstrap          # bootstrap procedures (helmfile)
 📁 kubernetes
 ├── 📁 apps           # applications
-├── 📁 bootstrap      # bootstrap procedures
-└── 📁 components     # re-useable components
-├── 📁 flux           # core flux configuration
+├── 📁 components     # re-useable components
+└── 📁 flux           # core flux configuration
+📁 opentofu           # configuration of the NAS
+📁 talos              # Talos node configuration
 ```
 
 ---
@@ -77,7 +87,7 @@ The alternative solution to these two problems would be to host a Kubernetes clu
 | Service                                   | Use                                                            | Cost          |
 | ----------------------------------------- | -------------------------------------------------------------- | ------------- |
 | [1Password](https://1password.com/)       | Secrets with [External Secrets](https://external-secrets.io/)  | ~$60/yr       |
-| [Cloudflare](https://www.cloudflare.com/) | Domain and S3                                                  | Free          |
+| [Cloudflare](https://www.cloudflare.com/) | Domain, public DNS, Tunnel and Workers                         | Free          |
 | [GitHub](https://github.com/)             | Hosting this repository and continuous integration/deployments | Free          |
 |                                           |                                                                | Total: ~$5/mo |
 
@@ -87,11 +97,26 @@ The alternative solution to these two problems would be to host a Kubernetes clu
 
 ### Home DNS
 
-I run Pi-Hole on the CM3588 as a way to keep DNS alive even when i'm tinkering with the cluster. I use `external-dns` with the pi-hole plugin. This syncs the recods both the `external` and `internal` gateways to my local DNS resolver.
+I run Pi-hole on the CM3588, so that DNS stays up when I work on the cluster. The `external-dns-pihole` instance writes the records of the `external` and `internal` gateways to Pi-hole. The `external-dns-omada` instance writes the same records to the Omada controller.
+
+[Blocky](https://0xerr0r.github.io/blocky/) runs in the cluster as a fallback resolver. It uses the same upstreams and block lists as Pi-hole.
 
 ### Public DNS
 
-The `external-dns` instance mentioned above another instance is deployed in my cluster and configured to sync DNS records to [Cloudflare](https://www.cloudflare.com/). The only ingress this `external-dns` instance looks at to gather DNS records to put in `Cloudflare` are ones that have an ingress class name of `external` and contain an ingress annotation `external-dns.alpha.kubernetes.io/target`.
+Two more `external-dns` instances write to [Cloudflare](https://www.cloudflare.com/):
+
+- `cloudflare-dns` reads the HTTPRoutes and GRPCRoutes on the `external` gateway. It publishes proxied records, and the traffic comes in through the Cloudflare Tunnel.
+- `cloudflare-dns-private` reads only DNSEndpoints with the label `dns.rphilipsen.nl/public=true`. It publishes DNS-only records: the WAN address for `home`, `mc` and `vpn`, and LAN addresses for the NAS names that must resolve when Pi-hole is down.
+
+---
+
+## 💾 Multi-homed storage
+
+Two services run both in the cluster and natively on the CM3588. If the cluster or the NAS is down, the other copy keeps working.
+
+[Garage](https://garagehq.deuxfleurs.fr/) is the S3 object store for backups, such as the CloudNativePG and VictoriaMetrics backups. It is one cluster of three nodes, one per zone. Two pods run on `k8s-neo-alpha` and `k8s-neo-beta` with local disks, and the third node runs on the NAS. With `replication_factor = 3`, every node holds a full copy of the data.
+
+[Zot](https://zotregistry.dev/) is the OCI registry and the pull-through image cache. One instance runs on `k8s-neo-alpha` from [storage/zot](./kubernetes/apps/storage/zot/), and the other runs on the NAS through [OpenTofu](./opentofu/). The two instances sync the `home-ops/manifests` artifacts from each other. Flux pulls the cluster manifests from `manifests.rphilipsen.nl`, which resolves to both registries. Spegel sends image pulls to the cluster cache first and to the NAS second.
 
 ---
 
@@ -99,17 +124,17 @@ The `external-dns` instance mentioned above another instance is deployed in my c
 
 ### Main Kubernetes Cluster
 
-| Node         | CPU        | RAM  | Storage    | Function      | OS    |
-| ------------ | ---------- | ---- | ---------- | ------------- | ----- |
-| Beelink EQ13 | Intel N200 | 32GB | 512Gib SSD | control-plane | Talos |
-| Beelink EQ13 | Intel N200 | 32GB | 512Gib SSD | control-plane | Talos |
-| Beelink EQ13 | Intel N200 | 32GB | 512Gib SSD | control-plane | Talos |
+| Node            | Hardware         | CPU                      | RAM         | Storage                                    | Function                               | OS    |
+| --------------- | ---------------- | ------------------------ | ----------- | ------------------------------------------ | -------------------------------------- | ----- |
+| k8s-neo-alpha   | Minisforum MS-A2 | AMD Ryzen 9 7945HX (16c) | 64GB DDR5   | 3.84TB Samsung PM9A3 + 1TB WD Black SN850X | control-plane, Radeon GPU, Garage, Zot | Talos |
+| k8s-neo-beta    | iKOOLCORE R2     | Intel Core i3-N300 (8c)  | 16GB LPDDR5 | 1TB Transcend MTE400S                      | worker, HDMI kiosk, Garage             | Talos |
+| k8s-neo-charlie | Beelink EQ13     | Intel N200 (4c)          | 32GB DDR4   | 512GB Samsung PM961                        | worker, HDMI kiosk                     | Talos |
 
 ### Bulk storage
 
-| Node   | CPU                                                   | RAM  | Storage       | Function     | OS     |
-| ------ | ----------------------------------------------------- | ---- | ------------- | ------------ | ------ |
-| CM3588 | Quad-core ARM Cortex-A76 and quad-core Cortex-A55 CPU | 16GB | 4\* 4 Tib SSD | Bulk storage | Debian |
+| Node   | Hardware            | CPU                               | RAM  | Storage            | Function                  | OS     |
+| ------ | ------------------- | --------------------------------- | ---- | ------------------ | ------------------------- | ------ |
+| CM3588 | FriendlyElec CM3588 | Rockchip RK3588 (4x A76 + 4x A55) | 16GB | 4x 4TB Lexar NM790 | NFS, Garage, Zot, Pi-hole | Debian |
 
 Big shout out to original [flux-cluster-template](https://github.com/onedr0p/flux-cluster-template), and the [Home Operations](https://discord.gg/home-operations) Discord community.
 
