@@ -9,9 +9,16 @@ spec:
     kind: OCIRepository
     spec:
       interval: 15m
+      # Held at 0.7.0. Konflate 0.7.1 and later use flate 0.8.1 or later. That
+      # flate also renders the sync source of the FluxInstance, and that source
+      # takes the published OCI artifact, not the PR tree (a semver ref is never
+      # mapped to the tree). Two producers then emit cluster-apps, and a render
+      # of the whole cluster never converges ("exceeded 32 redispatches").
+      # Remove the hold, and the rule in renovate.json5, when flate fixes
+      # home-operations/flate#1770.
       ref:
-        tag: 0.7.2
-        digest: sha256:cc57d9dc0272428b99a14add1d70b77a3468732633359a2232cfd61efb555e68
+        tag: 0.7.0
+        digest: sha256:ec517ccfb3232cea9c85a21ad01af0e055b3e42ab1f12d723693b0123e36595a
       url: oci://ghcr.io/home-operations/charts/konflate
       # Accept only charts that the release workflow of konflate signed
       verify:

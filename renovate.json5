@@ -71,6 +71,13 @@
       automerge: true,
     },
     {
+      // flate 0.8.1 and later (Konflate 0.7.1 and later) never converge on a render
+      // of the whole cluster here. See the hold in the Konflate HelmRelease.
+      description: ['Hold Konflate at 0.7.0 until flate fixes issue 1770'],
+      matchPackageNames: ['ghcr.io/home-operations/charts/konflate'],
+      allowedVersions: '<0.7.1',
+    },
+    {
       // Tags are the upstream version and an image build number, such as 2.1.0-pre2.4.
       // Docker versioning reads "pre2.4" as a prerelease suffix and never offers
       // 2.1.0-pre2.4 -> 2.1.0-pre2.5. Regex versioning compares the build before the
