@@ -52,16 +52,15 @@ spec:
         - ports:
             - port: "6443"
               protocol: TCP
-    # Metric ports on the nodes: etcd (2381), node-exporter (9100), the Cilium
-    # agent, operator, Envoy and Hubble (9962-9965), the kubelet with cAdvisor
-    # and probes (10250) and the controller manager (10257)
+    # Metric ports on the nodes: node-exporter (9100), the Cilium agent,
+    # operator, Envoy and Hubble (9962-9965), the kubelet with cAdvisor and
+    # probes (10250) and the controller manager (10257). The etcd metrics
+    # (2381) are in allow-vmagent-etcd-metrics-egress: only vmagent gets them.
     - toEntities:
         - host
         - remote-node
       toPorts:
         - ports:
-            - port: "2381"
-              protocol: TCP
             - port: "9100"
               protocol: TCP
             - port: "9962"
@@ -184,6 +183,28 @@ spec:
       toPorts:
         - ports:
             - port: "3900"
+              protocol: TCP
+
+---
+# The etcd metrics (2381, plain HTTP, no login) on the control plane nodes.
+# Only vmagent scrapes them, so the other pods of this namespace (Grafana
+# above all) do not get this port.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-vmagent-etcd-metrics-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vmagent
+      app.kubernetes.io/instance: vmetrics
+  egress:
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "2381"
               protocol: TCP
 
 ---
