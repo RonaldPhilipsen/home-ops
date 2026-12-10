@@ -15,8 +15,6 @@ resources:
   - ./claude-platform/ks.yaml
   - ./rerank/ks.yaml
   - ./memini/ks.yaml
-  - ./toolhive/crds/ks.yaml
-  - ./toolhive/operator/ks.yaml
   - ./embed/ks.yaml
   - ./toolhive/config/ks.yaml
   - ./toolhive/grafana/ks.yaml

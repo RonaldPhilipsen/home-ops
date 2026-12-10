@@ -257,7 +257,7 @@
       description: ['ToolHive runner and vMCP images in the operator values'],
       customType: 'regex',
       managerFilePatterns: [
-        '/^kubernetes/apps/ai/toolhive/operator/helmrelease\\.yaml$/',
+        '/^kubernetes/apps/mcp/toolhive/operator/helmrelease\\.yaml$/',
       ],
       matchStrings: [
         '(?:toolhiveRunnerImage|vmcpImage): (?<depName>ghcr\\.io/stacklok/toolhive/[\\w-]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})',

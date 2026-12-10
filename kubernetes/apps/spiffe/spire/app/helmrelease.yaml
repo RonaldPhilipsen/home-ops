@@ -78,17 +78,18 @@ spec:
         repository: spiffe/spire-server
         # renovate: datasource=docker depName=ghcr.io/spiffe/spire-server
         tag: 1.16.0@sha256:ff546f4c62dafc479a0cd79eae9a7b6df2975754d75efd31706098e0d7548837
-      # The server publishes its trust bundle into two more ConfigMaps
+      # The server publishes its trust bundle into more ConfigMaps
       # itself, so no other workload needs access to the SPIRE bundle:
       #   cert-manager/spire-x509-bundle (PEM, key ca.crt): source of the
       #     trust-manager Bundle postgres-client-ca, which CNPG uses as client
       #     CA for SPIFFE logins (kubernetes/apps/cert-manager/postgres-ca)
-      #   ai/spire-bundle (SPIFFE JWKS, key bundle.spiffe): read by the
-      #     ToolHive vMCP to verify Turnstone's SVIDs
+      #   ai/spire-bundle and mcp/spire-bundle (SPIFFE JWKS, key
+      #     bundle.spiffe): read by the ToolHive vMCP to verify Turnstone's
+      #     SVIDs. The vMCP moves from ai to mcp.
       # The chart writes extra ConfigMaps only through a kubeconfig. This one
       # points back at this cluster with the server's own service account
       # token. The Roles that allow the writes (one ConfigMap name each) are
-      # kubernetes/apps/{cert-manager,ai}/spire-bundle-publisher-rbac.yaml.
+      # kubernetes/apps/{cert-manager,ai,mcp}/spire-bundle-publisher.yaml.
       kubeConfigs:
         local:
           kubeConfig: |
@@ -130,6 +131,12 @@ spec:
             ai-spiffe:
               kubeConfigName: local
               namespace: ai
+              configMapName: spire-bundle
+              configMapKey: bundle.spiffe
+              format: spiffe
+            mcp-spiffe:
+              kubeConfigName: local
+              namespace: mcp
               configMapName: spire-bundle
               configMapKey: bundle.spiffe
               format: spiffe
