@@ -109,19 +109,6 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: database
-    - name: postgres
-      protocol: TCP
-      port: 5432
-      # Only database may attach to this listener: PostgreSQL
-      # To hand it to another namespace, change the selector deliberately.
-      allowedRoutes:
-        kinds:
-          - kind: TCPRoute
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              kubernetes.io/metadata.name: database
     - name: esphome-peer-link-pairing
       protocol: TCP
       port: 6055
