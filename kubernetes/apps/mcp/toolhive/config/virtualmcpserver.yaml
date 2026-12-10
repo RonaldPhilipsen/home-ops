@@ -93,6 +93,78 @@ spec:
           allowPrivateIPs: true
   incomingAuth:
     type: oidc
+    # Authorization (Cedar). Every logged-in caller may list and call every
+    # tool, except the tools that change something on the three backends
+    # that can: Omada, Home Assistant (ha-mcp) and GitHub. Those need the
+    # LLDAP group lldap_admin, from the groups claim of the Authelia login
+    # (THVGroup entities, from the default group claim "groups"). A tool
+    # counts as read-only only when it declares readOnlyHint true; a tool
+    # without the hint, such as a new one, is a write tool. Callers without
+    # lldap_admin do not see the write tools in tools/list. initialize,
+    # ping and the list calls need no policy.
+    # Turnstone logs in with client_credentials, without a user, so it has
+    # no groups and gets the read tools only.
+    authzConfig:
+      type: inline
+      inline:
+        policies:
+          - >-
+            permit(principal, action in [Action::"call_tool",
+            Action::"get_prompt", Action::"read_resource"], resource);
+          - >-
+            forbid(principal, action == Action::"call_tool", resource) when
+            { (resource in Backend::"omada" || resource in Backend::"ha-mcp"
+            || resource in Backend::"github") && !(resource has readOnlyHint
+            && resource.readOnlyHint == true) } unless { principal in
+            THVGroup::"lldap_admin" };
+        # omada-mcp declares no tool annotations. These are its read tools
+        # (the list, get, overview, log and insight tools of v0.7.0, from
+        # its tools/list), marked read-only here. Its other tools, and any
+        # tool a new version adds, count as write tools.
+        entitiesJson: |
+          [
+          {"uid": {"type": "Tool", "id": "omada_acl_ap_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_acl_gateway_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_acl_switch_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_ap_available_channel_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_ap_ip_setting_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_ap_ports_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_ap_port_vlans_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_ap_radio_config_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_ap_radios_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_ap_vlan_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_bonjour_rule_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_bonjour_service_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_client_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_client_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_device_access_mgmt_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_device_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_devices_by_site"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_dhcp_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_group_profile_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_insight_incidents"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_insight_overview"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_insight_unresolved_count"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_lan_network_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_lan_networks_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_lan_profiles_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_log_alerts"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_log_events"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_mac_filter_allow_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_mac_filter_deny_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_site_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_site_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_ssh_setting_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_switch_networks_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_switch_ports_overview"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_topology_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_vpn_c2s_servers_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_vpn_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_vpn_s2s_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_wireless_ssid_get"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_wireless_ssids_list"}, "attrs": {"readOnlyHint": true}, "parents": []},
+          {"uid": {"type": "Tool", "id": "omada_wireless_wlans_list"}, "attrs": {"readOnlyHint": true}, "parents": []}
+          ]
     oidcConfigRef:
       name: ai-mcp
       # The OAuth server sets aud to resourceUrl, so both must be the same
