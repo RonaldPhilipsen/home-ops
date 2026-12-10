@@ -150,6 +150,12 @@ spec:
 
     defaultRules:
       create: true
+      rules:
+        # beta and charlie bond every NIC in active-backup mode, so that the
+        # node keeps its address on whichever port has the cable. The NICs
+        # without a cable count as failed slaves, so this alert always fires.
+        NodeBondingDegraded:
+          enabled: false
 
     alertmanager:
       enabled: true
