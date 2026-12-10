@@ -23,14 +23,28 @@ portSelector:
 ingress:
   - subnet: 172.16.20.6/32 # k8s-neo-alpha
 ---
-# Metrics of etcd (plain HTTP, no login), the controller manager and the
-# scheduler.
+# Metrics of etcd: plain HTTP, no login. Only vmagent scrapes them, from its
+# pod address. No host on the LAN needs them, so the node subnet is not in
+# the rule. Traffic from this node itself uses loopback, which the firewall
+# never filters. In the cluster, the Cilium egress policies of the pods limit
+# access further: only vmagent may send to host port 2381 (see
+# kubernetes/apps/observability/netpol.yaml).
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: etcd-metrics-ingress
+portSelector:
+  ports:
+    - 2381
+  protocol: tcp
+ingress:
+  - subnet: 10.42.0.0/16 # pods: vmagent
+---
+# Metrics of the controller manager and the scheduler (HTTPS).
 apiVersion: v1alpha1
 kind: NetworkRuleConfig
 name: controlplane-metrics-ingress
 portSelector:
   ports:
-    - 2381
     - 10257
     - 10259
   protocol: tcp
