@@ -175,13 +175,13 @@ oauth:
   tokenEndpointAuthMethod: client_secret_post
 
 passwordLogin:
-  enabled: true
+  enabled: false
 reverseGeocoding:
   enabled: true
 server:
   externalDomain: https://photos.rphilipsen.nl
   loginPageMessage: ""
-  publicUsers: true
+  publicUsers: false
 
 storageTemplate:
   enabled: true
