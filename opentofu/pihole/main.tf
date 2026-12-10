@@ -76,14 +76,13 @@ locals {
 
 # The provider writes its own default for every setting that is not listed here.
 # An update of the provider can change a default, so list all settings.
+# bogus_priv answers reverse lookups of private addresses locally: Pi-hole
+# knows the local records itself, and the gateway serves no DNS.
 resource "pihole_config_dns" "this" {
   block_esni           = true
   block_ttl            = 2
   blocking_active      = true
   blocking_mode        = "NULL"
-  # Answer reverse lookups of private addresses locally. Pi-hole knows the
-  # local records itself, and the gateway serves no DNS, so nothing upstream
-  # can answer them.
   bogus_priv           = true
   cache_optimizer      = 3600
   cache_size           = 10000
