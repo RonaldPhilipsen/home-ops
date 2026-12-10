@@ -21,6 +21,21 @@ spec:
           value:
             pvc:
               name: trek-uploads
+        # TREK 5.3.0 sets /app/data/backups to 0700 at every start, after the
+        # entrypoint runs, so the mover (uid 2000) cannot read it. Leave TREK's
+        # own archives out; the snapshot already has the live database. This
+        # list replaces the kopiur defaults, so the first five entries repeat
+        # them.
+        - op: add
+          path: /spec/files
+          value:
+            ignoreRules:
+              - /lost+found
+              - System Volume Information
+              - $RECYCLE.BIN
+              - "@eaDir"
+              - .snapshot
+              - /backups
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
