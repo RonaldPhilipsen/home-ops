@@ -142,6 +142,12 @@ spec:
     - secret:
         name: internal-root-ca
         key: tls.crt
+    # The intermediate as well, so a client can build leaf -> intermediate
+    # -> root when a server sends only its leaf. Prowlarr and Lidarr do that,
+    # and Sonarr, Radarr and Lidarr then failed to reach Prowlarr.
+    - secret:
+        name: internal-intermediate-ca
+        key: tls.crt
   target:
     configMap:
       key: ca-certificates.crt
