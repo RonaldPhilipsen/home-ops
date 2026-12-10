@@ -175,6 +175,8 @@ session:
   remember_me: 1M
   cookies:
     - domain: rphilipsen.nl
+      # Every protected app is a subdomain of rphilipsen.nl, so all requests are same-site.
+      same_site: strict
       authelia_url: https://auth.rphilipsen.nl
       default_redirection_url: https://rphilipsen.nl
   redis:
