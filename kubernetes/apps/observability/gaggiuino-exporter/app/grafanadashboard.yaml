@@ -6,6 +6,8 @@ spec:
   instanceSelector:
     matchLabels:
       grafana.internal/instance: grafana
+  # Public dashboards resolve datasources by UID only, so the UID of the
+  # "prometheus" GrafanaDatasource is set directly in the panels below.
   json: |
     {
       "__inputs": [],
@@ -99,6 +101,10 @@ spec:
             "x": 0,
             "y": 0
           },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
           "id": 7,
           "options": {
             "colorMode": "value",
@@ -121,6 +127,10 @@ spec:
           "targets": [
             {
               "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
               "expr": "gaggiuino_uptime_seconds",
               "legendFormat": "__auto",
               "range": true,
@@ -171,6 +181,10 @@ spec:
             "x": 8,
             "y": 0
           },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
           "id": 1,
           "options": {
             "alignValue": "left",
@@ -197,6 +211,10 @@ spec:
           "targets": [
             {
               "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
               "expr": "gaggiuino_up",
               "legendFormat": "outage",
               "range": true,
@@ -272,6 +290,10 @@ spec:
             "x": 0,
             "y": 8
           },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
           "id": 2,
           "options": {
             "annotations": {
@@ -296,6 +318,10 @@ spec:
           "targets": [
             {
               "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
               "expr": "gaggiuino_temperature",
               "legendFormat": "__auto",
               "range": true,
@@ -303,6 +329,10 @@ spec:
             },
             {
               "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
               "expr": "gaggiuino_target_temperature",
               "instant": false,
               "legendFormat": "__auto",
@@ -381,6 +411,10 @@ spec:
             "x": 12,
             "y": 8
           },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
           "id": 3,
           "options": {
             "annotations": {
@@ -405,6 +439,10 @@ spec:
           "targets": [
             {
               "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
               "expr": "abs(gaggiuino_temperature - gaggiuino_target_temperature)",
               "legendFormat": "__auto",
               "range": true,
@@ -488,6 +526,10 @@ spec:
             "x": 0,
             "y": 16
           },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
           "id": 4,
           "options": {
             "annotations": {
@@ -512,6 +554,10 @@ spec:
           "targets": [
             {
               "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
               "expr": "gaggiuino_pressure_bar",
               "legendFormat": "__auto",
               "range": true,
@@ -585,6 +631,10 @@ spec:
             "x": 12,
             "y": 16
           },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
           "id": 5,
           "options": {
             "annotations": {
@@ -609,6 +659,10 @@ spec:
           "targets": [
             {
               "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
               "expr": "gaggiuino_shot_weight",
               "legendFormat": "__auto",
               "range": true,
