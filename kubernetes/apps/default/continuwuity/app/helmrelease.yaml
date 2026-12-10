@@ -70,6 +70,8 @@ spec:
                 cpu: 100m
                 memory: 256Mi
               limits:
+                # the namespace default (200m) throttles it all the time
+                cpu: "1"
                 memory: 2Gi
 
     service:
