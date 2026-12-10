@@ -104,10 +104,10 @@ jobs:
           persist-credentials: false
 
       - name: Install Flux
-        uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
+        uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac # v2.10.2
         with:
           # renovate: datasource=github-releases depName=fluxcd/flux2
-          version: 2.10.1
+          version: 2.10.2
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
