@@ -1,0 +1,37 @@
+---
+# Random key generated in-cluster once (refreshInterval "0"), so it is not
+# in git or 1Password. VictoriaLogs and VictoriaTraces require it as the
+# authKey query argument on every /delete/* request (-deleteAuthKey).
+# Read it with:
+#   kubectl -n observability get secret victoria-delete-auth -o jsonpath='{.data.key}' | base64 -d
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/generators.external-secrets.io/password_v1alpha1.json
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: victoria-delete-auth
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: victoria-delete-auth
+spec:
+  refreshInterval: "0"
+  target:
+    name: victoria-delete-auth
+    template:
+      engineVersion: v2
+      data:
+        key: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: victoria-delete-auth

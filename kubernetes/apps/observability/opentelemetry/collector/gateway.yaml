@@ -127,6 +127,38 @@ spec:
         traces:
           span:
             - resource.attributes["service.name"] == "renovate"
+      # Senders put credentials in attributes now and then, for example vmcp
+      # sets target.base_url (span attribute and metric label) to the full
+      # backend URL, and the ha-mcp URL holds its private_ secret. Mask it
+      # in every signal before it is stored; the logs agent does the same
+      # for container logs (logs.yaml).
+      transform/redact:
+        error_mode: ignore
+        trace_statements:
+          - context: resource
+            statements:
+              - 'replace_all_patterns(resource.attributes, "value", "private_[A-Za-z0-9._-]{8,}", "private_***")'
+          - context: span
+            statements:
+              - 'replace_all_patterns(span.attributes, "value", "private_[A-Za-z0-9._-]{8,}", "private_***")'
+          - context: spanevent
+            statements:
+              - 'replace_all_patterns(spanevent.attributes, "value", "private_[A-Za-z0-9._-]{8,}", "private_***")'
+        metric_statements:
+          - context: resource
+            statements:
+              - 'replace_all_patterns(resource.attributes, "value", "private_[A-Za-z0-9._-]{8,}", "private_***")'
+          - context: datapoint
+            statements:
+              - 'replace_all_patterns(datapoint.attributes, "value", "private_[A-Za-z0-9._-]{8,}", "private_***")'
+        log_statements:
+          - context: resource
+            statements:
+              - 'replace_all_patterns(resource.attributes, "value", "private_[A-Za-z0-9._-]{8,}", "private_***")'
+          - context: log
+            statements:
+              - 'replace_all_patterns(log.attributes, "value", "private_[A-Za-z0-9._-]{8,}", "private_***")'
+              - 'replace_pattern(log.body, "private_[A-Za-z0-9._-]{8,}", "private_***") where IsString(log.body)'
       resourcedetection:
         detectors:
           - env
@@ -287,6 +319,7 @@ spec:
             - otlp/external
           processors:
             - memory_limiter
+            - transform/redact
             - resourcedetection
             - resource
             - logdedup
@@ -301,6 +334,7 @@ spec:
             - signal_to_metrics
           processors:
             - memory_limiter
+            - transform/redact
             - resourcedetection
             - resource
             - batch
@@ -312,6 +346,7 @@ spec:
             - otlp/external
           processors:
             - memory_limiter
+            - transform/redact
             - resourcedetection
             - resource
             - batch
