@@ -32,9 +32,6 @@ spec:
     - dnsName: "mqtt.rphilipsen.nl"
       recordType: A
       targets: ["172.16.21.31"]
-    - dnsName: "postgres.rphilipsen.nl"
-      recordType: A
-      targets: ["172.16.21.31"]
     - dnsName: "qbittorrent.rphilipsen.nl"
       recordType: A
       targets: ["172.16.21.31"]
