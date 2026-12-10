@@ -67,6 +67,11 @@ data:
             rewrite ^ /index.html last;
           }
 
+          # A Slidev deck is a single-page app: its router handles /5 or
+          # /presenter/5 in the browser. Serve the index.html of the deck for
+          # each path below it that has no file extension.
+          rewrite ^/slides/([^/]+)/[^.]+$ /slides/$1/index.html break;
+
           proxy_pass http://s3_backend;
           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
           proxy_set_header Host $http_host;
