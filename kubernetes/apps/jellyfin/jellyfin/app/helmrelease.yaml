@@ -35,7 +35,10 @@ spec:
         runAsNonRoot: true
         fsGroup: 2000
         fsGroupChangePolicy: "OnRootMismatch"
-        supplementalGroups: [160, 140, 241, 0, 10, 121, 44, 65537, 1000]
+        # No supplementalGroups on purpose. The AMD device plugin creates
+        # /dev/dri/renderD128 and /dev/kfd as 0666 inside the container, so no
+        # host render/video group is needed. fsGroup 2000 covers /config and
+        # the TLS secret; /data (NFS, read-only) is world readable.
         seccompProfile: { type: RuntimeDefault }
       hostNetwork: false
 
