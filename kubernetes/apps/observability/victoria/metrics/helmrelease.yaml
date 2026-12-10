@@ -348,6 +348,12 @@ spec:
         extraEnvs:
           - name: SSL_CERT_FILE
             value: /etc/vm/configs/internal-ca-bundle/ca-certificates.crt
+          # -deleteAuthKey through envflag (delete-auth.yaml)
+          - name: VM_deleteAuthKey
+            valueFrom:
+              secretKeyRef:
+                name: victoria-delete-auth
+                key: key
         # certificate for the HTTPS listener, at /etc/vm/secrets/vlsingle-tls/
         secrets:
           - vlsingle-tls
@@ -369,6 +375,10 @@ spec:
           loggerFormat: json
           http.shutdownDelay: 15s
           retention.maxDiskUsagePercent: "80"
+          # /delete/run_task removes the logs that match a LogsQL filter,
+          # e.g. a leaked secret; every call needs the authKey from
+          # VM_deleteAuthKey
+          delete.enable: "true"
           # the default (16 on this node) lets a full dashboard refresh run
           # enough parallel queries to go past the memory limit (OOMKilled);
           # extra panels wait in the queue instead
@@ -437,6 +447,12 @@ spec:
         extraEnvs:
           - name: SSL_CERT_FILE
             value: /etc/vm/configs/internal-ca-bundle/ca-certificates.crt
+          # -deleteAuthKey through envflag (delete-auth.yaml)
+          - name: VM_deleteAuthKey
+            valueFrom:
+              secretKeyRef:
+                name: victoria-delete-auth
+                key: key
         # certificate for the HTTPS listener, at /etc/vm/secrets/vtsingle-tls/
         secrets:
           - vtsingle-tls
@@ -458,6 +474,9 @@ spec:
           loggerFormat: json
           http.shutdownDelay: 15s
           retention.maxDiskUsagePercent: "80"
+          # /delete/run_task removes the spans that match a filter, e.g. a
+          # leaked secret; every call needs the authKey from VM_deleteAuthKey
+          delete.enable: "true"
         # -- No operator-managed PVC: data continues on the existing traces StatefulSet PVC
         storage: null
         storageDataPath: /storage
