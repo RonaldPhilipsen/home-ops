@@ -4,7 +4,7 @@ docker run --rm -t \
   --security-opt label=disable \
   --security-opt seccomp=unconfined \
   -v "$PWD/talos/_out/iso:/out" \
-  ghcr.io/siderolabs/imager:v1.14.1@sha256:95e76e773cf8258af2f6e8ac8fae04ce27350051f33fcbda767561c6de7a5884 \
+  ghcr.io/siderolabs/imager:v1.14.8@sha256:133b4ca9a95cbd28f0996063f6ef35ad10c31778c83a3187cdc58ddd9e2cd15d \
   iso \
   --extra-kernel-arg talos.dashboard.disabled=1 \
   --system-extension-image ghcr.io/siderolabs/intel-ucode@sha256:87a21b3cf3db7c81db3ec2f5c85e38b65f50214c45929309c9addae4897465f0 \
