@@ -50,7 +50,6 @@ spec:
     # ports: 443 (nginx) and 8043 (controller). Pull request code runs here,
     # so it must not reach the web redirects, SSH or other services on it.
     - toCIDR:
-        - 192.168.0.2/32
         - 192.168.99.2/32
       toPorts:
         - ports:
@@ -71,8 +70,7 @@ spec:
         - cidr: 172.16.0.0/12
         - cidr: 192.168.0.0/16
           except:
-            # Omada controller (omada.rphilipsen.nl), on Default and on Mgmt
-            - 192.168.0.2/32
+            # Omada controller (omada.rphilipsen.nl) on Mgmt
             - 192.168.99.2/32
         - cidr: 100.64.0.0/10
         - cidr: 169.254.0.0/16

@@ -30,11 +30,10 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
-    # Omada controller for the live API tests of the omada runner, on Default
-    # (192.168.0.2) and, after its move, on the management VLAN (192.168.99.2)
+    # Omada controller for the live API tests of the omada runner, on the
+    # management VLAN (192.168.99.2)
     # (deny-local-network-egress lifts its deny for this address)
     - toCIDR:
-        - 192.168.0.2/32
         - 192.168.99.2/32
       toPorts:
         - ports:
