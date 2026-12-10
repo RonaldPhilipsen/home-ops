@@ -215,6 +215,12 @@ identity_providers:
         rules:
           - policy: two_factor
             subject: "group:lldap_admin"
+      # For the Immich client: only members of immich_users may log in
+      immich_users_only:
+        default_policy: deny
+        rules:
+          - policy: two_factor
+            subject: "group:immich_users"
     jwks:
       - key: |
           {{- .OIDC_JWKS_PRIVKEY | b64dec | nindent 10 }}
@@ -264,7 +270,7 @@ identity_providers:
         public: false
         require_pkce: true
         pkce_challenge_method: "S256"
-        authorization_policy: "two_factor"
+        authorization_policy: immich_users_only
         redirect_uris:
           - "https://photos.rphilipsen.nl/auth/login"
           - "https://photos.rphilipsen.nl/user-settings"
