@@ -3,11 +3,14 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: toolhive-crds
-  namespace: ai
+  name: toolhive-operator
+  namespace: mcp
 spec:
-  targetNamespace: ai
-  path: ./kubernetes/apps/ai/toolhive/crds
+  targetNamespace: mcp
+  dependsOn:
+    - name: toolhive-crds
+      namespace: mcp
+  path: ./kubernetes/apps/mcp/toolhive/operator
   prune: true
   sourceRef:
     kind: OCIRepository

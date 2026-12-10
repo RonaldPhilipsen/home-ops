@@ -14,6 +14,34 @@ spec:
         digest: sha256:de29abca969e339a077d272a248b73097e560e7bf788050d43491a3ad5cbff46
       url: oci://ghcr.io/stacklok/toolhive/toolhive-operator
   interval: 30m
+  # The release moved here from namespace ai. Helm deletes the old release's
+  # ClusterRole and ClusterRoleBinding when Flux removes it, and the chart
+  # names them the same in every namespace. With other names here, the
+  # removal of the old release cannot delete the RBAC of this one.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: rbac.authorization.k8s.io
+              version: v1
+              kind: ClusterRole
+              name: toolhive-operator-manager-role
+            patch: |
+              - op: replace
+                path: /metadata/name
+                value: mcp-toolhive-operator-manager-role
+          - target:
+              group: rbac.authorization.k8s.io
+              version: v1
+              kind: ClusterRoleBinding
+              name: toolhive-operator-manager-rolebinding
+            patch: |
+              - op: replace
+                path: /metadata/name
+                value: mcp-toolhive-operator-manager-rolebinding
+              - op: replace
+                path: /roleRef/name
+                value: mcp-toolhive-operator-manager-role
   values:
     operator:
       # The chart default has no digest, so the tags could be moved. The

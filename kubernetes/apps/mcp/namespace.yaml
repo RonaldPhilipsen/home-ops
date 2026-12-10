@@ -1,0 +1,14 @@
+---
+# The ToolHive operator, the vMCP (ai-mcp) and its MCP servers. The vMCP
+# service account can read every secret in this namespace, so keep only
+# the MCP credentials here; memini, Turnstone and their databases stay in ai.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: _
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
