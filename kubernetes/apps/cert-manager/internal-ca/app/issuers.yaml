@@ -116,6 +116,12 @@ spec:
     - secret:
         name: internal-root-ca
         key: tls.crt
+    # The intermediate as well, so a verifier can build leaf -> intermediate
+    # -> root when a server sends only its leaf. Some .NET apps (lidarr,
+    # prowlarr) do that, and Envoy then failed the backend TLS handshake.
+    - secret:
+        name: internal-intermediate-ca
+        key: tls.crt
   target:
     configMap:
       key: ca.crt
