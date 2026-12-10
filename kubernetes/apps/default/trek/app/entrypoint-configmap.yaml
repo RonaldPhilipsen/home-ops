@@ -1,27 +1,27 @@
 ---
-# TREK's in-image entrypoint (mauriceboe/trek) runs:
+# TREK's in-image entrypoint (mauriceboe/trek) ran this at 5.1.0:
 #
 #   chown -R node:node /app/data /app/uploads
 #
-# on every container start. That forces the data dirs to group 1000, which
-# breaks the kopiur backup mover (runs as uid/gid 2000): the PVC root is 2770
-# and the mover loses all read access, so every snapshot fails with
+# on every container start. That forced the data dirs to group 1000, which
+# broke the kopiur backup mover (runs as uid/gid 2000): the PVC root is 2770
+# and the mover lost all read access, so every snapshot failed with
 # "upload error: permission denied" (see trek-20261101031819).
 #
-# This is a copy of /usr/local/bin/trek-entrypoint from mauriceboe/trek:5.1.0
-# with two changes:
+# This script is based on /usr/local/bin/trek-entrypoint, last synced with
+# mauriceboe/trek:5.3.0. It has two differences:
 #
 # - The chown target is node:2000, which keeps the data dirs group-readable by
 #   the backup mover (the group the hostpath dirs and the mover are built
 #   around).
 # - The pod runs as the node user (uid 1000), not as root, so the script
-#   starts node directly instead of through gosu. The node user owns the data
+#   starts node directly instead of through setpriv. The node user owns the data
 #   dirs and is in group 2000, so the chown and chmod still work.
 #
 # Mount it over the image entrypoint via the HelmRelease command/args override.
 #
 # If the upstream entrypoint changes in a new TREK release, re-sync this
-# script (keep the chown target at node:2000 and do not use gosu).
+# script (keep the chown target at node:2000 and do not use setpriv).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -34,7 +34,7 @@ data:
     #
     # Local variant of /usr/local/bin/trek-entrypoint (mauriceboe/trek): the chown
     # target is node:2000 instead of node:node so the kopiur backup mover
-    # (uid/gid 2000) keeps read access to the data dirs, and there is no gosu
+    # (uid/gid 2000) keeps read access to the data dirs, and there is no setpriv
     # because the container does not start as root.
     set -e
 
@@ -61,4 +61,5 @@ data:
     # cd into server/ so tsconfig-paths/register finds tsconfig.json and
     # ../node_modules resolves correctly.
     cd /app/server
-    exec node --require tsconfig-paths/register dist/index.js
+    # --disable-sigusr1 stops other processes from opening the Node debugger.
+    exec node --disable-sigusr1 --require tsconfig-paths/register dist/index.js
