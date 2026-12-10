@@ -111,7 +111,7 @@ The NAS is one of three Garage nodes, and the other two are pods in the cluster.
 
 - The local DNS and CNAME records, because external-dns writes them.
 - The groups and clients.
-- The conditional forwarding, because the provider does not support it.
+- The conditional forwarding. It stays off, because the gateway serves no DNS.
 - The passwords and the TLS settings of the web server.
 
 Pi-hole downloads a new list at the next weekly update. To use it immediately, run `sudo pihole -g` on the NAS. Blocky mirrors the lists, so also change `kubernetes/apps/network/blocky/app/resources/config.yml`.

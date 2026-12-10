@@ -136,13 +136,7 @@ OpenTofu changes and updates Pi-hole, but it does not install it.
     ```
 
 3. Run `sudo pihole setpassword`. Enter the value of `PIHOLE_PASSWORD` from the item `pihole` in the `Kubernetes` vault.
-4. Turn on conditional forwarding. Pi-hole then asks the router for the names of local devices.
-
-    ```sh
-    sudo pihole-FTL --config dns.revServers '["true,192.168.0.1/16,192.168.0.1","true,172.16.10.1/24,192.168.0.1"]'
-    ```
-
-5. Add the name of the registry. The cluster adds the other local names later, but it needs this name to start.
+4. Add the name of the registry. The cluster adds the other local names later, but it needs this name to start.
 
     ```sh
     sudo pihole-FTL --config dns.hosts '["172.16.20.7 registry.rphilipsen.nl"]'
