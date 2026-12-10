@@ -40,6 +40,10 @@
       '/\\.yaml(?:\\.j2)?$/',
     ],
   },
+  // The gitleaks hook pins the same gitleaks as .mise.toml
+  'pre-commit': {
+    enabled: true,
+  },
   // certbot on the NAS. Renovate reads the uv command from the first lines of the lock
   // file, and runs it again after an update of requirements.in next to it.
   'pip-compile': {
@@ -191,11 +195,13 @@
       groupName: 'external-secrets',
     },
     {
-      description: ['Group the CloudNativePG operator image with the chart'],
-      matchDatasources: ['docker'],
+      // The kubectl cnpg plugin in .mise.toml has the version of the operator
+      description: ['Group the CloudNativePG operator image and plugin with the chart'],
+      matchDatasources: ['docker', 'github-releases'],
       matchPackageNames: [
         'ghcr.io/cloudnative-pg/charts/cloudnative-pg',
         'ghcr.io/cloudnative-pg/cloudnative-pg',
+        'cloudnative-pg/cloudnative-pg',
       ],
       groupName: 'cloudnative-pg operator',
     },
@@ -209,6 +215,72 @@
         'ghcr.io/controlplaneio-fluxcd/flux-operator-mcp',
       ],
       groupName: 'Flux Operator',
+    },
+    {
+      // The tools in .mise.toml and the versions that they talk to or that CI uses.
+      // One branch per tool keeps them on the same version.
+      description: ['Group the Flux CLI, the Flux action and the Flux distribution'],
+      matchPackageNames: [
+        'fluxcd/flux2',
+        'controlplaneio-fluxcd/distribution',
+      ],
+      groupName: 'Flux',
+    },
+    {
+      // The tags of kubernetes/kubectl are v0.x, so the mise lookup never finds
+      // a newer kubectl. kubectl has the release tags of Kubernetes.
+      description: ['Look up kubectl in the Kubernetes releases'],
+      matchManagers: ['mise'],
+      matchDepNames: ['aqua:kubernetes/kubectl'],
+      overridePackageName: 'kubernetes/kubernetes',
+    },
+    {
+      // kubectl supports one minor version of skew with the API server
+      description: ['Group kubectl with the Kubernetes version of the cluster'],
+      matchPackageNames: [
+        'kubernetes/kubernetes',
+        'registry.k8s.io/kube-apiserver',
+        'registry.k8s.io/kube-controller-manager',
+        'ghcr.io/siderolabs/kubelet',
+      ],
+      groupName: 'Kubernetes',
+    },
+    {
+      // An upgrade must pass through the latest patch of each minor
+      description: ['Group talosctl with the Talos version of the cluster and the ISO imager'],
+      matchPackageNames: [
+        'siderolabs/talos',
+        'ghcr.io/siderolabs/imager',
+      ],
+      groupName: 'Talos',
+      separateMinorPatch: true,
+    },
+    {
+      description: ['Group the cloudflared CLI with the tunnel image'],
+      matchPackageNames: [
+        'cloudflare/cloudflared',
+        'docker.io/cloudflare/cloudflared',
+      ],
+      groupName: 'cloudflared',
+    },
+    {
+      description: ['Group the gitleaks CLI with the pre-commit hook'],
+      matchPackageNames: ['gitleaks/gitleaks'],
+      groupName: 'gitleaks',
+    },
+    {
+      description: ['Group the cosign CLI with the version that the CI installs'],
+      matchPackageNames: ['sigstore/cosign'],
+      groupName: 'cosign',
+    },
+    {
+      // actions/python-versions is the Python of actions/setup-python
+      description: ['Group the Python of mise and of the CI'],
+      matchPackageNames: [
+        'python/cpython',
+        'actions/python-versions',
+      ],
+      groupName: 'Python',
     },
     {
       // The operator image carries the config reloader as a second tag series,
@@ -275,6 +347,16 @@
         '  version: (?<depName>docker\\.io/grafana/grafana):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})',
       ],
       datasourceTemplate: 'docker',
+    },
+    {
+      // The other images in the script have only a digest
+      description: "Talos imager image in the ISO build script",
+      customType: "regex",
+      managerFilePatterns: ["/^scripts/build-iso\\.sh$/"],
+      matchStrings: [
+        "(?<depName>ghcr\\.io/siderolabs/imager):(?<currentValue>v[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      datasourceTemplate: "docker"
     },
     {
       description: "Digest-pinned oci:// references",
