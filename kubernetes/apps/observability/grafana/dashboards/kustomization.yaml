@@ -6,3 +6,4 @@ resources:
   - ./etcd.yaml
   - ./grafanadashboard.yaml
   - ./roast-my-setup.yaml
+  - ./roast-my-vulnerabilities.yaml

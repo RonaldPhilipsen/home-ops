@@ -1,0 +1,486 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: roast-my-vulnerabilities
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  # For a public dashboard: totals only, no CVE IDs and no image names. The
+  # full list is in trivy-operator-vulnerabilities, which uses template
+  # variables, and public dashboards do not support those. The datasource UID
+  # is set directly for the same reason as in roast-my-setup.yaml.
+  json: |
+    {
+      "title": "Roast my vulnerabilities",
+      "uid": "roast-my-vulnerabilities",
+      "description": "Trivy totals for the 'Roast my setup' talk.",
+      "tags": [
+        "talk",
+        "trivy"
+      ],
+      "timezone": "browser",
+      "editable": true,
+      "graphTooltip": 1,
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "5m",
+      "time": {
+        "from": "now-2d",
+        "to": "now"
+      },
+      "annotations": {
+        "list": []
+      },
+      "templating": {
+        "list": []
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Critical",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 4,
+            "x": 0,
+            "y": 0
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
+              "expr": "sum(max by (namespace, image_registry, image_repository, image_tag, severity) (trivy_image_vulnerabilities{severity=\"Critical\"}))",
+              "refId": "A",
+              "legendFormat": "__auto",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "red"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "High",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 4,
+            "x": 4,
+            "y": 0
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
+              "expr": "sum(max by (namespace, image_registry, image_repository, image_tag, severity) (trivy_image_vulnerabilities{severity=\"High\"}))",
+              "refId": "A",
+              "legendFormat": "__auto",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "orange"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Medium",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 4,
+            "x": 8,
+            "y": 0
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
+              "expr": "sum(max by (namespace, image_registry, image_repository, image_tag, severity) (trivy_image_vulnerabilities{severity=\"Medium\"}))",
+              "refId": "A",
+              "legendFormat": "__auto",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "yellow"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Low",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 4,
+            "x": 12,
+            "y": 0
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
+              "expr": "sum(max by (namespace, image_registry, image_repository, image_tag, severity) (trivy_image_vulnerabilities{severity=\"Low\"}))",
+              "refId": "A",
+              "legendFormat": "__auto",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "Unknown",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 4,
+            "x": 16,
+            "y": 0
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
+              "expr": "sum(max by (namespace, image_registry, image_repository, image_tag, severity) (trivy_image_vulnerabilities{severity=\"Unknown\"}))",
+              "refId": "A",
+              "legendFormat": "__auto",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              }
+            },
+            "overrides": []
+          },
+          "description": "Findings without a severity rating."
+        },
+        {
+          "id": 6,
+          "type": "stat",
+          "title": "Images scanned",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 4,
+            "x": 20,
+            "y": 0
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
+              "expr": "count(count by (image_registry, image_repository, image_tag) (trivy_image_vulnerabilities))",
+              "refId": "A",
+              "legendFormat": "__auto",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "green"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Critical and high over time",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
+          "gridPos": {
+            "h": 14,
+            "w": 14,
+            "x": 0,
+            "y": 7
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
+              "expr": "sum by (severity) (max by (namespace, image_registry, image_repository, image_tag, severity) (trivy_image_vulnerabilities{severity=~\"Critical|High\"}))",
+              "refId": "A",
+              "legendFormat": "{{severity}}",
+              "instant": false,
+              "range": true
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "min": 0,
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 15,
+                "gradientMode": "opacity",
+                "showPoints": "never"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Critical"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "red"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "High"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 8,
+          "type": "bargauge",
+          "title": "Critical and high by namespace",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+          },
+          "gridPos": {
+            "h": 14,
+            "w": 10,
+            "x": 14,
+            "y": 7
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "658f7554-74f9-4bc4-817e-659f389c1093"
+              },
+              "expr": "sort_desc(topk(8, sum by (namespace) (max by (namespace, image_registry, image_repository, image_tag, severity) (trivy_image_vulnerabilities{severity=~\"Critical|High\"}))))",
+              "refId": "A",
+              "legendFormat": "{{namespace}}",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "showUnfilled": true,
+            "valueMode": "color"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "min": 0,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "orange"
+              }
+            },
+            "overrides": []
+          }
+        }
+      ]
+    }
