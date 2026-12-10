@@ -92,7 +92,7 @@ spec:
     # with the vMCP's own identity
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: ai
+            k8s:io.kubernetes.pod.namespace: mcp
             k8s:app.kubernetes.io/name: virtualmcpserver
             k8s:app.kubernetes.io/instance: ai-mcp
       toPorts:

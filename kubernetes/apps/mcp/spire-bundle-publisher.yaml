@@ -1,7 +1,7 @@
 ---
 # The SPIRE server (spiffe namespace) publishes its trust bundle into
 # ConfigMap spire-bundle here as SPIFFE JWKS (key bundle.spiffe). The ToolHive vMCP verifies
-# Turnstone's SVIDs with it (kubernetes/apps/ai/toolhive/config, moving to this namespace).
+# Turnstone's SVIDs with it (kubernetes/apps/mcp/toolhive/config).
 # The server rewrites it on every CA rotation. Its BundlePublisher config is in
 # kubernetes/apps/spiffe/spire/app/helmrelease.yaml.
 # Created empty if missing (IfNotPresent), so the write never depends on

@@ -69,7 +69,7 @@ spec:
     namespace:
       matchNames:
         - cert-manager # internal-root-ca, postgres-client-root-ca (CA roots)
-        - ai # toolhive-authserver-signing (token signing key)
+        - mcp # toolhive-authserver-signing (token signing key)
 ---
 # Namespaced Issuers (cert-manager.io) can only sign for Certificates in
 # their own namespace, with a key or account from that namespace. Who can

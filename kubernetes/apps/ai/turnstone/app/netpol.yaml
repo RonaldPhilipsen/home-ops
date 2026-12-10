@@ -32,6 +32,20 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # The ToolHive vMCP in namespace mcp: MCP calls (4483) and the token
+    # requests of the mcp-token sidecar on the OAuth server's TLS listener
+    # (8443)
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: mcp
+            k8s:app.kubernetes.io/name: virtualmcpserver
+            k8s:app.kubernetes.io/instance: ai-mcp
+      toPorts:
+        - ports:
+            - port: "4483"
+              protocol: TCP
+            - port: "8443"
+              protocol: TCP
     - toFQDNs:
         - matchName: auth.rphilipsen.nl
       toPorts:

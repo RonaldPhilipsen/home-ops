@@ -26,9 +26,8 @@ spec:
             k8s:io.kubernetes.pod.namespace: database
 
   egress:
-    # The Kubernetes API server, for the ToolHive MCP servers, the
-    # flux-operator MCP, the pg-memini instances and the kopiur movers. No
-    # other port on the nodes.
+    # The Kubernetes API server, for the pg-memini instances and the kopiur
+    # movers. No other port on the nodes.
     - toEntities:
         - kube-apiserver
       toPorts:
@@ -73,13 +72,6 @@ spec:
         - ports:
             - port: "3900"
               protocol: TCP
-    # ha-mcp server inside Home Assistant (hass.rphilipsen.nl), plain HTTP
-    - toCIDR:
-        - 172.16.10.24/32
-      toPorts:
-        - ports:
-            - port: "9584"
-              protocol: TCP
 ---
 # These apps do not mount a service account token and never call the
 # Kubernetes API. Deny rules win over the allow rules above.
@@ -101,3 +93,32 @@ spec:
   egressDeny:
     - toEntities:
         - kube-apiserver
+---
+# The ToolHive vMCP (namespace mcp) calls memini as an MCP backend and
+# memini-embed for the embeddings of its tool optimizer.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-mcp-vmcp
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - memini
+          - memini-embed
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: mcp
+            k8s:app.kubernetes.io/name: virtualmcpserver
+            k8s:app.kubernetes.io/instance: ai-mcp
+      toPorts:
+        - ports:
+            # memini MCP endpoint
+            - port: "8080"
+              protocol: TCP
+            # memini-embed OpenAI-compatible embeddings API
+            - port: "8000"
+              protocol: TCP

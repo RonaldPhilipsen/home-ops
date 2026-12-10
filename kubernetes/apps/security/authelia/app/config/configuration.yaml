@@ -357,7 +357,7 @@ identity_providers:
         grant_types:
           - "authorization_code"
         token_endpoint_auth_method: client_secret_post
-      # The OAuth server of the ToolHive vMCP (ai/toolhive), which gives MCP
+      # The OAuth server of the ToolHive vMCP (mcp/toolhive), which gives MCP
       # clients such as Claude Code access to the MCP tools. It sends the
       # client secret in the token request body. The tools control Home
       # Assistant, the network and Flux, so only lldap_admin may log in.

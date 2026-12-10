@@ -47,6 +47,7 @@ spec:
                   - flux-system
                   - home-automation
                   - kube-system
+                  - mcp
                   - media
                   - observability
                   - renovate

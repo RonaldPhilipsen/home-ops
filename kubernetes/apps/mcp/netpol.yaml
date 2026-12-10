@@ -1,6 +1,31 @@
 ---
-# Only the rules the ToolHive operator needs. No broad namespace allow: each
-# workload gets its own rules.
+# Default deny in both directions for every pod in this namespace, plus DNS.
+# The MCP proxies have no authentication of their own, so there is no broad
+# namespace allow: each workload gets only the rules it needs, in its own
+# policy (here, toolhive/config/netpol.yaml and the netpol.yaml of each MCP
+# server).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+---
+# The ToolHive operator
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -25,16 +50,6 @@ spec:
       toPorts:
         - ports:
             - port: "6443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
-            k8s:k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
               protocol: TCP
     # Release check on GitHub
     - toEntities:

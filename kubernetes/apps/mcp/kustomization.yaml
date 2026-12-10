@@ -12,3 +12,13 @@ resources:
   - ./spire-bundle-publisher.yaml
   - ./toolhive/crds/ks.yaml
   - ./toolhive/operator/ks.yaml
+  - ./toolhive/config/ks.yaml
+  - ./toolhive/grafana/ks.yaml
+  - ./toolhive/github/secret/ks.yaml
+  - ./toolhive/github/config/ks.yaml
+  - ./toolhive/omada/ks.yaml
+  - ./toolhive/ha-mcp/secret/ks.yaml
+  - ./toolhive/ha-mcp/config/ks.yaml
+  - ./toolhive/victoriametrics/ks.yaml
+  - ./toolhive/victorialogs/ks.yaml
+  - ./toolhive/victoriatraces/ks.yaml

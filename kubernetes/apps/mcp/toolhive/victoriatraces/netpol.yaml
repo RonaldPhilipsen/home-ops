@@ -1,0 +1,23 @@
+---
+# The victoriatraces MCP server pod (StatefulSet, label toolhive-basename=victoriatraces). Its
+# proxy talks to it over stdio through the Kubernetes API, so the default
+# deny of the namespace blocks all ingress. Egress: only its backend.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mcp-server-victoriatraces
+spec:
+  endpointSelector:
+    matchLabels:
+      toolhive-basename: victoriatraces
+  egress:
+    # vtsingle-vmetrics-tls in namespace observability
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/name: vtsingle
+      toPorts:
+        - ports:
+            - port: "20428"
+              protocol: TCP

@@ -1,0 +1,211 @@
+---
+# The vMCP (ai-mcp), on top of the default deny of the namespace
+# (kubernetes/apps/mcp/netpol.yaml). It is the only way in to the MCP
+# backends: users and Turnstone log in here, and the backends trust it.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ai-mcp
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: virtualmcpserver
+      app.kubernetes.io/instance: ai-mcp
+  ingress:
+    # MCP clients through the internal gateway (toolhive.rphilipsen.nl), and
+    # the kubelet probes on the same port
+    - fromEntities:
+        - ingress
+        - host
+      toPorts:
+        - ports:
+            - port: "4483"
+              protocol: TCP
+    # The vMCP fetches its own JWKS from toolhive.rphilipsen.nl. Cilium
+    # checks gateway traffic with the original identities on both sides, so
+    # the vMCP must be allowed to reach itself.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: virtualmcpserver
+            app.kubernetes.io/instance: ai-mcp
+      toPorts:
+        - ports:
+            - port: "4483"
+              protocol: TCP
+    # Turnstone (namespace ai): MCP calls on 4483, and its token requests
+    # with its X.509 SVID on the TLS listener of the OAuth server (8443)
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ai
+            k8s:app.kubernetes.io/name: turnstone
+      toPorts:
+        - ports:
+            - port: "4483"
+              protocol: TCP
+            - port: "8443"
+              protocol: TCP
+  egress:
+    # The vMCP reads its config, the MCP resources and their secrets through
+    # the Kubernetes API
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # The MCP proxies of the MCPServers in this namespace
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: mcpserver
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # The flux-operator MCP server
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: flux-operator-mcp
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    # Itself, through the internal gateway (see the ingress rule above)
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: virtualmcpserver
+            app.kubernetes.io/instance: ai-mcp
+      toPorts:
+        - ports:
+            - port: "4483"
+              protocol: TCP
+    # memini (MCP backend) and memini-embed (embeddings for the optimizer)
+    # in namespace ai
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ai
+            k8s:app.kubernetes.io/name: memini
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ai
+            k8s:app.kubernetes.io/name: memini-embed
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    # Traces and metrics to the OTel gateway collector (MCPTelemetryConfig
+    # shared-otel)
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/instance: observability.gateway
+      toPorts:
+        - ports:
+            - port: "4318"
+              protocol: TCP
+    # Its OAuth server calls Authelia (discovery, token, JWKS, userinfo)
+    # through auth.rphilipsen.nl, whose LB IP resolves in-cluster to the
+    # external gateway. Cilium checks gateway traffic with the original
+    # identities on both sides: ai-mcp -> Authelia (9091) must be allowed
+    # here as well as in the security namespace policy.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: security
+            k8s:app.kubernetes.io/name: authelia
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
+    # HTTPS: the gateways (auth.rphilipsen.nl, toolhive.rphilipsen.nl) and
+    # the remote MCP servers (GitHub, Home Assistant, trek)
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # ha-mcp server inside Home Assistant (hass.rphilipsen.nl), plain HTTP
+    - toCIDR:
+        - 172.16.10.24/32
+      toPorts:
+        - ports:
+            - port: "9584"
+              protocol: TCP
+---
+# The MCP proxies (one Deployment per MCPServer, label
+# app.kubernetes.io/name=mcpserver). They have no authentication of their
+# own, so only the vMCP may call them. They reach their MCP server pod over
+# stdio through the Kubernetes API (pods/attach), not over the network.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mcp-proxies
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: mcpserver
+  ingress:
+    # The vMCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: virtualmcpserver
+            app.kubernetes.io/instance: ai-mcp
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # kubelet probes (/health on the same port)
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+# The flux-operator MCP server (read-only). It also has no authentication of
+# its own, so only the vMCP may call it.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: flux-operator-mcp
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: flux-operator-mcp
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: virtualmcpserver
+            app.kubernetes.io/instance: ai-mcp
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    # kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+  egress:
+    # It reads the Flux resources through the Kubernetes API
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
