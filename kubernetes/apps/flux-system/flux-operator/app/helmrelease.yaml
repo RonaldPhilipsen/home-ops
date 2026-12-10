@@ -33,7 +33,7 @@ spec:
     image:
       repository: ghcr.io/controlplaneio-fluxcd/flux-operator
       # renovate: datasource=docker depName=ghcr.io/controlplaneio-fluxcd/flux-operator
-      tag: v0.64.1@sha256:fbf840bbdfbb3224674eeb5d5d0634a552e62b86797ce60ec958d0abb630d5b8
+      tag: v0.65.0@sha256:5621f0e4df2aa9864ca3419ab60a288d7ccc413d546e72d21eb29d037bc2c464
     serviceMonitor:
       create: true
     web:
