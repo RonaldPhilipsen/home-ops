@@ -1,0 +1,77 @@
+---
+# yaml-language-server: $schema=https://schemas.budimanjojo.com/external-secrets.io/externalsecret_v1.json
+# The login and the kopia password of the offsite repository. Only the
+# storage namespace gets them, so an app can never reach the offsite copies.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kopiur-offsite
+spec:
+  refreshInterval: 12h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect-admin
+  target:
+    name: kopiur-offsite
+    creationPolicy: Owner
+  data:
+    - secretKey: KOPIA_PASSWORD
+      remoteRef:
+        key: kopiur-offsite
+        property: password
+    - secretKey: KOPIA_SFTP_KEY_DATA
+      remoteRef:
+        key: kopiur-offsite
+        property: ssh-private-key
+    - secretKey: KOPIA_SFTP_KNOWN_HOSTS
+      remoteRef:
+        key: kopiur-offsite
+        property: known-hosts
+---
+# The copy of the backups outside the house, on a Hetzner Storage Box. It
+# has its own history and retention, so a deleted NAS snapshot stays here.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: ClusterRepository
+metadata:
+  name: offsite
+spec:
+  backend:
+    sftp:
+      host: u747006-sub1.your-storagebox.de
+      port: 23
+      username: u747006-sub1
+      path: /home/repository
+      auth:
+        secretRef:
+          name: kopiur-offsite
+          namespace: storage
+  encryption:
+    passwordSecretRef:
+      name: kopiur-offsite
+      namespace: storage
+      key: KOPIA_PASSWORD
+  # Only for the first connect. After that this must be false, so an empty
+  # or wrong folder gives an error and not a new empty repository.
+  create:
+    enabled: true
+  allowedNamespaces:
+    list:
+      - storage
+  moverDefaults:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+  parameters:
+    epoch:
+      minDuration: 6h
+  # The copies run between 01:00 and 05:00 UTC. The Storage Box allows 10
+  # connections at the same time, so maintenance runs at other hours.
+  maintenance:
+    enabled: true
+    namespace: storage
+    schedule:
+      quick:
+        cron: "0 11,17,23 * * *"
+      full:
+        cron: "0 12 * * *"
