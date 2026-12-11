@@ -21,10 +21,10 @@ spec:
       name: kopiur-offsite
       namespace: storage
       key: KOPIA_PASSWORD
-  # Only for the first connect. After that this must be false, so an empty
-  # or wrong folder gives an error and not a new empty repository.
+  # The repository exists. An empty or wrong folder must give an error and
+  # not a new empty repository.
   create:
-    enabled: true
+    enabled: false
   allowedNamespaces:
     list:
       - storage
