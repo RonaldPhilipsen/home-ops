@@ -28,3 +28,381 @@ spec:
       runAsUser: 2000
       runAsGroup: 2000
       fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: continuwuity
+spec:
+  sourceRef:
+    kind: Repository
+    name: continuwuity
+    namespace: default
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "0 1 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: trek
+spec:
+  sourceRef:
+    kind: Repository
+    name: trek
+    namespace: default
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "10 1 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: esphome
+spec:
+  sourceRef:
+    kind: Repository
+    name: esphome
+    namespace: home-automation
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "20 1 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: jellyfin
+spec:
+  sourceRef:
+    kind: Repository
+    name: jellyfin
+    namespace: jellyfin
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "30 1 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: lidarr
+spec:
+  sourceRef:
+    kind: Repository
+    name: lidarr
+    namespace: media
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "40 1 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: prowlarr
+spec:
+  sourceRef:
+    kind: Repository
+    name: prowlarr
+    namespace: media
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "0 2 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: qbittorrent
+spec:
+  sourceRef:
+    kind: Repository
+    name: qbittorrent
+    namespace: media
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "10 2 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: radarr
+spec:
+  sourceRef:
+    kind: Repository
+    name: radarr
+    namespace: media
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "20 2 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: sabnzbd
+spec:
+  sourceRef:
+    kind: Repository
+    name: sabnzbd
+    namespace: media
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "30 2 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: seerr
+spec:
+  sourceRef:
+    kind: Repository
+    name: seerr
+    namespace: media
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "40 2 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: sonarr
+spec:
+  sourceRef:
+    kind: Repository
+    name: sonarr
+    namespace: media
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "50 2 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: grafana
+spec:
+  sourceRef:
+    kind: Repository
+    name: grafana
+    namespace: observability
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "0 3 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: lldap
+spec:
+  sourceRef:
+    kind: Repository
+    name: lldap
+    namespace: security
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "10 3 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: spire-server
+spec:
+  sourceRef:
+    kind: Repository
+    name: spire-server
+    namespace: spiffe
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "20 3 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
