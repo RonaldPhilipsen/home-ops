@@ -12,8 +12,8 @@ spec:
     spec:
       interval: 15m
       ref:
-        tag: 0.100.1
-        digest: sha256:671e8ae709184d2046bb261de9d0c5ed458062b826c044f4771cfd5a3661179c
+        tag: 0.100.2
+        digest: sha256:10048f346ee832f80c363a91db88ab5ef874db20f2ba7f4875fee5be9ca47245
       url: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack
   maxHistory: 2
   install:
@@ -368,7 +368,7 @@ spec:
         terminationGracePeriodSeconds: 60
         image:
           repository: victoriametrics/victoria-logs
-          tag: v1.55.0@sha256:7bec543b83cbff641e4b568c6f28d8e9cd779e4eab3add9f8806c32af23ea1e1
+          tag: v1.56.0@sha256:66f069eca6c23ac2480e4344df62e70875834d90659d54897ab8ab46380ab673
         extraArgs:
           # HTTPS listener next to HTTP (tls.yaml); "false,true" keeps the
           # primary port, probes and chart URLs on HTTP
