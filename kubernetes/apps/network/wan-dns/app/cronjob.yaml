@@ -24,6 +24,11 @@ spec:
         spec:
           serviceAccountName: wan-ip-updater
           restartPolicy: Never
+          # Look up www.cloudflare.com as it is, without the search domains
+          dnsConfig:
+            options:
+              - name: ndots
+                value: "1"
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -49,10 +54,13 @@ spec:
                 - -c
                 - |
                   set -eu
-                  # Two resolvers of Cloudflare, by address: no DNS needed
+                  # The trace page is the same on all three. The two resolver
+                  # addresses sometimes do not answer for minutes, both at
+                  # the same time, so the normal Cloudflare edge comes first.
+                  # The resolver addresses need no DNS.
                   IP=""
-                  for URL in https://1.1.1.1/cdn-cgi/trace https://1.0.0.1/cdn-cgi/trace; do
-                    IP=$(wget -q -T 10 -O - "$URL" | sed -n 's/^ip=//p') && [ -n "$IP" ] && break
+                  for URL in https://www.cloudflare.com/cdn-cgi/trace https://1.1.1.1/cdn-cgi/trace https://1.0.0.1/cdn-cgi/trace; do
+                    IP=$(wget -q -T 5 -O - "$URL" | sed -n 's/^ip=//p') && [ -n "$IP" ] && break
                     echo "WARN: no address from $URL" >&2
                   done
                   [ -n "$IP" ] || { echo "ERROR: no WAN address" >&2; exit 1; }
