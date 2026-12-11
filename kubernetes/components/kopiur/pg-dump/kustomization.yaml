@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# One nightly dump of a CloudNativePG cluster, in its own repository on the
+# NAS. A Flux Kustomization uses this folder as its path and sets APP,
+# NAMESPACE, CLUSTER and CRON. The namespace needs the annotation
+# kopiur.home-operations.com/stream-exec-movers.
+resources:
+  - ./externalsecret.yaml
+  - ./repository.yaml
+  - ./snapshotpolicy.yaml
+  - ./snapshotschedule.yaml

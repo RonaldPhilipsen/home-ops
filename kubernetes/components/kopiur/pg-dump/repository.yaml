@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kopiur.home-operations.com/repository_v1alpha1.json
+# A kopia repository for this app only, in its own folder on the NAS. The
+# folder must exist and belong to user 2000 before the first backup.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Repository
+metadata:
+  name: "${APP}"
+  namespace: "${NAMESPACE}"
+spec:
+  backend:
+    filesystem:
+      path: /repository
+      volume:
+        nfs:
+          server: 172.16.20.7
+          path: "/exports/Volsync/kopiur/${NAMESPACE}-${APP}"
+  encryption:
+    passwordSecretRef:
+      name: "${APP}-kopiur"
+      key: KOPIA_PASSWORD
+  moverDefaults:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+  parameters:
+    epoch:
+      minDuration: 6h
+  maintenance:
+    enabled: true
+    schedule:
+      quick:
+        cron: "0 */6 * * *"
+        jitter: 1h
+      full:
+        cron: "30 3 * * *"
+        jitter: 2h

@@ -406,3 +406,84 @@ spec:
       runAsUser: 2000
       runAsGroup: 2000
       fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: postgres-dump
+spec:
+  sourceRef:
+    kind: Repository
+    name: postgres-dump
+    namespace: database
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "30 3 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: immich-postgres-dump
+spec:
+  sourceRef:
+    kind: Repository
+    name: immich-postgres-dump
+    namespace: database
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "40 3 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: pg-memini-dump
+spec:
+  sourceRef:
+    kind: Repository
+    name: pg-memini-dump
+    namespace: ai
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "50 3 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
