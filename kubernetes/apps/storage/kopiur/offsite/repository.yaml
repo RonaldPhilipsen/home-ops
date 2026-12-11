@@ -8,9 +8,9 @@ metadata:
 spec:
   backend:
     sftp:
-      host: u747006-sub1.your-storagebox.de
+      host: "${OFFSITE_SFTP_HOST}"
       port: 23
-      username: u747006-sub1
+      username: "${OFFSITE_SFTP_USERNAME}"
       path: /home/repository
       auth:
         secretRef:
