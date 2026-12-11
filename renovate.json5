@@ -310,12 +310,12 @@
     },
     {
       // imageConfigOverride splits each image into a base registry and a bare image
-      // name. helm-values reads the bare name as a Docker Hub image and fails the
-      // lookup. The renovate comments above each tag give the full names.
+      // name. flux and helm-values both read the bare name as a Docker Hub image and
+      // fail the lookup. The renovate comments above each tag give the full names.
       // Only names without a slash: the operator image has a full name and a digest,
-      // and only helm-values reads that digest.
+      // and the annotation manager does not read that digest.
       description: ['Ignore the bare image names in the Piraeus image overrides'],
-      matchManagers: ['helm-values'],
+      matchManagers: ['flux', 'helm-values'],
       matchFileNames: ['kubernetes/apps/storage/piraeus/operator/helmrelease.yaml'],
       matchPackageNames: ['/^[^/]+$/'],
       enabled: false,
