@@ -102,6 +102,8 @@ spec:
                   mountPath: /tls
                   readOnly: true
               env:
+                - name: GF_SECURITY_ALLOW_EMBEDDING
+                  value: true
                 - name: GF_INSTALL_PLUGINS
                   value: victoriametrics-logs-datasource
                 - name: GF_SECURITY_ADMIN_PASSWORD
