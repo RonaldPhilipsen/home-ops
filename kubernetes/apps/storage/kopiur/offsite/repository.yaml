@@ -1,33 +1,4 @@
 ---
-# yaml-language-server: $schema=https://schemas.budimanjojo.com/external-secrets.io/externalsecret_v1.json
-# The login and the kopia password of the offsite repository. Only the
-# storage namespace gets them, so an app can never reach the offsite copies.
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: kopiur-offsite
-spec:
-  refreshInterval: 12h
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: onepassword-connect-admin
-  target:
-    name: kopiur-offsite
-    creationPolicy: Owner
-  data:
-    - secretKey: KOPIA_PASSWORD
-      remoteRef:
-        key: kopiur-offsite
-        property: password
-    - secretKey: KOPIA_SFTP_KEY_DATA
-      remoteRef:
-        key: kopiur-offsite
-        property: ssh-private-key
-    - secretKey: KOPIA_SFTP_KNOWN_HOSTS
-      remoteRef:
-        key: kopiur-offsite
-        property: known-hosts
----
 # The copy of the backups outside the house, on a Hetzner Storage Box. It
 # has its own history and retention, so a deleted NAS snapshot stays here.
 apiVersion: kopiur.home-operations.com/v1alpha1
