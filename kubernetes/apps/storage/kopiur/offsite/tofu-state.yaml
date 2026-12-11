@@ -1,0 +1,125 @@
+---
+# The OpenTofu states of services and pihole are secrets in tofu-system. This
+# job writes them to the NAS, and kopiur copies that folder offsite. A kopiur
+# repository in tofu-system is not safe, because the OpenTofu runners can read
+# every secret there. The Role is in tofu-controller/nas/state-export-rbac.yaml.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tofu-state-export
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/cronjob.json
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tofu-state-export
+spec:
+  schedule: "45 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: tofu-state-export
+        spec:
+          serviceAccountName: tofu-state-export
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 2000
+            runAsGroup: 2000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: export
+              # renovate: image=fhoekstra/kubectl-shell
+              image: ghcr.io/fhoekstra/kubectl-shell:v1.36.1-1@sha256:757ed4306cd3ee058be8693849a5474766f3eaf4d453350b9b27926758f0e13f
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: HOME
+                  value: /tmp
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  umask 077
+                  # Write to a temporary name first, so a failed run keeps the old file
+                  for name in tfstate-default-services tfstate-default-pihole; do
+                    kubectl -n tofu-system get secret "$name" -o json > "/state/$name.json.tmp"
+                    grep -q '"tfstate": "' "/state/$name.json.tmp" || { echo "ERROR: $name has no state" >&2; exit 1; }
+                    mv "/state/$name.json.tmp" "/state/$name.json"
+                    echo "$name exported"
+                  done
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+                - name: state
+                  mountPath: /state
+          volumes:
+            - name: tmp
+              emptyDir:
+                medium: Memory
+                sizeLimit: 16Mi
+            - name: state
+              nfs:
+                server: 172.16.20.7
+                path: /exports/config/tofu-state
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kopiur.home-operations.com/snapshotpolicy_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: tofu-state
+spec:
+  repository:
+    kind: ClusterRepository
+    name: offsite
+  identity:
+    username: tofu-state
+    hostname: storage
+  sources:
+    - nfs:
+        server: 172.16.20.7
+        path: /exports/config/tofu-state
+  retention:
+    keepDaily: 7
+    keepWeekly: 4
+    keepMonthly: 12
+  verification:
+    quick:
+      maxErrors: 0
+      schedule:
+        cron: "0 13 * * 0"
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: tofu-state
+spec:
+  policyRef:
+    name: tofu-state
+  schedule:
+    cron: "5 4 * * *"
+    runOnCreate: false

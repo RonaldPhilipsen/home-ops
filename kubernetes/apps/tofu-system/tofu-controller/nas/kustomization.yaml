@@ -8,3 +8,4 @@ resources:
   - ./ocirepository.yaml
   - ./pihole.yaml
   - ./services.yaml
+  - ./state-export-rbac.yaml
