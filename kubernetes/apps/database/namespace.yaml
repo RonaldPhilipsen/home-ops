@@ -5,6 +5,9 @@ metadata:
   name: _
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # kopiur may run commands in the pods here (pods/exec), for the dumps of
+    # the databases (kubernetes/components/kopiur/pg-dump)
+    kopiur.home-operations.com/stream-exec-movers: "true"
   labels:
     resource.kubernetes.io/admin-access: "true"
     pod-security.kubernetes.io/enforce: baseline

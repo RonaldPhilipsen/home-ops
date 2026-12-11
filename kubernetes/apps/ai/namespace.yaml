@@ -5,6 +5,9 @@ metadata:
   name: ai
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # kopiur may run commands in the pods here (pods/exec), for the dumps of
+    # the databases (kubernetes/components/kopiur/pg-dump)
+    kopiur.home-operations.com/stream-exec-movers: "true"
   labels:
     kustomize.toolkit.fluxcd.io/name: ai
     kustomize.toolkit.fluxcd.io/namespace: ai
