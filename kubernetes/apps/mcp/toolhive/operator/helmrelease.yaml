@@ -10,8 +10,8 @@ spec:
     spec:
       interval: 1h
       ref:
-        tag: 0.78.1
-        digest: sha256:de29abca969e339a077d272a248b73097e560e7bf788050d43491a3ad5cbff46
+        tag: 0.79.1
+        digest: sha256:b3968a4036c2c4ae236eb0100ab61368e5bcc99b8b657a66a049006427dace92
       url: oci://ghcr.io/stacklok/toolhive/toolhive-operator
   interval: 30m
   # The release moved here from namespace ai. Helm deletes the old release's
@@ -47,9 +47,9 @@ spec:
       # The chart default has no digest, so the tags could be moved. The
       # operator starts the proxy runner and vMCP images from these values.
       # Renovate reads them through the ToolHive rule in renovate.json5.
-      image: ghcr.io/stacklok/toolhive/operator:v0.78.1@sha256:1f5906e282a4966f0ecb5124a4c85bf0300aa65988cf50dc988af4918829c40c
-      toolhiveRunnerImage: ghcr.io/stacklok/toolhive/proxyrunner:v0.78.1@sha256:aa24860b01f89a9afe49a0b13a16c39834aa8ae4dbbf6f6a880bb9cb8e5a7844
-      vmcpImage: ghcr.io/stacklok/toolhive/vmcp:v0.78.1@sha256:3ecc5c567ef33cc5ceb25ae256fba28c8a61b6fae3239eece13f8a255cb2a2c8
+      image: ghcr.io/stacklok/toolhive/operator:v0.79.1@sha256:6ee3c4eff6c14b96e4266db0235f0ce549c0f5a16079f9d1dc08176c0930f912
+      toolhiveRunnerImage: ghcr.io/stacklok/toolhive/proxyrunner:v0.79.1@sha256:f170a980981ff61651ca40518bc1ddcd8bf25e05c5bcf0fc6a5a2c4a4f67c3b5
+      vmcpImage: ghcr.io/stacklok/toolhive/vmcp:v0.79.1@sha256:29c7786e991e39faf8ff887f9edf2d8c18f227f87bdbb028a627b852469f63ff
       replicaCount: 1
       resources:
         requests:
