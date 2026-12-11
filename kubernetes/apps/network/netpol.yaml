@@ -193,7 +193,8 @@ spec:
               protocol: TCP
 ---
 # wan-ip-updater: reads the WAN address from the Cloudflare trace page over
-# HTTPS, by IP address. The API server is in the base policy.
+# HTTPS, from www.cloudflare.com or by IP address. The API server is in the
+# base policy.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -203,6 +204,26 @@ spec:
     matchLabels:
       k8s:app.kubernetes.io/name: wan-ip-updater
   egress:
+    # The DNS rule lets Cilium learn the addresses for toFQDNs
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchName: www.cloudflare.com
+    - toFQDNs:
+        - matchName: www.cloudflare.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     - toCIDR:
         - 1.1.1.1/32
         - 1.0.0.1/32
