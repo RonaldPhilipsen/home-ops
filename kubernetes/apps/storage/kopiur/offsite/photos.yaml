@@ -33,8 +33,9 @@ spec:
     keepWeekly: 4
     keepMonthly: 12
   verification:
-    # Download and read a random part of the files each week
-    verifyFilesPercent: 5
+    # Download and read every photo each week. One bad file fails the check.
+    # Traffic at Hetzner is free.
+    verifyFilesPercent: 100
     quick:
       maxErrors: 0
       schedule:
