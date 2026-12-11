@@ -1,8 +1,8 @@
+# kopiur dumps the database (immich-postgres-dump). The built-in dump does not
+# support Postgres 19.
 backup:
   database:
-    cronExpression: 0 02 * * *
-    enabled: true
-    keepLastAmount: 14
+    enabled: false
 
 ffmpeg:
   accel: disabled
