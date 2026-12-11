@@ -1,0 +1,36 @@
+---
+# kopiur and its jobs reach the Hetzner Storage Box over SFTP on port 23.
+# Cilium learns the addresses for toFQDNs from the DNS rule, so that rule
+# must stay.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-offsite-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: io.cilium.k8s.policy.serviceaccount
+        operator: In
+        values:
+          - kopiur
+          - kopiur-mover
+          - kopiur-snapshot-replication-mover
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchPattern: "*.your-storagebox.de"
+      toPorts:
+        - ports:
+            - port: "23"
+              protocol: TCP

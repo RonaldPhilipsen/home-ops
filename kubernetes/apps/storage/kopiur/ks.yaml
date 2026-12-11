@@ -47,3 +47,53 @@ spec:
     namespace: flux-system
   targetNamespace: storage
   timeout: 5m
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kopiur-offsite-secrets
+  namespace: storage
+spec:
+  dependsOn:
+    - name: onepassword-connect
+      namespace: external-secrets
+  interval: 1h
+  path: ./kubernetes/apps/storage/kopiur/offsite-secrets
+  prune: true
+  retryInterval: 2m
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: storage
+  timeout: 5m
+  wait: true
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kopiur-offsite
+  namespace: storage
+spec:
+  dependsOn:
+    - name: kopiur
+      namespace: storage
+    - name: kopiur-offsite-secrets
+      namespace: storage
+  interval: 1h
+  path: ./kubernetes/apps/storage/kopiur/offsite
+  # The address of the Storage Box must stay out of git
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: kopiur-offsite-address
+  prune: true
+  retryInterval: 2m
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: storage
+  timeout: 5m
