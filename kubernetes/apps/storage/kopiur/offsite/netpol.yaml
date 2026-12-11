@@ -30,6 +30,9 @@ spec:
               - matchPattern: "*"
     - toFQDNs:
         - matchPattern: "*.your-storagebox.de"
+        # The autopath plugin of CoreDNS answers the first name that a pod
+        # asks, with the search domain at the end. Cilium sees only that name.
+        - matchPattern: "*.your-storagebox.de.storage.svc.cluster.local"
       toPorts:
         - ports:
             - port: "23"
