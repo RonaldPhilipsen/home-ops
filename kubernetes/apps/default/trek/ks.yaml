@@ -9,18 +9,13 @@ spec:
   components:
     - ../../../../components/kopiur/hot
     - ../../../../components/kopiur/linstor
-  # The kopiur component only backs up the PVC named after the app, and
-  # trek's uploads live on a second PVC. The target has no name because
-  # patches run before postBuild substitution, when the name is still ${APP}.
+  # The target has no name because patches run before postBuild
+  # substitution, when the name is still ${APP}. The patch also applies to the
+  # policy of the uploads (app/uploads-backup.yaml), which has no such folders.
   patches:
     - target:
         kind: SnapshotPolicy
       patch: |-
-        - op: add
-          path: /spec/sources/-
-          value:
-            pvc:
-              name: trek-uploads
         # TREK 5.3.0 sets backups and tmp/restore-uploads in /app/data to 0700
         # at every start, after the entrypoint runs, so the mover (uid 2000)
         # cannot read them. Leave TREK's own archives and its temporary files

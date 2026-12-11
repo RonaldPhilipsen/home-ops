@@ -1,0 +1,45 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kopiur.home-operations.com/snapshotpolicy_v1alpha1.json
+# The uploads need their own policy. A policy with two volumes in its
+# sources backs up only the first one, although its status shows both.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: trek-uploads
+spec:
+  repository:
+    kind: Repository
+    name: trek
+  identity:
+    username: trek
+    hostname: default
+  sources:
+    - pvc:
+        name: trek-uploads
+  copyMethod: Snapshot
+  volumeSnapshotClassName: linstor
+  compression:
+    compressor: zstd-fastest
+  upload:
+    maxParallelFileReads: 2
+  retention:
+    keepHourly: 6
+    keepDaily: 1
+    keepWeekly: 4
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: trek-uploads
+spec:
+  policyRef:
+    name: trek-uploads
+  schedule:
+    cron: "0 * * * *"
+    jitter: 30m
+    runOnCreate: false
