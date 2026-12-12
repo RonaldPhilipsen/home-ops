@@ -18,8 +18,8 @@ spec:
     spec:
       interval: 5m
       ref:
-        tag: 0.9.4
-        digest: sha256:055663ad543b21782c21eacd0dedd5623e028de9031b10072359350558737f7a
+        tag: 0.9.5
+        digest: sha256:46b6dc3851cdd232915202a921428c019060b4e1224e70a277ac8d6f5e951db6
       url: oci://ghcr.io/ronaldphilipsen/charts/discus
   install:
     remediation:
