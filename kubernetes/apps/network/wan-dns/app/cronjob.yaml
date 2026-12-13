@@ -15,6 +15,8 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      # A failed job keeps KubeJobFailed firing for as long as it exists
+      ttlSecondsAfterFinished: 3600
       backoffLimit: 2
       activeDeadlineSeconds: 120
       template:
