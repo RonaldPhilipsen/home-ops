@@ -77,14 +77,36 @@ spec:
       enabled: true
       metrics:
         enableOpenMetrics: true
-        # httpV2 only sees traffic through Envoy: the gateways and L7 policies.
-        enabled:
-          - dns
-          - drop
-          - tcp
-          - flow
-          - icmp
-          - httpV2:exemplars=true;labelsContext=source_namespace,source_workload,destination_namespace,destination_workload,traffic_direction
+        # Only the dynamic configuration supports filters. It replaces the
+        # static list (hubble.metrics.enabled): the agent refuses both.
+        dynamic:
+          enabled: true
+          config:
+            content:
+              - name: dns
+              - name: drop
+              - name: tcp
+              - name: flow
+              - name: icmp
+              # httpV2 only sees traffic through Envoy: the gateways and L7
+              # policies.
+              - name: httpV2
+                contextOptions:
+                  - name: exemplars
+                    values: ["true"]
+                  - name: labelsContext
+                    values:
+                      - source_namespace
+                      - source_workload
+                      - destination_namespace
+                      - destination_workload
+                      - traffic_direction
+                # Each Trivy scan is a Job with a unique name, and so a new
+                # workload label. The agent never drops those series, until
+                # the response is too large to scrape. httpV2 counts the HTTP
+                # responses, so the scan pod is the destination.
+                excludeFilters:
+                  - destination_pod: ["trivy-system/scan-"]
         serviceMonitor:
           enabled: true
         # ConfigMaps only: grafanadashboard.yaml imports them into Grafana.
