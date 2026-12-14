@@ -6,7 +6,6 @@ resources:
   - ./helmrelease.yaml
   - ./externalsecret.yaml
   - ./minecraft-config.yaml
-  - ./pvc.yaml
   - ./gateway-l4.yaml
 configMapGenerator:
   - name: minecraft-bluemap
