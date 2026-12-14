@@ -18,7 +18,10 @@ spec:
       # memini's embedding server in namespace ai
       embeddingService: http://memini-embed.ai.svc:8000/v1
       embeddingModel: qwen3-embedding-0.6b
-      embeddingServiceTimeout: 180s
+      # The vMCP embeds all tools in one request, and keeps the result in
+      # memory. On the CPU, 319 tools take more than 3 minutes. If the request
+      # times out, the vMCP discards all the work, and no client can connect.
+      embeddingServiceTimeout: 600s
   telemetryConfigRef:
     name: shared-otel
     serviceName: vmcp
