@@ -133,7 +133,6 @@
         'kubernetes/apps/kube-system/intel-device-plugin/app/helmrelease.yaml',
         'kubernetes/apps/kube-system/intel-device-plugin/gpu/helmrelease.yaml',
         'kubernetes/apps/kube-system/metrics-server/app/helmrelease.yaml',
-        'kubernetes/apps/kube-system/nfs-subdir-external-provisioner/app/helmrelease.yaml',
         'kubernetes/apps/kube-system/reloader/app/helmrelease.yaml',
         'kubernetes/apps/network/cloudflare-dns/app/helmrelease-private.yaml',
         'kubernetes/apps/network/cloudflare-dns/app/helmrelease.yaml',
