@@ -5,9 +5,8 @@
 # apply, and PodSecurity baseline allows it. Without this policy, anyone who
 # can create a pod mounts every share as root.
 #
-# kube-system (nfs-subdir-external-provisioner) and storage (kopiur) may mount
-# any path. In other namespaces, a pod may mount only the kopiur repositories
-# of its own namespace: /exports/Volsync/kopiur/<namespace>-<app>. Apps reach
+# storage (kopiur) may mount any path. In other namespaces, a pod may mount
+# only the kopiur repositories of its own namespace: /exports/Volsync/kopiur/<namespace>-<app>. Apps reach
 # the Media, Photos and config shares through static PersistentVolumes, which
 # only cluster admins create.
 apiVersion: admissionregistration.k8s.io/v1
@@ -26,7 +25,7 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: NotIn
-          values: ["kube-system", "storage"]
+          values: ["storage"]
   matchConditions:
     - name: has-nfs-volume
       expression: object.spec.?volumes.orValue([]).exists(v, has(v.nfs))
