@@ -155,21 +155,6 @@ spec:
         enabled: true
         type: persistentVolumeClaim
         existingClaim: *app
-      media:
-        size: 5Gi
-        accessMode: ReadWriteOnce
-        storageClass: nfs-provision
-        suffix: "media"
-        retain: true
-        globalMounts:
-          - path: /data/media
-      backups:
-        size: 5Gi
-        accessMode: ReadWriteOnce
-        storageClass: nfs-provision
-        suffix: "backups"
-        globalMounts:
-          - path: /backups
       config:
         type: configMap
         name: conduit-configmap
