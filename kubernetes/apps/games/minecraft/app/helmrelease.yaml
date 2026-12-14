@@ -152,9 +152,12 @@ spec:
 
     persistence:
       data:
-        existingClaim: minecraft
-      bluemap:
-        existingClaim: minecraft-bluemap
+        existingClaim: *app
+        globalMounts:
+          - path: /data
+          # the rendered BlueMap tiles (storages/file.conf)
+          - path: /bluemap
+            subPath: bluemap-maps
       bluemap-config:
         type: configMap
         name: minecraft-bluemap
