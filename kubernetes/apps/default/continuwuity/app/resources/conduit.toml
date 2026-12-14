@@ -7,8 +7,6 @@ log = "info"
 
 # DB settings
 database_path = "/data"
-database_backup_path = "/backups"
-database_backups_to_keep = 1
 
 rocksdb_compression_algo = "zstd"
 rocksdb_compression_level = 32767
