@@ -99,7 +99,7 @@ The alternative solution to these two problems would be to host a Kubernetes clu
 
 I run Pi-hole on the CM3588, so that DNS stays up when I work on the cluster. The `external-dns-pihole` instance writes the records of the `external` and `internal` gateways to Pi-hole. The `external-dns-omada` instance writes the same records to the Omada controller.
 
-[Blocky](https://0xerr0r.github.io/blocky/) runs in the cluster as a fallback resolver. It uses the same upstreams and block lists as Pi-hole.
+[Blocky](https://0xerr0r.github.io/blocky/) runs in the cluster as a fallback resolver. It uses the same upstreams and block lists as Pi-hole. It gets the local names from [k8s_gateway](https://codeberg.org/k8s-gateway/k8s_gateway), which reads the routes, services and DNSEndpoints of the cluster. For this reason, local names also resolve when the NAS is down.
 
 ### Public DNS
 

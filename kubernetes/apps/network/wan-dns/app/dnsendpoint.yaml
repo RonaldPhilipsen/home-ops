@@ -2,8 +2,9 @@
 # Public names that point at the WAN address of the house, not at the
 # Cloudflare tunnel. cloudflare-dns-private publishes them (label
 # dns.rphilipsen.nl/public) as DNS-only records. The LAN instances (Omada,
-# Pi-hole) skip them (label dns.rphilipsen.nl/lan: "false"): on the LAN, mc
-# has its own A record to the external gateway (external-dns-omada).
+# Pi-hole) skip them (label dns.rphilipsen.nl/lan: "false"), and so does
+# k8s-gateway (label k8s-gateway.dns/ignore): on the LAN, mc has its own A
+# record to the external gateway (external-dns-omada).
 #
 # The ISP can change the WAN address. The wan-ip-updater CronJob reads the
 # address every 5 minutes and patches the target of this record. Flux
@@ -21,6 +22,7 @@ metadata:
   labels:
     dns.rphilipsen.nl/public: "true"
     dns.rphilipsen.nl/lan: "false"
+    k8s-gateway.dns/ignore: "true"
 spec:
   endpoints:
     # wan-ip-updater patches targets[0] of this first endpoint
@@ -43,6 +45,7 @@ metadata:
   labels:
     dns.rphilipsen.nl/public: "true"
     dns.rphilipsen.nl/lan: "false"
+    k8s-gateway.dns/ignore: "true"
 spec:
   endpoints:
     - dnsName: "mc.rphilipsen.nl"

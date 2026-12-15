@@ -1,0 +1,98 @@
+---
+# CoreDNS with the k8s_gateway plugin. It answers for rphilipsen.nl from the
+# routes, services and DNSEndpoints in the cluster. Blocky asks it, so local
+# names also resolve when Pi-hole is down.
+#
+# The plugin returns the targets of a whole DNSEndpoint for each name in it.
+# Names with different targets need separate DNSEndpoints.
+#
+# To hide a resource, for example a public name with a different address on the
+# LAN, set the label k8s-gateway.dns/ignore: "true" on it.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app k8s-gateway
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 15m
+      ref:
+        tag: 4.0.1
+        digest: sha256:98df27ca64a00845e8ea05b3b8d36cae6533a4cd7d13b18c871be2b33e7810fd
+      url: oci://codeberg.org/k8s-gateway/charts/k8s-gateway
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    fullnameOverride: *app
+    image:
+      repository: codeberg.org/k8s-gateway/k8s_gateway
+      # renovate: datasource=docker depName=codeberg.org/k8s-gateway/k8s_gateway
+      tag: 1.9.2@sha256:80930fdbf98f28d4d5009cc4da8ddedbaa8afc9a6b753419e54d4cd30cea7308
+    replicaCount: 2
+    serviceType: ClusterIP
+    service:
+      # Blocky needs a fixed address: its bootstrap DNS does not know the
+      # service names of the cluster.
+      clusterIP: 10.43.0.11
+    servers:
+      - zones:
+          - zone: rphilipsen.nl
+            use_tcp: true
+        # An unprivileged port, so the container needs no capability
+        port: 5353
+        servicePort: 53
+        plugins:
+          - name: errors
+          - name: health
+            configBlock: |-
+              lameduck 5s
+          - name: ready
+          # No fallthrough: a name that the cluster does not know does not
+          # exist on the LAN. Pi-hole answers in the same way.
+          - name: k8s_gateway
+            parameters: rphilipsen.nl
+            configBlock: |-
+              resources HTTPRoute TLSRoute GRPCRoute Service DNSEndpoint
+              ttl 60
+          - name: prometheus
+            parameters: 0.0.0.0:9153
+          - name: reload
+          - name: loadbalance
+    prometheus:
+      service:
+        enabled: true
+      monitor:
+        enabled: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: null
+        memory: 128Mi
+    podSecurityContext:
+      runAsUser: 65532
+      runAsGroup: 65532
+      runAsNonRoot: true
+      seccompProfile: { type: RuntimeDefault }
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: { drop: ["ALL"] }
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: *app
+    podDisruptionBudget:
+      maxUnavailable: 1

@@ -17,5 +17,6 @@ resources:
   - ./cloudflare-workers/ks.yaml
   - ./omada-cert-sync/ks.yaml
   - ./external-dns-pihole/ks.yaml
+  - ./k8s-gateway/ks.yaml
   - ./blocky/ks.yaml
   - ./netbootxyz/ks.yaml

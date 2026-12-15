@@ -9,6 +9,9 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  # Answers the local names for blocky
+  dependsOn:
+    - name: k8s-gateway
   interval: 1h
   path: ./kubernetes/apps/network/blocky/app
   prune: true
