@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Run OpenTofu in "services" or "pihole" with the secrets from 1Password.
-# Usage: workstation.sh <services|pihole> <arguments of tofu>...
+# Run OpenTofu in "services", "pihole" or "lldap" with the secrets from 1Password.
+# Usage: workstation.sh <services|pihole|lldap> <arguments of tofu>...
 set -Eeuo pipefail
 
-directory="${1:?services or pihole}"
+directory="${1:?services, pihole or lldap}"
 shift
 cd "$(dirname "$(readlink -f "${0}")")/${directory}"
 
@@ -30,6 +30,10 @@ case "${directory}" in
     pihole)
         PIHOLE_PASSWORD=$(op read op://Kubernetes/pihole/PIHOLE_PASSWORD)
         export PIHOLE_PASSWORD
+        ;;
+    lldap)
+        LLDAP_PASSWORD=$(admin_read lldap/LLDAP_ADMIN_PASSWORD)
+        export LLDAP_PASSWORD
         ;;
     *)
         echo "unknown directory: ${directory}" >&2
