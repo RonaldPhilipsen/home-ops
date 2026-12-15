@@ -9,6 +9,8 @@ spec:
   targetNamespace: database
   path: ./kubernetes/apps/database/vernemq/app
   dependsOn:
+    - name: democratic-csi
+      namespace: storage
     - name: onepassword-connect
       namespace: external-secrets
   prune: true
