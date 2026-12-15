@@ -33,5 +33,9 @@ spec:
       additionalMirrorTargets:
         - https://image-cache.rphilipsen.nl
         - https://registry.rphilipsen.nl
+    # The chart sets only memory.
+    resources:
+      requests:
+        cpu: 10m
     serviceMonitor:
       enabled: true

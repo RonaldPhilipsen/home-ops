@@ -29,6 +29,91 @@ spec:
       # No ReadWriteMany volumes from LINSTOR: shared data lives on the NAS.
       nfsServer:
         enabled: false
+      # The scheduler scores a container without requests as 100m CPU and
+      # 200Mi memory, which makes the small nodes look full.
+      csiController:
+        podTemplate:
+          spec:
+            initContainers:
+              - name: linstor-wait-api-online
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+            containers:
+              - name: linstor-csi
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+              - name: csi-attacher
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+              - name: csi-livenessprobe
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+              - name: csi-provisioner
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+              - name: csi-snapshotter
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+              - name: csi-resizer
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+      csiNode:
+        podTemplate:
+          spec:
+            initContainers:
+              - name: linstor-wait-node-online
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+            containers:
+              - name: linstor-csi
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+              - name: csi-node-driver-registrar
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+              - name: csi-livenessprobe
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+      highAvailabilityController:
+        podTemplate:
+          spec:
+            containers:
+              - name: ha-controller
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 48Mi
+      affinityController:
+        podTemplate:
+          spec:
+            containers:
+              - name: linstor-affinity-controller
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
     linstorSatelliteConfigurations:
       # Talos: modules come from the machine config, there is no systemd,
       # and /etc/lvm is read-only. From the Piraeus Talos guide.
@@ -40,6 +125,22 @@ spec:
                 $patch: delete
               - name: drbd-module-loader
                 $patch: delete
+              - name: setup-lvm-configuration
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 32Mi
+            containers:
+              - name: linstor-satellite
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 448Mi
+              - name: drbd-reactor
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 16Mi
             volumes:
               - name: run-systemd-system
                 $patch: delete

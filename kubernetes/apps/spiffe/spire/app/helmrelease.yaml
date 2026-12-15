@@ -31,6 +31,11 @@ spec:
   values:
     # The chart defaults have no digest, so the tags could be moved.
     spiffe-csi-driver:
+      # The chart uses these for every container in the pod.
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
       nodeDriverRegistrar:
         image:
           registry: registry.k8s.io
@@ -43,6 +48,10 @@ spec:
         # renovate: datasource=docker depName=ghcr.io/spiffe/spiffe-csi-driver
         tag: 0.4.0@sha256:c8852e1fd48421aae805847abb083abf50e709bce373476ef1bb86e6039f73a4
     spire-agent:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 48Mi
       image:
         registry: ghcr.io
         repository: spiffe/spire-agent

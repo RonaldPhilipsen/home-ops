@@ -117,6 +117,10 @@ spec:
       ui:
         enabled: true
         rollOutPods: true
+    initResources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
     ipam:
       mode: kubernetes
     ipv4NativeRoutingCIDR: "10.42.0.0/16"
@@ -138,12 +142,22 @@ spec:
         serviceMonitor:
           enabled: true
       replicas: 1
+      resources:
+        requests:
+          cpu: 10m
+          memory: 192Mi
       rollOutPods: true
     prometheus:
       enabled: true
       serviceMonitor:
         enabled: true
         trustCRDsExist: true
+    # The scheduler scores a container without requests as 100m CPU and
+    # 200Mi memory, which makes the small nodes look full.
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
     rollOutCiliumPods: true
     routingMode: native
     securityContext:
