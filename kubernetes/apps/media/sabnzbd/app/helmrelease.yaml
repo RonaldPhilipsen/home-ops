@@ -132,8 +132,36 @@ spec:
             namespace: kube-system
             sectionName: https
         rules:
-          # HTTPS backend; BackendTLSPolicy sabnzbd (tls.yaml) verifies it
-          - backendRefs:
+          # SABnzbd has no login of its own, so the gateway asks Authelia before
+          # it forwards a request (forward auth). Authelia allows only the group
+          # lldap_admin: see the sab rule in
+          # security/authelia/app/config/configuration.yaml. The gateway fails
+          # closed when Authelia does not answer. The Arr apps use the service
+          # address, so this does not affect them.
+          - filters:
+              - type: ExternalAuth
+                externalAuth:
+                  protocol: HTTP
+                  backendRef:
+                    name: authelia
+                    namespace: security
+                    port: 9091
+                  http:
+                    path: /api/authz/ext-authz/
+                    allowedHeaders:
+                      - accept
+                      - cookie
+                      - proxy-authorization
+                      - x-forwarded-for
+                      - x-forwarded-host
+                      - x-forwarded-proto
+                    allowedResponseHeaders:
+                      - remote-user
+                      - remote-groups
+                      - remote-email
+                      - remote-name
+            # HTTPS backend; BackendTLSPolicy sabnzbd (tls.yaml) verifies it
+            backendRefs:
               - name: *app
                 port: *tlsport
     persistence:
