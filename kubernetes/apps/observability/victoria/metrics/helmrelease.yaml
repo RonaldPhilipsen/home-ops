@@ -644,6 +644,10 @@ spec:
         # renovate: datasource=docker depName=quay.io/prometheus/node-exporter
         tag: v1.13.1@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
       enabled: true
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
 
     kube-state-metrics:
       image:

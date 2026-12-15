@@ -23,8 +23,6 @@ spec:
     kind: Deployment
     deschedulerPolicyAPIVersion: descheduler/v1alpha2
     deschedulerPolicy:
-      metricsProviders:
-        - source: KubernetesMetrics
       profiles:
         - name: Default
           pluginConfig:
@@ -35,18 +33,6 @@ spec:
                     - FailedBarePods
                     - PodsWithLocalStorage
                     - SystemCriticalPods
-            - name: LowNodeUtilization
-              args:
-                metricsUtilization:
-                  source: KubernetesMetrics
-                thresholds:
-                  cpu: 20
-                  memory: 20
-                  pods: 20
-                targetThresholds:
-                  cpu: 50
-                  memory: 50
-                  pods: 50
             - name: RemoveFailedPods
               args:
                 reasons:
@@ -74,8 +60,10 @@ spec:
                   - ScheduleAnyway
           plugins:
             balance:
+              # No LowNodeUtilization: k8s-neo-alpha is much larger than the
+              # other nodes and always above a shared target. The scheduler
+              # puts the evicted pods back there, so it evicts them forever.
               enabled:
-                - LowNodeUtilization
                 - RemovePodsViolatingTopologySpreadConstraint
             deschedule:
               enabled:

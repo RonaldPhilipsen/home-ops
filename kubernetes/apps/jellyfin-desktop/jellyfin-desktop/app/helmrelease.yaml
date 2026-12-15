@@ -100,6 +100,9 @@ spec:
               seccompProfile:
                 type: RuntimeDefault
             resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
               limits:
                 gpu.intel.com/i915: 1
                 devic.es/input: 1
@@ -176,6 +179,9 @@ spec:
                 type: RuntimeDefault
             # devic.es/udev: the udev database, read-only, for libinput
             resources:
+              requests:
+                cpu: 10m
+                memory: 96Mi
               limits:
                 gpu.intel.com/i915: 1
                 devic.es/udev: 1
