@@ -27,3 +27,25 @@ spec:
         - ingress
         - world
       toPorts: *ldapPorts
+---
+# The OpenTofu runner that manages the groups (tofu-system/tofu-controller/lldap)
+# calls the API through the internal gateway. Cilium checks the request with
+# the runner's own identity.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-tofu-lldap
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: lldap
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tofu-system
+            k8s:tofu.home-ops/lldap: "true"
+      toPorts:
+        - ports:
+            - port: "17170"
+              protocol: TCP

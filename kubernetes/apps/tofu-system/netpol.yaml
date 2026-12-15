@@ -2,7 +2,8 @@
 # The controller needs the API server, the artifacts of source-controller and
 # the event endpoint of notification-controller. The runners need the API
 # server for the state, and the internet for the providers, Cloudflare and
-# Pi-hole. The SSH rule for the NAS is in tofu-controller/nas/netpol.yaml.
+# Pi-hole. The SSH rule for the NAS is in tofu-controller/nas/netpol.yaml, and
+# the rule for LLDAP is in tofu-controller/lldap/netpol.yaml.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

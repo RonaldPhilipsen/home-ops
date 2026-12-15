@@ -1,0 +1,25 @@
+---
+# The runner of lldap reaches LLDAP through the internal gateway. The other
+# pods in this namespace cannot.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-tofu-lldap
+spec:
+  endpointSelector:
+    matchLabels:
+      tofu.home-ops/lldap: "true"
+  egress:
+    # Cilium checks gateway traffic with the original identities on both
+    # sides: runner -> LLDAP (17170) must be allowed here as well as in
+    # security/lldap/app/netpol.yaml. The rule for port 443 in
+    # tofu-system/netpol.yaml covers the address of the gateway itself.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: security
+            k8s:app.kubernetes.io/name: lldap
+      toPorts:
+        - ports:
+            - port: "17170"
+              protocol: TCP

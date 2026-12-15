@@ -1,26 +1,28 @@
 # OpenTofu
 
-This directory holds the OpenTofu configuration for the NAS, 172.16.20.7. Each subdirectory is a separate configuration with its own state:
+This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, and for the groups in LLDAP. Each subdirectory is a separate configuration with its own state:
 
-| Directory | Content | Access to the NAS |
+| Directory | Content | Access |
 | --- | --- | --- |
 | `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
+| `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
 
 ## Runs in the cluster
 
-tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/tofu-system/tofu-controller`. It reads `services` and `pihole` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password.
+tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/tofu-system/tofu-controller`. It reads `services`, `pihole` and `lldap` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password.
 
-After a merge to `main`, the controller makes a plan and applies it without approval. If a run fails, the Flux Kustomization `tofu-nas` fails and sends an alert. To see the state and the last plan, run these commands:
+After a merge to `main`, the controller makes a plan and applies it without approval. If a run fails, the Flux Kustomization `tofu-nas` or `tofu-lldap` fails and sends an alert. To see the state and the last plan, run these commands:
 
 ```sh
 kubectl -n tofu-system get terraforms
 kubectl -n tofu-system get configmap tfplan-default-services -o jsonpath='{.data.tfplan}'
 kubectl -n tofu-system get configmap tfplan-default-pihole -o jsonpath='{.data.tfplan}'
+kubectl -n tofu-system get configmap tfplan-default-lldap -o jsonpath='{.data.tfplan}'
 ```
 
-The controller and its runners run in the namespace `tofu-system`. The state is in the secrets `tfstate-default-services` and `tfstate-default-pihole` there. The runners can read every secret in `tofu-system`, so keep other secrets out of it.
+The controller and its runners run in the namespace `tofu-system`. The state is in the secrets `tfstate-default-services`, `tfstate-default-pihole` and `tfstate-default-lldap` there. The runners can read every secret in `tofu-system`, so keep other secrets out of it.
 
 The controller has its own state in the cluster. Use your workstation for `services` only for a repair or when the cluster is down. Use it for `pihole` only when the cluster is down. The state on your workstation does not know the changes from the cluster.
 
@@ -121,6 +123,16 @@ The provider writes its own default for each DNS setting that `pihole_config_dns
 The web server of Pi-hole listens on `127.0.0.1:81` only. nginx serves it at `https://pihole.rphilipsen.nl` with the Let's Encrypt certificate. A change to the port, domain or threads restarts pihole-FTL, so DNS on the NAS stops for a few seconds.
 
 `services` holds the versions of Pi-hole. If an installed version is older, the script runs `pihole -up`. This command always installs the newest release, and there is no way back.
+
+## LLDAP groups
+
+`lldap/groups.tf` lists the groups and their members. Authelia and the apps check these groups. An app has its own group if it can have different users than the other apps. The others share a group.
+
+To give a person access, add the username to the group and merge the change. If the person is new, first create the user in LLDAP. OpenTofu does not manage users, passwords or email addresses. If a username does not exist, the run fails.
+
+Each run removes members that are not in the file. It does not delete groups that are not in the file, but the plan shows a warning.
+
+Each run adopts the groups that exist. If the state is lost, the next run restores it, so the state has no backup.
 
 ## Secrets and state
 

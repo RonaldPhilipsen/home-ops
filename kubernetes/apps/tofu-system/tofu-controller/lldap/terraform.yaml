@@ -1,0 +1,25 @@
+---
+# The LLDAP groups and their members, see opentofu/README.md
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: lldap
+spec:
+  approvePlan: auto
+  storeReadablePlan: human
+  interval: 1h
+  retryInterval: 15m
+  path: ./opentofu/lldap
+  sourceRef:
+    kind: OCIRepository
+    name: home-ops
+  # A destroy deletes the groups, and nobody can log in to the apps
+  destroyResourcesOnDeletion: false
+  runnerPodTemplate:
+    metadata:
+      labels:
+        tofu.home-ops/lldap: "true"
+    spec:
+      envFrom:
+        - secretRef:
+            name: tofu-lldap

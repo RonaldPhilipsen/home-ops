@@ -11,5 +11,6 @@ tflint --recursive --config="${PWD}/.tflint.hcl"
 for directory in */; do
     echo "validate ${directory}"
     tofu -chdir="${directory}" init -backend=false -input=false -lockfile=readonly >/dev/null
-    tofu -chdir="${directory}" validate
+    # The provider of lldap refuses to validate without a password
+    LLDAP_PASSWORD=unused tofu -chdir="${directory}" validate
 done
