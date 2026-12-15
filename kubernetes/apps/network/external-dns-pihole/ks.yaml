@@ -8,6 +8,10 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  # It has the DNSEndpoints of the LAN. Without them, sync deletes names such as
+  # registry.rphilipsen.nl from Pi-hole.
+  dependsOn:
+    - name: external-dns-omada
   interval: 1h
   path: ./kubernetes/apps/network/external-dns-pihole/app
   prune: true
