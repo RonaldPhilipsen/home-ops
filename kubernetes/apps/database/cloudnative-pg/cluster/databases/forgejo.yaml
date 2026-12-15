@@ -1,0 +1,9 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: forgejo-db
+spec:
+  name: forgejo
+  owner: forgejo
+  cluster:
+    name: postgres

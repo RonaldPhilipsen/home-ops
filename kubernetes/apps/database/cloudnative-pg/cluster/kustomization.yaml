@@ -19,3 +19,4 @@ resources:
   - ./databases/lldap.yaml
   - ./databases/authelia.yaml
   - ./databases/seerr.yaml
+  - ./databases/forgejo.yaml

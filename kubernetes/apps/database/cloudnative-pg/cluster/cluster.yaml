@@ -79,6 +79,8 @@ spec:
       - host all authelia all reject
       - hostssl seerr seerr all cert
       - host all seerr all reject
+      - hostssl forgejo forgejo all cert
+      - host all forgejo all reject
       - hostssl all pgadmin all cert
       - host all pgadmin all reject
 
@@ -126,6 +128,11 @@ spec:
         createdb: false
         disablePassword: true
       - name: seerr
+        login: true
+        superuser: false
+        createdb: false
+        disablePassword: true
+      - name: forgejo
         login: true
         superuser: false
         createdb: false
