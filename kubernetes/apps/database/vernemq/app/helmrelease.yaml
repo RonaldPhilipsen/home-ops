@@ -29,6 +29,19 @@ spec:
         statefulset:
           serviceName:
             identifier: headless
+          # Each pod must keep its data when Kubernetes replaces it. The data
+          # holds the cluster identity of the node. A pod that starts empty
+          # joins with a new identity, and VerneMQ 2.2.1 cannot synchronize
+          # with a peer that has more than one. CPU and memory use then grow
+          # until the pod runs out of memory. VerneMQ replicates its own data,
+          # so a local disk is enough.
+          volumeClaimTemplates:
+            - name: data
+              accessMode: ReadWriteOnce
+              size: 1Gi
+              storageClass: local-hostpath
+              globalMounts:
+                - path: /vernemq/data
         pod:
           # The start script reads the pod list from the Kubernetes API for discovery
           automountServiceAccountToken: true
@@ -44,7 +57,9 @@ spec:
           topologySpreadConstraints:
             - maxSkew: 1
               topologyKey: kubernetes.io/hostname
-              whenUnsatisfiable: ScheduleAnyway
+              # A local volume ties a pod to its first node, so the pods must
+              # be on different nodes from the start
+              whenUnsatisfiable: DoNotSchedule
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: vernemq
@@ -240,10 +255,6 @@ spec:
                     replacePrefixMatch: /status
 
     persistence:
-      data:
-        type: emptyDir
-        globalMounts:
-          - path: /vernemq/data
       tmpfs:
         type: emptyDir
         advancedMounts:
