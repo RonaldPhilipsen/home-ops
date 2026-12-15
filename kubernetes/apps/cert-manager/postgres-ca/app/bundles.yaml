@@ -61,4 +61,4 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
-          values: ["database", "ai", "media", "security", "immich"]
+          values: ["database", "ai", "media", "security", "immich", "forgejo"]

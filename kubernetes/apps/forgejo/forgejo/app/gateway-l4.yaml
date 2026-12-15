@@ -1,0 +1,22 @@
+---
+# Git over SSH, for the LAN only. The name resolves to the gateway on the LAN
+# and to the Cloudflare tunnel outside, and the tunnel does not carry SSH. The
+# HTTPS route creates the DNS records, so external-dns skips this one.
+apiVersion: gateway.networking.k8s.io/v1
+kind: TCPRoute
+metadata:
+  name: forgejo-ssh
+  labels:
+    # scripts/lint_public_exposure.py wants this on each route of the gateway
+    expose: public
+  annotations:
+    external-dns.kubernetes.io/controller: none
+spec:
+  parentRefs:
+    - name: external
+      namespace: kube-system
+      sectionName: forgejo-ssh
+  rules:
+    - backendRefs:
+        - name: forgejo
+          port: 2222

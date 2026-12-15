@@ -21,3 +21,46 @@ spec:
   interval: 30m
   retryInterval: 1m
   timeout: 5m
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app forgejo
+spec:
+  targetNamespace: &namespace forgejo
+  path: ./kubernetes/apps/forgejo/forgejo/app
+  dependsOn:
+    - name: forgejo-secrets
+    - name: onepassword-connect
+      namespace: external-secrets
+    - name: cloudnative-pg-cluster
+      namespace: database
+  components:
+    - ../../../../components/kopiur/hot
+    - ../../../../components/kopiur/linstor
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  wait: true
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  patches:
+    # Remove after the first good backup: an empty volume is right only once.
+    - target:
+        kind: Restore
+      patch: |-
+        - op: replace
+          path: /spec/policy/onMissingSnapshot
+          value: Continue
+  postBuild:
+    substitute:
+      APP: *app
+      KOPIUR_CAPACITY: 20Gi
+      NAMESPACE: *namespace
