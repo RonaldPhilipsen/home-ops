@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./externalsecret.yaml
+  - ./gateway-l4.yaml
+  - ./helmrelease.yaml
+  - ./spiffeid.yaml
+  - ./tls.yaml
+configMapGenerator:
+  - name: forgejo-env
+    envs:
+      - ./resources/forgejo.env
+  - name: forgejo-setup
+    files:
+      - ./resources/setup.sh
+      - ./resources/robots.txt
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled

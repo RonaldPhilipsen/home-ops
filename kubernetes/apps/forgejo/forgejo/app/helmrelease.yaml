@@ -1,0 +1,258 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app forgejo
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 1h
+  # The first start fills the volume and creates the database, and a new
+  # version can migrate it. Retry, but never roll back: an older Forgejo
+  # cannot use a database that a newer one migrated.
+  timeout: 10m
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+  # app-template's schema allows neither pod.volumes nor container
+  # volumeMounts, so the db-bridge volumes and their mounts are added here
+  # (strategic merge: containers merge by name, volumes by name).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: forgejo
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: forgejo
+              spec:
+                template:
+                  spec:
+                    volumes:
+                      # SPIRE agent Workload API socket
+                      - name: spiffe
+                        csi:
+                          driver: csi.spiffe.io
+                          readOnly: true
+                      # SVID files written by spiffe-helper, read by the bridge
+                      - name: svid
+                        emptyDir: {}
+                      # CNPG server CA bundle (trust-manager Bundle postgres-server-ca)
+                      - name: cnpg-ca
+                        configMap:
+                          name: postgres-server-ca
+                    initContainers:
+                      - name: db-bridge
+                        volumeMounts:
+                          - name: spiffe
+                            mountPath: /run/spiffe
+                            readOnly: true
+                          - name: svid
+                            mountPath: /spiffe
+                          - name: cnpg-ca
+                            mountPath: /cnpg-ca
+                            readOnly: true
+  values:
+    controllers:
+      forgejo:
+        # One writer for the volume
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # SPIFFE-aware Postgres bridge: spiffe-helper fetches/rotates the
+          # SVID (CN=forgejo); the bridge serves Forgejo on loopback and
+          # presents the SVID to the CNPG rw service (pg_hba "cert").
+          # (volumeMounts are added by the postRenderer: the chart schema does
+          # not allow them in values)
+          db-bridge:
+            # native sidecar: the kubelet starts it before the app and
+            # starts the app only after the startup probe passes (the
+            # bridge listens only once it has the SVID), then keeps it
+            # running next to the app
+            restartPolicy: Always
+            image:
+              repository: ghcr.io/ronaldphilipsen/db-bridge
+              tag: 1.4.0@sha256:eae8ae4385aa065f0e4a2830587bc1a595a165a8b2acb88eeb2de0bfbb3f5772
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  periodSeconds: 2
+                  timeoutSeconds: 3
+                  failureThreshold: 45
+              # the bridge listens on loopback only, so a kubelet tcpSocket
+              # probe (which dials the pod IP) can never work; ask the binary
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  initialDelaySeconds: 15
+                  periodSeconds: 15
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                # the namespace default (100m) throttles the bridge
+                cpu: 500m
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+          setup:
+            dependsOn: db-bridge
+            image: &image
+              repository: codeberg.org/forgejo/forgejo
+              tag: 17.0.3-rootless@sha256:e35dcbe7539384afe5e90c42bb2a59c03763cfd971c0e4c46691638fc9415bcd
+            command: ["sh", "/setup/setup.sh"]
+            envFrom: &envFrom
+              - configMapRef:
+                  name: forgejo-env
+              - secretRef:
+                  name: forgejo-secret
+            env:
+              OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: forgejo-oidc
+                    key: FORGEJO_OAUTH_CLIENT_SECRET
+            resources: &resources
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: "2"
+                memory: 1Gi
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image: *image
+            envFrom: *envFrom
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec: &probe
+                  httpGet:
+                    path: /api/healthz
+                    port: &port 3000
+                    scheme: HTTPS
+                  periodSeconds: 5
+                  timeoutSeconds: 3
+                  failureThreshold: 60
+              # TCP only: /api/healthz also checks the database, and a restart
+              # does not repair that
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  <<: *probe
+                  periodSeconds: 10
+                  failureThreshold: 3
+            resources: *resources
+            securityContext: *securityContext
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      app:
+        controller: *app
+        ports:
+          https:
+            port: *port
+            protocol: HTTPS
+          ssh:
+            port: 2222
+            protocol: TCP
+    route:
+      app:
+        labels:
+          expose: public
+        hostnames: ["git.rphilipsen.nl"]
+        parentRefs:
+          - name: external
+            namespace: kube-system
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
+    # advancedMounts: keep the data out of the db-bridge sidecar
+    persistence:
+      data:
+        existingClaim: *app
+        advancedMounts:
+          forgejo:
+            setup: &data
+              - path: /var/lib/gitea
+            app: *data
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          forgejo:
+            setup: &tmp
+              - path: /tmp
+            app: *tmp
+      tls:
+        type: secret
+        name: forgejo-tls
+        advancedMounts:
+          forgejo:
+            app:
+              - path: /tls
+                readOnly: true
+      setup:
+        type: configMap
+        name: forgejo-setup
+        advancedMounts:
+          forgejo:
+            setup:
+              - path: /setup
+                readOnly: true
