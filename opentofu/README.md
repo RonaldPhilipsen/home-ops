@@ -111,7 +111,7 @@ The NAS is one of three Garage nodes, and the other two are pods in the cluster.
 
 `pihole/main.tf` holds the upstream servers, the block and allow lists, the single domains, the main DNS settings and the web server settings. These parts stay outside OpenTofu:
 
-- The local DNS and CNAME records, because external-dns writes them.
+- The local DNS and CNAME records, because external-dns writes them. It also deletes every `rphilipsen.nl` record that is not in the cluster. To add a name, add a DNSEndpoint.
 - The groups and clients.
 - The conditional forwarding. It stays off, because the gateway serves no DNS.
 - The passwords and the TLS settings of the web server.

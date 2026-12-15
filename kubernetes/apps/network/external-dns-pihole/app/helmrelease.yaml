@@ -41,10 +41,12 @@ spec:
     extraArgs:
       - --metrics-address=:7979
     triggerLoopOnEvent: true
-    policy: upsert-only
-    # Pi-hole only stores A/AAAA/CNAME records, so the TXT registry cannot
-    # track ownership. Use the noop registry; upsert-only keeps manual
-    # records safe from deletion.
+    # The cluster is the only source of the local records. Pi-hole only stores
+    # A/AAAA/CNAME records, so the TXT registry cannot track ownership. With
+    # the noop registry, sync deletes every rphilipsen.nl record that is not in
+    # the cluster, also one that somebody added by hand. Add a DNSEndpoint
+    # instead.
+    policy: sync
     registry: noop
     # `crd` publishes the L4 gateway A-records (see
     # external-dns-omada/app/dnsendpoint-l4.yaml) to this (stable) LAN
