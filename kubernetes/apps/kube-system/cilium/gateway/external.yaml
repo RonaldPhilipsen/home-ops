@@ -48,6 +48,7 @@ spec:
                   - ai
                   - default
                   - flux-system
+                  - forgejo
                   - games
                   - immich
                   - jellyfin
@@ -113,3 +114,16 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: games
+    - name: forgejo-ssh
+      protocol: TCP
+      port: 22
+      # Only forgejo may attach to this listener: git over SSH, for the LAN.
+      # Do not forward port 22 to it on the router or in the tunnel.
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: forgejo

@@ -93,6 +93,7 @@ spec:
                 - ai
                 - default
                 - flux-system
+                - forgejo
                 - games
                 - immich
                 - jellyfin
