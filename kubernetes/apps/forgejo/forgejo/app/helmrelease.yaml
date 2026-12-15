@@ -14,6 +14,16 @@ spec:
         digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
       url: oci://ghcr.io/bjw-s-labs/helm/app-template
   interval: 1h
+  # The first start fills the volume and creates the database, and a new
+  # version can migrate it. Retry, but never roll back: an older Forgejo
+  # cannot use a database that a newer one migrated.
+  timeout: 10m
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    strategy:
+      name: RetryOnFailure
   # app-template's schema allows neither pod.volumes nor container
   # volumeMounts, so the db-bridge volumes and their mounts are added here
   # (strategic merge: containers merge by name, volumes by name).
