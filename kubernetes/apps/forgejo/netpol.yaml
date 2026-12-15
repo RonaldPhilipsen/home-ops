@@ -51,6 +51,7 @@ spec:
     # so these packets keep the client address.
     - fromCIDR:
         - 172.16.0.0/16
+        - 192.168.99.0/24 # Mgmt VLAN 99: the admin workstation
       toPorts:
         - ports:
             - port: "2222"
