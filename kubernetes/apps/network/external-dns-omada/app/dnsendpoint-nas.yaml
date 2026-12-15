@@ -61,8 +61,9 @@ spec:
       recordType: A
       targets: ["172.16.21.31"]
 ---
-# LAN names of the NAS itself. Pi-hole knows them without this record. Blocky
-# needs it, because it gets the local names from the cluster.
+# LAN names of the NAS itself. Pi-hole knows cm3588 and pihole without these
+# records. Blocky needs them, because it gets the local names from the cluster.
+# s3web is the web endpoint of Garage, see opentofu/services/files/nginx.
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:
@@ -73,5 +74,8 @@ spec:
       recordType: A
       targets: ["172.16.20.7"]
     - dnsName: "pihole.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.20.7"]
+    - dnsName: "s3web.rphilipsen.nl"
       recordType: A
       targets: ["172.16.20.7"]

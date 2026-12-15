@@ -20,3 +20,36 @@ spec:
     - dnsName: "inverter.rphilipsen.nl"
       recordType: A
       targets: ["172.16.10.100"]
+---
+# Devices on the IOT VLAN
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: home-assistant
+spec:
+  endpoints:
+    - dnsName: "hass.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.10.24"]
+---
+# Gaggiuino espresso machine. It is off most of the time.
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: coffee
+spec:
+  endpoints:
+    - dnsName: "coffee.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.10.32"]
+---
+# Car charger
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: smartevse
+spec:
+  endpoints:
+    - dnsName: "smartevse.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.10.2"]
