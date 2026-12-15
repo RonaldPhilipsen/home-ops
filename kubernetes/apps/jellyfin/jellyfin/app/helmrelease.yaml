@@ -62,7 +62,7 @@ spec:
           main:
             image: &image
               repository:  ghcr.io/jellyfin/jellyfin
-              tag: 2026120716@sha256:c78f2c9de0b5052aba708acdcd71c2692a95b72e0274e541e96ca3e1d32ea8a0
+              tag: 2026121421@sha256:55a1064ef8432282b8e3729879fe872154282833a2455ee44dff0e75910d33e6
               pullPolicy: IfNotPresent
 
             env:
