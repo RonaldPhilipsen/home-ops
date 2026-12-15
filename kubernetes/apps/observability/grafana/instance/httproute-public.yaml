@@ -12,6 +12,7 @@ metadata:
     # The LAN DNS instances skip this route. On the LAN the hostname must keep
     # pointing at the internal gateway, which serves all of Grafana.
     dns.rphilipsen.nl/lan: "false"
+    k8s-gateway.dns/ignore: "true"
 spec:
   hostnames: ["grafana.rphilipsen.nl"]
   parentRefs:

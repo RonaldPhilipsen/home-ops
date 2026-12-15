@@ -27,12 +27,13 @@ bootstrapDns:
   - 1.1.1.1
 caching:
   prefetching: true
-# Local names come from Pi-hole (external-dns-pihole writes them). If
-# Pi-hole is down, local names fail and public names still resolve.
+# Local names come from k8s-gateway in the cluster (its fixed service
+# address), so they also resolve when Pi-hole is down. Do not add Pi-hole
+# here: Blocky takes the fastest answer, also when that is "no such name".
 conditional:
   fallbackUpstream: false
   mapping:
-    rphilipsen.nl: 172.16.20.7
+    rphilipsen.nl: 10.43.0.11
 blocking:
   denylists:
     default:
