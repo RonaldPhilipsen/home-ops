@@ -176,7 +176,7 @@ spec:
             restartPolicy: Always
             image: &image
               repository: ghcr.io/turnstonelabs/turnstone
-              tag: 1.9.4@sha256:82512cbef60bbab7bdd96dd00b5369dabb19c08cdeba07082157c081c812402f
+              tag: 1.9.5@sha256:30dedede7128dac26afb598e60f577da76ee38788cff3773f0e3e8104051121e
             command:
               - python3
               - -u
