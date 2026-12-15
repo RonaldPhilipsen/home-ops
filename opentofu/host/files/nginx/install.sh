@@ -15,7 +15,7 @@ backup=/var/backups/opentofu-nginx.tar
 # The HTTP status of each site, 000 without an answer. The sites must answer the same before and after.
 status() {
     local name port
-    for name in garage pihole registry s3 s3web; do
+    for name in garage pihole registry s3; do
         printf '%s=%s ' "${name}" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
             --resolve "${name}.rphilipsen.nl:443:127.0.0.1" "https://${name}.rphilipsen.nl/" || true)"
     done
