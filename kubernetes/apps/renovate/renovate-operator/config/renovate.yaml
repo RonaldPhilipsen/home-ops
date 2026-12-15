@@ -9,7 +9,7 @@ metadata:
     secret.reloader.stakater.com/reload: "renovate-s3"
 spec:
   # discoveryFilter:
-  image: ghcr.io/renovatebot/renovate:45.35.2@sha256:180e4b004327273361388434e62b916fc8555e8041ff5ec1a997df9b2a9cccdb
+  image: ghcr.io/renovatebot/renovate:45.35.3@sha256:0404342e863077537fe3e8dc45bf156eb111414f870bf227bd6515f6acaaced0
   parallelism: 10
   resources:
     requests:
