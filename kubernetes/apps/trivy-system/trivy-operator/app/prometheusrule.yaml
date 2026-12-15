@@ -8,6 +8,9 @@
 # The alert is for each image, not for each workload: when several workloads
 # use the same image, there is one alert, and its value is the number of
 # containers with the image.
+# The alert reads the 7 days from two recorded metrics. The raw metrics get new
+# series with each scan: 7 days hold more than 200000 series for about 2000
+# vulnerabilities, and that query used half of the heap of vmsingle.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -16,7 +19,18 @@ metadata:
 spec:
   groups:
     - name: trivy-operator.rules
+      interval: 5m
       rules:
+        - record: image_repository:trivy_vulnerability_id:group
+          expr: |-
+            group by (image_registry, image_repository, vuln_id) (
+              trivy_vulnerability_id{severity=~"Critical|High"}
+            )
+        - record: image_repository:trivy_image_vulnerabilities:group
+          expr: |-
+            group by (image_registry, image_repository) (
+              trivy_image_vulnerabilities
+            )
         - alert: TrivyNewVulnerability
           # severity becomes the severity of the alert, vuln_severity keeps the
           # severity of the vulnerability
@@ -28,7 +42,7 @@ spec:
                     trivy_vulnerability_id{severity=~"Critical|High"}
                   )
                   unless on (image_registry, image_repository, vuln_id)
-                    max_over_time(trivy_vulnerability_id{severity=~"Critical|High"}[7d] offset 1h),
+                    max_over_time(image_repository:trivy_vulnerability_id:group[7d] offset 1h),
                   "vuln_severity", "$1", "severity", "(.*)"
                 ),
                 "severity", "critical", "vuln_severity", "Critical"
@@ -37,7 +51,7 @@ spec:
             )
             and on (image_registry, image_repository)
               group by (image_registry, image_repository) (
-                max_over_time(trivy_image_vulnerabilities[7d] offset 1h)
+                max_over_time(image_repository:trivy_image_vulnerabilities:group[7d] offset 1h)
               )
           annotations:
             summary: >-
