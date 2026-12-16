@@ -193,6 +193,22 @@ jobs:
             cosign sign --yes "${registry}/${REPOSITORY}@${DIGEST}"
           done
 
+      # The second signature is for the move to Forgejo, whose identity the public
+      # Sigstore service does not know. Nothing reads it yet. Flux verifies a key
+      # without the public log, so the signature is not in that log.
+      - name: Sign with the key
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for registry in ${REGISTRIES}; do
+            cosign sign --yes --key env://COSIGN_PRIVATE_KEY \
+              --use-signing-config=false --tlog-upload=false \
+              "${registry}/${REPOSITORY}@${DIGEST}"
+          done
+
       - name: Make sure that the signatures are valid
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
@@ -202,6 +218,9 @@ jobs:
             cosign verify "${registry}/${REPOSITORY}@${DIGEST}" \
               --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
               --certificate-identity="${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}"
+            cosign verify "${registry}/${REPOSITORY}@${DIGEST}" \
+              --key=kubernetes/components/manifests-signing-key/cosign.pub \
+              --insecure-ignore-tlog
           done
 
       # Flux follows the highest version. Set it only after the artifact has a valid
