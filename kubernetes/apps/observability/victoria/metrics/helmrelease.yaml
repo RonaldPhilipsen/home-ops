@@ -123,7 +123,7 @@ spec:
         image:
           repository: victoriametrics/operator
           # renovate: datasource=docker depName=victoriametrics/operator
-          tag: config-reloader-v0.76.0@sha256:9cd445beaa43c3e6481918562c0aaa4e81c0afc9e10e2895f120b553b3079381
+          tag: config-reloader-v0.76.1@sha256:aafef2ace718e78867fe8a080de065d263de35c910e3134594ae415e20dc7217
       image:
         repository: victoriametrics/operator
         # renovate: datasource=docker depName=victoriametrics/operator
