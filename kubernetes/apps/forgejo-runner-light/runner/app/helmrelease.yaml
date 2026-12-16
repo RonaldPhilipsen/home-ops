@@ -80,7 +80,7 @@ spec:
               limits:
                 memory: 1Gi
       runner:
-        capacity: 3
+        capacity: 6
         labels:
           - ubuntu-latest:k8s:///config/podspec-default.yaml
           - ubuntu-26.04:k8s:///config/podspec-default.yaml

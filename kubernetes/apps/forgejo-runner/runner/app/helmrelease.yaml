@@ -78,9 +78,9 @@ spec:
               limits:
                 memory: 1Gi
       runner:
-        # Only k8s-neo-alpha has room for these jobs. The memory that they request
-        # allows four at a time. A job without a node waits at most poll_timeout.
-        capacity: 4
+        # Only k8s-neo-alpha has room for these jobs. Two at a time leave memory for
+        # the small jobs. A job without a node waits at most poll_timeout.
+        capacity: 2
         labels:
           - heavy:k8s:///config/podspec-heavy.yaml
         timeout: 3h
