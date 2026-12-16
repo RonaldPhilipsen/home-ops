@@ -9,7 +9,7 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./kubernetes/apps/forgejo-runner/runner/app
+  path: ./kubernetes/apps/forgejo-runner-omada/runner/app
   components:
     - ../../../../components/forgejo-runner
   dependsOn:
