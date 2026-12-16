@@ -23,13 +23,10 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
-  # Runs the jobs with "runs-on: ubuntu-latest", "ubuntu-26.04", "default" or
-  # "heavy". Each job is a pod without root. "heavy" is for Rust and Go builds:
-  # the same image, with more CPU, memory and disk. Workflows install their own
-  # toolchain. "home-ops-runner" and "semversie-runner" are the names of the GitHub
-  # runners of these repositories, so that their workflows need no change. Jobs
-  # that need Docker, "services:" or root use the runner in
-  # kubernetes/apps/forgejo-runner-docker.
+  # Runs the jobs with "runs-on: heavy", for Rust and Go builds. Each job is a pod
+  # without root. Workflows install their own toolchain. Small jobs use the runner
+  # in kubernetes/apps/forgejo-runner-light, and jobs that need Docker, "services:"
+  # or root use the runner in kubernetes/apps/forgejo-runner-docker.
   values:
     fullnameOverride: forgejo-runner
     # The same name in both namespaces, for the network policies
@@ -81,54 +78,14 @@ spec:
               limits:
                 memory: 1Gi
       runner:
-        capacity: 3
+        # Only k8s-neo-alpha has room for these jobs. The memory that they request
+        # allows four at a time. A job without a node waits at most poll_timeout.
+        capacity: 4
         labels:
-          - ubuntu-latest:k8s:///config/podspec-default.yaml
-          - ubuntu-26.04:k8s:///config/podspec-default.yaml
-          - default:k8s:///config/podspec-default.yaml
           - heavy:k8s:///config/podspec-heavy.yaml
-          - home-ops-runner:k8s:///config/podspec-default.yaml
-          - semversie-runner:k8s:///config/podspec-default.yaml
         timeout: 3h
         shutdown_timeout: 3m
     podSpecs:
-      podspec-default.yaml: |
-        hostUsers: false
-        automountServiceAccountToken: false
-        enableServiceLinks: false
-        securityContext:
-          runAsNonRoot: true
-          runAsUser: 1000 # ubuntu in the image
-          runAsGroup: 1000
-          fsGroup: 1000
-          seccompProfile:
-            type: RuntimeDefault
-        containers:
-          - name: main
-            image: ghcr.io/ronaldphilipsen/forgejo-job:1.0.0@sha256:dacc7efde2f4ad2aa8c509d1ba2d085a6d3f4873b4a9b12194052ec8e2278420
-            env:
-              # The image sets the values of root
-              - name: HOME
-                value: /home/ubuntu
-              - name: USER
-                value: ubuntu
-              - name: PATH
-                value: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-              - name: RUNNER_TOOL_CACHE
-                value: /shared/toolcache
-              - name: AGENT_TOOLSDIRECTORY
-                value: /shared/toolcache
-            resources:
-              requests:
-                cpu: 500m
-                memory: 512Mi
-              limits:
-                cpu: "4"
-                memory: 4Gi
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop: ["ALL"]
       podspec-heavy.yaml: |
         hostUsers: false
         automountServiceAccountToken: false

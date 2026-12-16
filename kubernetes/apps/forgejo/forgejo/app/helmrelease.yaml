@@ -264,6 +264,14 @@ spec:
             setup:
               - path: /runners/forgejo-runner-docker
                 readOnly: true
+      forgejo-runner-light:
+        type: secret
+        name: forgejo-runner-light
+        advancedMounts:
+          forgejo:
+            setup:
+              - path: /runners/forgejo-runner-light
+                readOnly: true
       forgejo-runner-omada:
         type: secret
         name: forgejo-runner-omada
