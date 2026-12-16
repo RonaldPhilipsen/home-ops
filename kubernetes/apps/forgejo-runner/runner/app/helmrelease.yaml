@@ -24,9 +24,11 @@ spec:
     remediation:
       retries: 3
   # Runs the jobs with "runs-on: ubuntu-latest", "ubuntu-26.04", "default" or
-  # "heavy". Each job is a pod without root. "heavy" is for Rust and Go builds: the same image, with
-  # more CPU, memory and disk. Workflows install their own toolchain. Jobs that
-  # need Docker, "services:" or root use the runner in
+  # "heavy". Each job is a pod without root. "heavy" is for Rust and Go builds:
+  # the same image, with more CPU, memory and disk. Workflows install their own
+  # toolchain. "home-ops-runner" and "semversie-runner" are the names of the GitHub
+  # runners of these repositories, so that their workflows need no change. Jobs
+  # that need Docker, "services:" or root use the runner in
   # kubernetes/apps/forgejo-runner-docker.
   values:
     fullnameOverride: forgejo-runner
@@ -85,6 +87,8 @@ spec:
           - ubuntu-26.04:k8s:///config/podspec-default.yaml
           - default:k8s:///config/podspec-default.yaml
           - heavy:k8s:///config/podspec-heavy.yaml
+          - home-ops-runner:k8s:///config/podspec-default.yaml
+          - semversie-runner:k8s:///config/podspec-default.yaml
         timeout: 3h
         shutdown_timeout: 3m
     podSpecs:
