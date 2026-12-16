@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs before Forgejo at each start: writes app.ini, updates the database,
-# registers the runners, creates the Renovate account and adds the Authelia login source.
+# registers the runners, creates the accounts of Renovate and Konflate and adds the Authelia login source.
 set -eu
 
 /usr/local/bin/docker-setup.sh
@@ -24,15 +24,19 @@ register forgejo-runner-omada ronald245/omada
 # Its jobs can reach the registries with the Flux manifests
 register forgejo-runner-home-ops ronald245/home-ops
 
-# The account of Renovate. It is restricted, so it sees only the repositories
-# that have it as a collaborator. Nobody needs the password: Renovate uses an
-# access token (kubernetes/apps/renovate/renovate-operator/config).
-if ! forgejo admin user list | awk '$2 == "renovate" { found = 1 } END { exit !found }'; then
-  forgejo admin user create --username renovate --fullname Renovate \
-    --email renovate@git.rphilipsen.nl --random-password \
-    --must-change-password=false --restricted >/dev/null ||
-    echo "warning: renovate account not created"
-fi
+# The accounts of Renovate and Konflate. They are restricted, so they see only
+# public repositories and those that have them as a collaborator. Nobody needs the
+# passwords, because both use an access token (kubernetes/apps/renovate/
+# renovate-operator/config and kubernetes/apps/flux-system/konflate).
+account() {
+  forgejo admin user list | awk -v name="$1" '$2 == name { found = 1 } END { exit !found }' ||
+    forgejo admin user create --username "$1" --fullname "$2" \
+      --email "$1@git.rphilipsen.nl" --random-password \
+      --must-change-password=false --restricted >/dev/null ||
+    echo "warning: $1 account not created"
+}
+account renovate Renovate
+account konflate Konflate
 
 set -- --name authelia --provider openidConnect \
   --key forgejo --secret "$OIDC_CLIENT_SECRET" \

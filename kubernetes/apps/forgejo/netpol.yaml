@@ -63,6 +63,15 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    # Konflate reads the pull requests of home-ops and reports on them
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            k8s:app.kubernetes.io/name: konflate
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
     # Zot in the cluster reads the keys of the identity tokens for Actions jobs
     - fromEndpoints:
         - matchLabels:
@@ -107,6 +116,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    # The webhook to Konflate, through the same gateway
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            k8s:app.kubernetes.io/name: konflate
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP
     - toFQDNs:
         - matchName: auth.rphilipsen.nl

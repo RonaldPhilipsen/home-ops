@@ -1,0 +1,137 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# Publishes the manifests that Flux applies. If Forgejo is down, start the workflow
+# with the same name on GitHub, or use scripts/publish_rescue.sh.
+name: Publish manifests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - kubernetes/**
+      - opentofu/**
+      - .forgejo/workflows/publish-manifests.yaml
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    # The signature must only ever vouch for main
+    if: github.ref == 'refs/heads/main'
+    runs-on: home-ops-runner
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.semversie.outputs.release }}
+      version: ${{ steps.semversie.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Calculate the version
+        id: semversie
+        uses: RonaldPhilipsen/semVersie@d9fb879058f41166c1b18f7974eaed5620dd596b # v2.3.6
+
+  tag:
+    name: Tag
+    needs: version
+    runs-on: home-ops-runner
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The tag comes before the publish. It reserves the version, so that a failed
+      # publish cannot leave its version to a different commit.
+      - name: Tag the commit
+        id: version
+        env:
+          TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.version.outputs.release }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          version=$(scripts/release_version.sh "${RELEASE}" "${VERSION}")
+          if ! git rev-parse --quiet --verify "refs/tags/v${version}" >/dev/null; then
+            curl -fsS -X POST -o /dev/null \
+              -H "Authorization: Bearer ${TOKEN}" -H "Content-Type: application/json" \
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/tags" \
+              -d "{\"tag_name\": \"v${version}\", \"target\": \"${GITHUB_SHA}\"}"
+          fi
+          echo "version=${version}" | tee -a "${GITHUB_OUTPUT}"
+
+  publish:
+    name: Publish and sign
+    needs: tag
+    runs-on: home-ops-runner
+    timeout-minutes: 10
+    # The registry login uses the identity of this workflow, so there is no password
+    enable-openid-connect: true
+    env:
+      # Zot on the NAS, see opentofu/. The runner can reach only this port there.
+      NAS: registry.rphilipsen.nl:8443
+      # Zot in the cluster, through the internal gateway, see kubernetes/apps/storage/zot
+      CLUSTER: registry-push.rphilipsen.nl
+      VERSION: ${{ needs.tag.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flux and Cosign
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # The versions come from .mise.toml. The other tools are not needed here.
+          install_args: aqua:fluxcd/flux2 aqua:sigstore/cosign aqua:jqlang/jq
+          # The environment in .mise.toml creates a Python venv
+          env: false
+
+      # The registries copy the versions from each other, so one is enough
+      - name: Find the registries that answer
+        run: |
+          set -euo pipefail
+          registries=()
+          for registry in "${NAS}" "${CLUSTER}"; do
+            if curl -fsS -o /dev/null --max-time 10 --retry 2 "https://${registry}/v2/"; then
+              registries+=("${registry}")
+            else
+              echo "::warning::${registry} does not answer. It copies this version later."
+            fi
+          done
+          [[ ${#registries[@]} -gt 0 ]] || { echo "::error::No registry answers"; exit 1; }
+          echo "REGISTRIES=${registries[*]}" | tee -a "${GITHUB_ENV}"
+
+      # Zot accepts this token only from this workflow on main, see opentofu/. It is
+      # valid for a few minutes, so get it after the installs.
+      - name: Log in to the registries
+        run: |
+          set -euo pipefail
+          token=$(curl -fsS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=registry.rphilipsen.nl" | jq -er .value)
+          echo "::add-mask::${token}"
+          umask 077
+          mkdir -p ~/.docker
+          TOKEN="${token}" jq -n '{auths: {(env.NAS): {registrytoken: env.TOKEN}, (env.CLUSTER): {registrytoken: env.TOKEN}}}' \
+            > ~/.docker/config.json
+
+      # GitHub and Forgejo can both publish, because they sign with the same key
+      - name: Publish, sign and tag
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          read -ra registries <<< "${REGISTRIES}"
+          scripts/publish_manifests.sh "${VERSION}" "${registries[@]}"

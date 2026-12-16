@@ -1,0 +1,79 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: lint
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  public-exposure:
+    name: public-exposure
+    runs-on: home-ops-runner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install dependencies
+        run: python -m pip install --quiet pyyaml
+      - name: Check public exposure labels
+        run: python scripts/lint_public_exposure.py
+
+  opentofu:
+    name: opentofu
+    runs-on: home-ops-runner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install OpenTofu and TFLint
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # The versions come from .mise.toml. The other tools are not needed here.
+          install_args: aqua:opentofu/opentofu aqua:terraform-linters/tflint
+          # The environment in .mise.toml creates a Python venv
+          env: false
+      - name: Lint
+        run: scripts/lint_opentofu.sh
+
+  release-version:
+    name: release-version
+    runs-on: home-ops-runner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the version rules
+        run: scripts/test_release_version.sh
+
+  gitleaks:
+    name: gitleaks
+    runs-on: home-ops-runner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The scan needs the commits of the change, not only the last one
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # The version comes from .mise.toml. The other tools are not needed here.
+          install_args: aqua:gitleaks/gitleaks
+          # The environment in .mise.toml creates a Python venv
+          env: false
+      - name: Scan the new commits
+        env:
+          GITLEAKS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GITLEAKS_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: scripts/lint_gitleaks.sh

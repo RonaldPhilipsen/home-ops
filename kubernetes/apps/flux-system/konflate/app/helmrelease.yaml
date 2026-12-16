@@ -29,7 +29,7 @@ spec:
   interval: 1h
   values:
     config:
-      repo: github://RonaldPhilipsen/home-ops
+      repo: forgejo://git.rphilipsen.nl/ronald245/home-ops
       # The only Flux entry point. From the repository root, konflate finds three
       # clusters when Flux syncs from an OCIRepository.
       clusterPath: kubernetes/flux/cluster

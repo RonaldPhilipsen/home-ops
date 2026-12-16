@@ -55,7 +55,10 @@ spec:
         secretKeyRef:
           name: renovate-secret
           key: AWS_SECRET_ACCESS_KEY
-    # The package cache, the same as in renovate.yaml
+    # The package cache: database 1 of the Discus cluster, through the Service.
+    # Renovate does not use TLS to the nodes that a cluster names, so the URL
+    # is not rediss+cluster://. Kubernetes puts the token into the URL. The
+    # token has only letters and digits, so it needs no URL encoding.
     - name: DISCUS_TOKEN
       valueFrom:
         secretKeyRef:
