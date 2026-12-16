@@ -8,13 +8,18 @@ mkdir -p "$GITEA_CUSTOM/public"
 cp /setup/robots.txt "$GITEA_CUSTOM/public/robots.txt"
 forgejo migrate
 
-# Global runners, with the secrets that the runner pods use. This is safe to
-# repeat. Without a runner only the jobs wait, so git starts anyway.
-for runner in forgejo-runner forgejo-runner-docker; do
-  forgejo forgejo-cli actions register --name "$runner" --keep-labels \
-    --secret-file "/runners/$runner/token" >/dev/null ||
-    echo "warning: $runner not registered"
-done
+# The runners, with the secrets that the runner pods use. A scope limits the
+# runner to one repository. This is safe to repeat. Without a runner only the
+# jobs wait, so git starts anyway.
+register() {
+  forgejo forgejo-cli actions register --name "$1" --scope "$2" --keep-labels \
+    --secret-file "/runners/$1/token" >/dev/null ||
+    echo "warning: $1 not registered"
+}
+register forgejo-runner ""
+register forgejo-runner-docker ""
+# Its jobs can reach the Omada controller
+register forgejo-runner-omada ronald245/omada
 
 # The account of Renovate. It is restricted, so it sees only the repositories
 # that have it as a collaborator. Nobody needs the password: Renovate uses an
