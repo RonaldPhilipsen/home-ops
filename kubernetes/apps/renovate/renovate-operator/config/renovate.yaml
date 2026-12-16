@@ -8,9 +8,10 @@ metadata:
     reloader.stakater.com/auto: "true"
     secret.reloader.stakater.com/reload: "renovate-s3"
 spec:
-  # Repositories that moved to Forgejo (renovate-forgejo.yaml)
+  # Only this repository is still on GitHub. renovate-forgejo.yaml updates the
+  # repositories that moved to Forgejo.
   discoveryFilters:
-    - "!RonaldPhilipsen/Discus"
+    - RonaldPhilipsen/home-ops
   image: ghcr.io/renovatebot/renovate:45.39.1@sha256:5e7453bef0817962fcd2043a2f7a898bd21c182974b1f079708df7b01ad69141
   parallelism: 10
   resources:
