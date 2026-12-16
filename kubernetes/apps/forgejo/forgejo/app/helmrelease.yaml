@@ -272,6 +272,14 @@ spec:
             setup:
               - path: /runners/forgejo-runner-light
                 readOnly: true
+      forgejo-runner-home-ops:
+        type: secret
+        name: forgejo-runner-home-ops
+        advancedMounts:
+          forgejo:
+            setup:
+              - path: /runners/forgejo-runner-home-ops
+                readOnly: true
       forgejo-runner-omada:
         type: secret
         name: forgejo-runner-omada
