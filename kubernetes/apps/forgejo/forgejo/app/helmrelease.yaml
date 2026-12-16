@@ -280,3 +280,9 @@ spec:
             setup:
               - path: /setup
                 readOnly: true
+            app:
+              # The SSH client of the push mirrors stops when its user (2000) has
+              # no entry here. The image has only user 1000.
+              - path: /etc/passwd
+                subPath: passwd
+                readOnly: true
