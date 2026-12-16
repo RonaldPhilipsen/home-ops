@@ -23,8 +23,10 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
-  # Runs the jobs with "runs-on: ubuntu-latest" or "default". Each job is a pod
-  # without root. Jobs that need Docker, "services:" or root use the runner in
+  # Runs the jobs with "runs-on: ubuntu-latest", "default" or "heavy". Each job is
+  # a pod without root. "heavy" is for Rust and Go builds: the same image, with
+  # more CPU, memory and disk. Workflows install their own toolchain. Jobs that
+  # need Docker, "services:" or root use the runner in
   # kubernetes/apps/forgejo-runner-docker.
   values:
     fullnameOverride: forgejo-runner
@@ -81,6 +83,7 @@ spec:
         labels:
           - ubuntu-latest:k8s:///config/podspec-default.yaml
           - default:k8s:///config/podspec-default.yaml
+          - heavy:k8s:///config/podspec-heavy.yaml
         timeout: 3h
         shutdown_timeout: 3m
     podSpecs:
@@ -121,3 +124,47 @@ spec:
               allowPrivilegeEscalation: false
               capabilities:
                 drop: ["ALL"]
+      podspec-heavy.yaml: |
+        hostUsers: false
+        automountServiceAccountToken: false
+        enableServiceLinks: false
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000 # ubuntu in the image
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: main
+            image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-26.04@sha256:8857b5b1edba1c281f6ca55cc31db0edfa32eb0290fc44173118843cdfc2da04
+            env:
+              # The image sets the values of root
+              - name: HOME
+                value: /home/ubuntu
+              - name: USER
+                value: ubuntu
+              - name: PATH
+                value: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              - name: RUNNER_TOOL_CACHE
+                value: /shared/toolcache
+              - name: AGENT_TOOLSDIRECTORY
+                value: /shared/toolcache
+            resources:
+              requests:
+                cpu: "4"
+                memory: 4Gi
+              limits:
+                cpu: "8"
+                memory: 8Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+        volumes:
+          # Replaces the 10Gi workspace of the plugin: a Rust debug build needs
+          # more than 30Gi. No ephemeral-storage request, so if the disk of the
+          # node fills up, the job is evicted before other workloads.
+          - name: shared
+            emptyDir:
+              sizeLimit: 40Gi
