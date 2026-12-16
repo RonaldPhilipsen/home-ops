@@ -21,6 +21,8 @@ register forgejo-runner-docker ""
 register forgejo-runner-light ""
 # Its jobs can reach the Omada controller
 register forgejo-runner-omada ronald245/omada
+# Its jobs can reach the registries with the Flux manifests
+register forgejo-runner-home-ops ronald245/home-ops
 
 # The account of Renovate. It is restricted, so it sees only the repositories
 # that have it as a collaborator. Nobody needs the password: Renovate uses an

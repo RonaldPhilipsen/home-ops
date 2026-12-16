@@ -25,9 +25,8 @@ spec:
       retries: 3
   # Runs the small jobs: "runs-on: ubuntu-latest", "ubuntu-26.04" or "default".
   # They have their own runner, so that they do not wait behind long builds. Each
-  # job is a pod without root. "home-ops-runner" and "semversie-runner" are the
-  # names of the GitHub runners of these repositories, so that their workflows need
-  # no change. Rust and Go builds use the runner in kubernetes/apps/forgejo-runner,
+  # job is a pod without root. "semversie-runner" is the name of the GitHub runner of
+  # that repository, so that its workflows need no change. Rust and Go builds use the runner in kubernetes/apps/forgejo-runner,
   # and jobs that need Docker, "services:" or root use the runner in
   # kubernetes/apps/forgejo-runner-docker.
   values:
@@ -86,7 +85,6 @@ spec:
           - ubuntu-latest:k8s:///config/podspec-default.yaml
           - ubuntu-26.04:k8s:///config/podspec-default.yaml
           - default:k8s:///config/podspec-default.yaml
-          - home-ops-runner:k8s:///config/podspec-default.yaml
           - semversie-runner:k8s:///config/podspec-default.yaml
         timeout: 3h
         shutdown_timeout: 3m

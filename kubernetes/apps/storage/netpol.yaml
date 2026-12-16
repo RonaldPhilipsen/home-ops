@@ -102,10 +102,11 @@ spec:
             - port: "3902"
               protocol: TCP
 ---
-# Flux reads the manifests from Zot, and the Actions runner pushes them. A pod that can
-# reach Zot can also use the image cache through the gateway, which adds the login. The
-# runner executes code from public pull requests, so its own policy limits the paths.
-# LAN clients use registry.rphilipsen.nl, the LoadBalancer IP, and arrive as world.
+# Flux reads the manifests from Zot, and the runners of GitHub and Forgejo push them.
+# A pod that can reach Zot can also use the image cache through the gateway, which adds
+# the login. The runners execute code from pull requests, so their own policies limit
+# the paths. LAN clients use registry.rphilipsen.nl, the LoadBalancer IP, and arrive as
+# world.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -122,6 +123,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: arc-home-ops
             app.kubernetes.io/name: home-ops-runner
             app.kubernetes.io/component: runner
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: forgejo-runner-home-ops
+            app.kubernetes.io/name: forgejo-job
         # The scan jobs of trivy-operator, through the image-cache route
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: trivy-system
