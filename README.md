@@ -3,7 +3,7 @@
 
 #### home-ops - a mono-repo for my homelab
 
-_... automated via [Flux](https://fluxcd.io), [Renovate](https://github.com/renovatebot/renovate) and [GitHub Actions](https://github.com/features/actions)_ 🐟
+_... automated via [Flux](https://fluxcd.io), [Renovate](https://github.com/renovatebot/renovate) and [Forgejo Actions](https://forgejo.org/docs/latest/user/actions/)_ 🐟
 
 </div>
 
@@ -18,7 +18,7 @@ _... automated via [Flux](https://fluxcd.io), [Renovate](https://github.com/reno
 ## Overview
 
 This is a monorepository for my home Kubernetes cluster.
-I try to adhere to Infrastructure as Code (IaC) and GitOps practices using tools like, [Kubernetes](https://kubernetes.io/), [Flux](https://github.com/fluxcd/flux2), [Renovate](https://github.com/renovatebot/renovate), and [GitHub Actions](https://github.com/features/actions).
+I try to adhere to Infrastructure as Code (IaC) and GitOps practices using tools like, [Kubernetes](https://kubernetes.io/), [Flux](https://github.com/fluxcd/flux2), [Renovate](https://github.com/renovatebot/renovate), and [Forgejo Actions](https://forgejo.org/docs/latest/user/actions/).
 
 The purpose here is to learn Kubernetes, while practicing GitOps. I have a few longer-term goals:
 
@@ -52,11 +52,12 @@ My cluster runs [Talos](https://talos.dev/) on bare metal. The nodes boot the in
 - [VictoriaMetrics](https://victoriametrics.com/) and [Grafana](https://grafana.com/): metrics, logs, traces, and dashboards.
 - [Spegel](https://spegel.dev/): shares container images between the nodes.
 - [tofu-controller](https://github.com/flux-iac/tofu-controller): applies the OpenTofu configuration of the NAS.
+- [Forgejo](https://forgejo.org/): hosts my Git repositories and runs their workflows. GitHub has a mirror.
 - [actions-runner-controller](https://github.com/actions/actions-runner-controller): self-hosted GitHub runners.
 
 ### GitOps
 
-[Flux](https://github.com/fluxcd/flux2) applies the [kubernetes](./kubernetes/) folder (see Directories below) to my cluster. Flux does not read the Git repository directly. After a merge to `main`, a GitHub Actions workflow pushes the repository as a signed OCI artifact to the two [Zot registries](#-multi-homed-storage). Flux pulls that artifact from `manifests.rphilipsen.nl`.
+[Flux](https://github.com/fluxcd/flux2) applies the [kubernetes](./kubernetes/) folder (see Directories below) to my cluster. Flux does not read the Git repository directly. After a merge to `main`, a Forgejo Actions workflow pushes the repository as a signed OCI artifact to the two [Zot registries](#-multi-homed-storage). Flux pulls that artifact from `manifests.rphilipsen.nl`.
 
 The way Flux works for me here is it will recursively search the `kubernetes/apps` folder until it finds the most top level `kustomization.yaml` per directory and then apply all the resources listed in it. That aforementioned `kustomization.yaml` will generally only have a namespace resource and one or many Flux kustomizations. Those Flux kustomizations will generally have a `HelmRelease` or other resources related to the application underneath it which will be applied.
 
@@ -88,7 +89,7 @@ The alternative solution to these two problems would be to host a Kubernetes clu
 | ----------------------------------------- | -------------------------------------------------------------- | ------------- |
 | [1Password](https://1password.com/)       | Secrets with [External Secrets](https://external-secrets.io/)  | ~$60/yr       |
 | [Cloudflare](https://www.cloudflare.com/) | Domain, public DNS, Tunnel and Workers                         | Free          |
-| [GitHub](https://github.com/)             | Hosting this repository and continuous integration/deployments | Free          |
+| [GitHub](https://github.com/)             | Mirror of this repository and second way to publish the manifests | Free          |
 |                                           |                                                                | Total: ~$5/mo |
 
 ---

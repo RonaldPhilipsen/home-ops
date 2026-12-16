@@ -1,15 +1,12 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# Forgejo publishes the manifests, see .forgejo/workflows. Start this workflow by hand
+# if Forgejo is down but the cluster operates. GitHub is a mirror: Forgejo overwrites it
+# at the next push, so a change that starts here must also go to Forgejo.
 name: Publish manifests
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - kubernetes/**
-      - opentofu/**
-      - .github/workflows/publish-manifests.yaml
 
 concurrency:
   group: ${{ github.workflow }}
