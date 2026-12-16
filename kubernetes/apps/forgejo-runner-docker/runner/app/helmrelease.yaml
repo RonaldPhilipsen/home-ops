@@ -162,7 +162,7 @@ spec:
               failureThreshold: 60
         containers:
           - name: main
-            image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-26.04@sha256:8857b5b1edba1c281f6ca55cc31db0edfa32eb0290fc44173118843cdfc2da04
+            image: ghcr.io/ronaldphilipsen/forgejo-job:1.0.0@sha256:dacc7efde2f4ad2aa8c509d1ba2d085a6d3f4873b4a9b12194052ec8e2278420
             env:
               - name: DEBIAN_FRONTEND
                 value: noninteractive
