@@ -31,6 +31,15 @@ spec:
                 - x-forwarded-for
                 - x-forwarded-host
                 - x-forwarded-proto
+              # Without this list, the gateway copies all headers of the Authelia
+              # response into the request. Its Content-Type then replaces
+              # application/json, and the operator does not read the body of
+              # "Run discovery".
+              allowedResponseHeaders:
+                - remote-user
+                - remote-groups
+                - remote-email
+                - remote-name
       backendRefs:
         - name: *app
           port: 8081

@@ -30,6 +30,14 @@ spec:
                 - x-forwarded-for
                 - x-forwarded-host
                 - x-forwarded-proto
+              # Without this list, the gateway copies all headers of the Authelia
+              # response into the request, and its Content-Type replaces the
+              # one of the client.
+              allowedResponseHeaders:
+                - remote-user
+                - remote-groups
+                - remote-email
+                - remote-name
       backendRefs:
         - name: vmalertmanager-vmetrics
           port: 9093
