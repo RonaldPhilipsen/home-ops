@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs before Forgejo at each start: writes app.ini, updates the database,
-# registers the runners and adds the Authelia login source.
+# registers the runners, creates the Renovate account and adds the Authelia login source.
 set -eu
 
 /usr/local/bin/docker-setup.sh
@@ -15,6 +15,16 @@ for runner in forgejo-runner forgejo-runner-docker; do
     --secret-file "/runners/$runner/token" >/dev/null ||
     echo "warning: $runner not registered"
 done
+
+# The account of Renovate. It is restricted, so it sees only the repositories
+# that have it as a collaborator. Nobody needs the password: Renovate uses an
+# access token (kubernetes/apps/renovate/renovate-operator/config).
+if ! forgejo admin user list | awk '$2 == "renovate" { found = 1 } END { exit !found }'; then
+  forgejo admin user create --username renovate --fullname Renovate \
+    --email renovate@git.rphilipsen.nl --random-password \
+    --must-change-password=false --restricted >/dev/null ||
+    echo "warning: renovate account not created"
+fi
 
 set -- --name authelia --provider openidConnect \
   --key forgejo --secret "$OIDC_CLIENT_SECRET" \

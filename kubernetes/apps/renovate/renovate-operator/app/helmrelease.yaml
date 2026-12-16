@@ -52,6 +52,11 @@ spec:
     rbac:
       ownNamespaceOnly: true
     policy:
+      # The servers that a RenovateJob may use. This replaces the chart default.
+      allowedHosts:
+        - api.github.com
+        - github.com
+        - git.rphilipsen.nl
       allowedServiceAccounts:
         - renovate-job
     webhook:

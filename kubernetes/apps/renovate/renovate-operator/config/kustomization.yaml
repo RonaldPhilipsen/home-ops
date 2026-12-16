@@ -5,4 +5,5 @@ kind: Kustomization
 namespace: renovate
 resources:
   - ./renovate.yaml
+  - ./renovate-forgejo.yaml
   - ./externalsecret.yaml

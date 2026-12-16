@@ -1,0 +1,101 @@
+---
+# yaml-language-server: $schema=https://github.com/mogenius/renovate-operator/raw/refs/heads/main/charts/renovate-operator/crds/renovate-operator.mogenius.com_renovatejobs.yaml
+apiVersion: renovate-operator.mogenius.com/v1alpha1
+kind: RenovateJob
+metadata:
+  name: renovate-forgejo
+  annotations:
+    reloader.stakater.com/auto: "true"
+    secret.reloader.stakater.com/reload: "renovate-s3"
+spec:
+  # Renovate finds each repository on git.rphilipsen.nl that has the account
+  # "renovate" as a collaborator with write access. It skips mirrors.
+  image: ghcr.io/renovatebot/renovate:45.39.1@sha256:5e7453bef0817962fcd2043a2f7a898bd21c182974b1f079708df7b01ad69141
+  parallelism: 2
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+  schedule: "@hourly"
+  secretRef: renovate-forgejo
+  serviceAccount:
+    name: renovate-job
+    automountServiceAccountToken: false
+  skipForks: true
+  provider:
+    name: forgejo
+    endpoint: https://git.rphilipsen.nl
+  extraEnv:
+    - name: RENOVATE_ONBOARDING_CONFIG
+      value: |
+        {
+          "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+          "extends": [
+            'config:recommended'
+          ]
+        }
+    - name: RENOVATE_DEPENDENCY_DASHBOARD
+      value: "true"
+
+    # For release notes and for packages on GitHub
+    - name: GITHUB_COM_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: renovate-secret
+          key: GITHUB_COM_TOKEN
+    - name: AWS_ACCESS_KEY_ID
+      valueFrom:
+        secretKeyRef:
+          name: renovate-secret
+          key: AWS_ACCESS_KEY_ID
+    - name: AWS_SECRET_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: renovate-secret
+          key: AWS_SECRET_ACCESS_KEY
+    # The package cache, the same as in renovate.yaml
+    - name: DISCUS_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: renovate-discus-token
+          key: token
+    - name: RENOVATE_REDIS_URL
+      value: rediss://:$(DISCUS_TOKEN)@renovate-discus.renovate.svc.cluster.local:6379/1
+    # Node adds this CA to its trust store, so the jobs accept the Discus
+    # certificate (../app/discus-tls.yaml).
+    - name: NODE_EXTRA_CA_CERTS
+      value: /etc/ssl/internal/ca.crt
+  extraVolumes:
+    - name: internal-ca
+      configMap:
+        name: internal-ca
+  extraVolumeMounts:
+    - name: internal-ca
+      mountPath: /etc/ssl/internal
+      readOnly: true
+---
+# The access token of the Forgejo account "renovate", which the setup script of
+# Forgejo creates. To make a new token, run this in the pod of Forgejo and save
+# the output in 1Password (item renovate, field FORGEJO_TOKEN):
+#   forgejo admin user generate-access-token --username renovate --raw \
+#     --token-name renovate \
+#     --scopes write:repository,write:issue,read:user,read:organization
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: renovate-forgejo
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect-admin
+  target:
+    name: renovate-forgejo
+  data:
+    - secretKey: RENOVATE_TOKEN
+      remoteRef:
+        key: renovate
+        property: FORGEJO_TOKEN
