@@ -248,6 +248,22 @@ spec:
             app:
               - path: /tls
                 readOnly: true
+      forgejo-runner:
+        type: secret
+        name: forgejo-runner
+        advancedMounts:
+          forgejo:
+            setup:
+              - path: /runners/forgejo-runner
+                readOnly: true
+      forgejo-runner-docker:
+        type: secret
+        name: forgejo-runner-docker
+        advancedMounts:
+          forgejo:
+            setup:
+              - path: /runners/forgejo-runner-docker
+                readOnly: true
       setup:
         type: configMap
         name: forgejo-setup

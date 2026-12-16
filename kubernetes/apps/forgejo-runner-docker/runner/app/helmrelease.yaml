@@ -1,0 +1,187 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo-runner-docker
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 13.3.1
+        digest: sha256:85d7c1e5d0b392424dc79192aa06c91daa88b61eda50147ab0da81b74c698e65
+      url: oci://git.erwanleboucher.dev/eleboucher/charts/forgejo-runner
+  interval: 1h
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  # Runs the jobs with "runs-on: docker", for image builds and "services:". Each
+  # job is a pod with its own Docker. Jobs without Docker belong on the runner in
+  # kubernetes/apps/forgejo-runner.
+  values:
+    fullnameOverride: forgejo-runner-docker
+    # The same name in both namespaces, for the network policies
+    nameOverride: forgejo-runner
+    forgejo:
+      url: https://git.rphilipsen.nl
+      existingSecret: runner-secret
+    image:
+      repository: data.forgejo.org/forgejo/runner
+      tag: 13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
+    plugin:
+      image:
+        repository: registry.erwanleboucher.dev/eleboucher/runner-k8s-plugin
+        tag: 13.3.1@sha256:efb3dedcdd60ce99243dd3d560bf1fad2a06bb1f27a689feb9a220b84e3497e2
+      resources:
+        requests:
+          cpu: 5m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    runnerConfig: |
+      log:
+        level: info
+      cache:
+        # In the pod, so a restart of the runner empties it
+        enabled: true
+        dir: /data/cache
+        proxy_port: 8089
+      container:
+        docker_host: "-"
+        workdir_parent: shared/workdir
+      host:
+        workdir_parent: /data/act
+      plugins:
+        k8s:
+          address: unix:///plugin/forgejo-runner-k8s.sock
+          options:
+            namespace: forgejo-runner-docker
+            poll_timeout: 10m
+            labels: app.kubernetes.io/name=forgejo-job
+            # For containers without resources, such as "services:"
+            resources: |
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+      runner:
+        capacity: 2
+        labels:
+          - docker:k8s:///config/podspec-docker.yaml
+        timeout: 3h
+        shutdown_timeout: 3m
+    podSpecs:
+      podspec-docker.yaml: |
+        # Root in the job, also in the privileged container, is an
+        # unprivileged user on the node. Never remove this line.
+        hostUsers: false
+        automountServiceAccountToken: false
+        enableServiceLinks: false
+        # One budget for the job and the images that it builds: a user
+        # namespace cannot write cgroups, so "docker run --memory" does nothing
+        resources:
+          requests:
+            cpu: "1"
+            memory: 2Gi
+          limits:
+            cpu: "4"
+            memory: 8Gi
+        initContainers:
+          - name: dind
+            image: docker.io/library/docker:29-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
+            # native sidecar: the job starts after the startup probe passes
+            restartPolicy: Always
+            # dockerd cannot manage cgroups here, so it must run in rootless
+            # mode. The entrypoint makes the TLS certificates as root and then
+            # calls docker-init, which this script replaces to add rootlesskit.
+            command: [sh, -ec]
+            args:
+              - |
+                # The pod cannot open the disks of the node, but Docker passes
+                # them on to privileged containers. The node removes the disks
+                # of finished backups, and then such a container cannot start.
+                find /dev -type b | while read -r disk; do
+                  umount "$disk" && rm "$disk"
+                done
+                chmod -x /usr/local/bin/dind
+                echo root:1:65535 > /etc/subuid
+                echo root:1:65535 > /etc/subgid
+                mkdir -p /run/rootless /shim
+                export XDG_RUNTIME_DIR=/run/rootless
+                cat > /shim/docker-init <<'SH'
+                #!/bin/sh
+                shift
+                # dockerd copies the first docker-init in PATH into --init containers
+                PATH=$(echo "$PATH" | sed "s#/shim:##")
+                export PATH
+                exec rootlesskit --state-dir=/run/rootless/rk --net=slirp4netns --mtu=1500 --disable-host-loopback --port-driver=builtin --copy-up=/etc --copy-up=/run -p 127.0.0.1:2376:2376/tcp \
+                  /usr/local/bin/docker-init -- "$@" --rootless --data-root=/var/lib/docker
+                SH
+                chmod +x /shim/docker-init
+                export PATH="/shim:$PATH"
+                exec dockerd-entrypoint.sh
+            env:
+              - name: DOCKER_TLS_CERTDIR
+                value: /certs
+            securityContext:
+              privileged: true
+              runAsUser: 0
+              runAsGroup: 0
+            volumeMounts:
+              - name: docker-storage
+                mountPath: /var/lib/docker
+              - name: docker-certs
+                mountPath: /certs
+              # The same path as in the job, for "docker run -v"
+              - name: shared
+                mountPath: /shared
+            startupProbe:
+              exec:
+                command:
+                  - docker
+                  - --host=tcp://127.0.0.1:2376
+                  - --tlsverify
+                  - --tlscacert=/certs/client/ca.pem
+                  - --tlscert=/certs/client/cert.pem
+                  - --tlskey=/certs/client/key.pem
+                  - info
+              periodSeconds: 2
+              timeoutSeconds: 5
+              failureThreshold: 60
+        containers:
+          - name: main
+            image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-26.04@sha256:8857b5b1edba1c281f6ca55cc31db0edfa32eb0290fc44173118843cdfc2da04
+            env:
+              - name: DEBIAN_FRONTEND
+                value: noninteractive
+              # tar as root restores owners, and IDs above 65535 do not exist here
+              - name: TAR_OPTIONS
+                value: --no-same-owner
+              - name: DOCKER_HOST
+                value: tcp://127.0.0.1:2376
+              - name: DOCKER_TLS_VERIFY
+                value: "1"
+              - name: DOCKER_CERT_PATH
+                value: /certs/client
+            volumeMounts:
+              - name: docker-certs
+                mountPath: /certs
+                readOnly: true
+        volumes:
+          - name: docker-storage
+            emptyDir:
+              sizeLimit: 30Gi
+          - name: docker-certs
+            emptyDir: {}

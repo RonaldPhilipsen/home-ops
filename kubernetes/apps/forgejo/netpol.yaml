@@ -47,6 +47,18 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    # The runners and their jobs, through git.rphilipsen.nl
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: In
+              values:
+                - forgejo-runner
+                - forgejo-runner-docker
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
     # Git over SSH, from the LAN only. The gateway forwards TCP without Envoy,
     # so these packets keep the client address.
     - fromCIDR:

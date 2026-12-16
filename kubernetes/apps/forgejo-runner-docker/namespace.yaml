@@ -1,0 +1,15 @@
+---
+# Privileged only for the Docker container in the job pods. Those pods have their
+# own user namespace, so root in a job is an unprivileged user on the node.
+# Nothing else belongs in this namespace: the service account of the runner can
+# create pods and run commands in them.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: _
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged

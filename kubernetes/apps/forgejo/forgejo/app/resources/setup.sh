@@ -1,12 +1,20 @@
 #!/bin/sh
-# Runs before Forgejo at each start: writes app.ini, updates the database and
-# adds the Authelia login source.
+# Runs before Forgejo at each start: writes app.ini, updates the database,
+# registers the runners and adds the Authelia login source.
 set -eu
 
 /usr/local/bin/docker-setup.sh
 mkdir -p "$GITEA_CUSTOM/public"
 cp /setup/robots.txt "$GITEA_CUSTOM/public/robots.txt"
 forgejo migrate
+
+# Global runners, with the secrets that the runner pods use. This is safe to
+# repeat. Without a runner only the jobs wait, so git starts anyway.
+for runner in forgejo-runner forgejo-runner-docker; do
+  forgejo forgejo-cli actions register --name "$runner" --keep-labels \
+    --secret-file "/runners/$runner/token" >/dev/null ||
+    echo "warning: $runner not registered"
+done
 
 set -- --name authelia --provider openidConnect \
   --key forgejo --secret "$OIDC_CLIENT_SECRET" \
