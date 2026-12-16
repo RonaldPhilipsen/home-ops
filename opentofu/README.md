@@ -45,9 +45,9 @@ The deployment scripts run on the NAS and keep the previous files. If a service 
 
 ## Registry
 
-Zot is the registry. It listens on 127.0.0.1:5000, and nginx serves it as `https://registry.rphilipsen.nl`. Everyone on the LAN can read `home-ops/**`, because the Git repository is public. Only the publish workflow on GitHub and the administrators can write.
+Zot is the registry. It listens on 127.0.0.1:5000, and nginx serves it as `https://registry.rphilipsen.nl`. Everyone on the LAN can read `home-ops/**`, because the Git repository is public. Only the publish workflows and the administrators can write.
 
-When `kubernetes/` or `opentofu/` changes on `main`, the workflow `publish-manifests.yaml` pushes both directories to `home-ops/manifests` and signs it. Flux refuses artifacts without that signature. It tags the artifact with the commit hash and then with a version, for example `6.3.0`. The registry keeps all versions and the 100 newest commits.
+When `kubernetes/` or `opentofu/` changes on `main`, the workflow `publish-manifests.yaml` pushes both directories to `home-ops/manifests` and signs it. The signature comes from our own key, in the 1Password item `home-ops-manifests-signing`. Flux refuses artifacts without that signature. It tags the artifact with the commit hash and then with a version, for example `6.3.0`. The registry keeps all versions and the 100 newest commits.
 
 semVersie calculates the version from the title of the pull request. `feat!:` raises the major number, `feat:` the minor number, and `fix:` the patch number. For titles such as `chore:`, the workflow raises the patch number. The workflow also sets the Git tag, for example `v6.3.0`. A version never moves to a different commit.
 
@@ -57,7 +57,7 @@ Flux reads the highest version from `manifests.rphilipsen.nl`. This name has the
 
 Zot looks at every version in each copy run. After about 2000 versions, limit the copy to newer ones. First change the pattern in `sync` on both registries. Then change `keepTags` on both, so that they keep all versions in that pattern and the 100 newest others. The other order does not work, because each registry copies the deleted versions back.
 
-The workflow pushes to port 8443 on the NAS and to `registry-push.rphilipsen.nl` in the cluster. The job logs in with a short-lived identity token from GitHub, so there is no password. Zot accepts the token only from `publish-manifests.yaml` on `main`. The Actions runner also executes code from public pull requests, so nginx serves only `home-ops/manifests` on that port. The network policy of the runner blocks all other ports on the NAS and the rest of the LAN. In the cluster, it allows only the same paths of Zot.
+The workflow pushes to port 8443 on the NAS and to `registry-push.rphilipsen.nl` in the cluster. The job logs in with a short-lived identity token from GitHub, so there is no password. Zot accepts the token only from `publish-manifests.yaml` on `main`. It also accepts a token from Forgejo for the same workflow there. Zot starts and operates when GitHub or Forgejo does not answer. The Actions runner also executes code from public pull requests, so nginx serves only `home-ops/manifests` on that port. The network policy of the runner blocks all other ports on the NAS and the rest of the LAN. In the cluster, it allows only the same paths of Zot.
 
 Zot scans container images for known vulnerabilities and shows the results on the web page. It cannot scan the Flux manifests. The vulnerability databases use about 3.5 GB.
 
@@ -183,7 +183,7 @@ Command-line clients cannot use the Authelia login. Create an API key on the web
 
 The `password` field of the `zot` item in the `Kubernetes` vault holds the client secret. Authelia and Zot both use it. OpenTofu does not detect a new secret. If you change a secret, raise `secrets_revision` in `services/main.tf`.
 
-Authelia runs in the cluster. If the cluster is down, use a local `admin` user. Create it on the NAS before you need it, and then restart Zot:
+Authelia runs in the cluster. If the cluster is down, use the local user `admin`. Its password is in the 1Password item `nas-zot-admin` in the vault `Kubernetes-admin`. On a new NAS, create the user with that password and restart Zot. Zot can need more than 30 seconds to start:
 
 ```sh
 sudo htpasswd -B /etc/zot/htpasswd admin
@@ -216,41 +216,23 @@ flux -n tofu-system resume source oci home-ops
 kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=enabled --overwrite
 ```
 
-## Publish when GitHub is down
+## Publish from a workstation
 
-Flux accepts only artifacts that the workflow signed. Turn off this check first:
+Use this when no workflow can publish. The runners are in the cluster, so this is also the way to repair a broken cluster. The script needs the NAS, 1Password and the tools from `.mise.toml`. It does not use the cluster.
 
-```sh
-kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite
-kubectl -n flux-system patch ocirepository flux-system --type=json -p '[{"op":"remove","path":"/spec/verify"}]'
-```
+1. Commit the change on your local `main`. Make sure that your copy has the newest commits and tags that you can get.
+2. Run the script in that checkout:
 
-The source `home-ops` of tofu-controller keeps the check. The controller changes the NAS only after the workflow signs the version.
+    ```sh
+    scripts/publish_rescue.sh
+    ```
 
-Log in to the registry as an administrator, see "Log in to the web page". Commit the change on your local `main`. Select the next version, which must be higher than all others. Then run these commands in a clean checkout of the commit, with the Flux version from `.mise.toml`:
+The script shows the commit and the version, and asks you to continue. It raises the patch number of the last version. It refuses an old commit and a version that exists with other content. It sets the Git tag on your copy and signs the artifact with our key, so the signature check of Flux stays on.
 
-```sh
-version=6.3.1
-commit=$(git rev-parse HEAD)
-repository=oci://registry.rphilipsen.nl/home-ops/manifests
-git tag "v$version"
-tree=$(mktemp -d)
-git archive HEAD kubernetes opentofu | tar -x -C "$tree"
-chmod -R u=rwX,go=rX,g-s "$tree"
-flux push artifact "$repository:$commit" --path="$tree" \
-    --source=https://github.com/RonaldPhilipsen/home-ops.git --revision="main@sha1:$commit" \
-    --annotations="org.opencontainers.image.created=$(git show -s --format=%cI HEAD)"
-flux tag artifact "$repository:$commit" --tag "$version"
-```
+Flux finds the version in a few minutes. If the NAS is off, the script cannot publish.
 
-The Zot in the cluster copies the version. Do not leave out `chmod` or the date, because the workflow must later get the same digest.
-
-When GitHub is available again, push the Git tag first. Then push the same commits, without a squash or a rebase. The workflow finds the tag, and it adds the signature to the version. Then turn the check on again:
-
-```sh
-kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=enabled --overwrite
-```
+When Git is available again, push the commit and the tag, without a squash or a rebase. The script prints the command. If the next workflow runs before you push the tag, it stops, because the version already has other content.
 
 ## Roll back
 
-Revert the commit on `main`. The workflow publishes the old content as a new version. If GitHub is down, revert the commit on your local `main` and follow "Publish when GitHub is down".
+Revert the commit on `main`. The workflow publishes the old content as a new version. If no workflow can run, revert the commit on your local `main` and follow "Publish from a workstation".

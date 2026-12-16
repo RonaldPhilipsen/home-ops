@@ -85,6 +85,21 @@
               ],
               "username": "'github:home-ops'"
             }
+          },
+          {
+            "issuer": "https://git.rphilipsen.nl/api/actions",
+            "audiences": [
+              "registry.rphilipsen.nl"
+            ],
+            "claimMapping": {
+              "validations": [
+                {
+                  "expression": "claims.workflow_ref == 'ronald245/home-ops/.forgejo/workflows/publish-manifests.yaml@refs/heads/main'",
+                  "message": "only the publish workflow on main can log in"
+                }
+              ],
+              "username": "'forgejo:home-ops'"
+            }
           }
         ]
       }
@@ -210,6 +225,7 @@
           "policies": [
             {
               "users": [
+                "forgejo:home-ops",
                 "github:home-ops"
               ],
               "actions": [

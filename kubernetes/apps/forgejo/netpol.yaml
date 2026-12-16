@@ -61,6 +61,15 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    # Zot in the cluster reads the keys of the identity tokens for Actions jobs
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            k8s:app.kubernetes.io/name: zot
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
     # Git over SSH, from the LAN only. The gateway forwards TCP without Envoy,
     # so these packets keep the client address.
     - fromCIDR:
