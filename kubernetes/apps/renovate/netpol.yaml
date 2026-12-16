@@ -73,6 +73,24 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # Forgejo through git.rphilipsen.nl. The address resolves to the external
+    # gateway, and Cilium checks both the gateway and Forgejo behind it.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: forgejo
+            k8s:app.kubernetes.io/name: forgejo
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:app.kubernetes.io/name: external
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # The Renovate repository cache in the Garage S3 bucket
     - toEndpoints:
         - matchLabels:

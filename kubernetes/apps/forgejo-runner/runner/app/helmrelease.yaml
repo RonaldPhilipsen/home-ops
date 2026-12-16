@@ -23,8 +23,8 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
-  # Runs the jobs with "runs-on: ubuntu-latest", "default" or "heavy". Each job is
-  # a pod without root. "heavy" is for Rust and Go builds: the same image, with
+  # Runs the jobs with "runs-on: ubuntu-latest", "ubuntu-26.04", "default" or
+  # "heavy". Each job is a pod without root. "heavy" is for Rust and Go builds: the same image, with
   # more CPU, memory and disk. Workflows install their own toolchain. Jobs that
   # need Docker, "services:" or root use the runner in
   # kubernetes/apps/forgejo-runner-docker.
@@ -82,6 +82,7 @@ spec:
         capacity: 3
         labels:
           - ubuntu-latest:k8s:///config/podspec-default.yaml
+          - ubuntu-26.04:k8s:///config/podspec-default.yaml
           - default:k8s:///config/podspec-default.yaml
           - heavy:k8s:///config/podspec-heavy.yaml
         timeout: 3h
