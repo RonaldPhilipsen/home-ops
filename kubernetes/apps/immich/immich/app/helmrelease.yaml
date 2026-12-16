@@ -72,7 +72,7 @@ spec:
               # One tag for the server and machine-learning images, which the
               # chart picks per component. Renovate reads the server releases.
               # renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
-              tag: v3.4.2
+              tag: v3.4.3
             envFrom:
               - secretRef:
                   name: immich-db-config
