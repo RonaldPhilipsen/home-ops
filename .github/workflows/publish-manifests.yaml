@@ -87,15 +87,13 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      # The registry login and the signature both use the identity of this workflow,
-      # so there is no password and no key to keep
+      # The registry login uses the identity of this workflow, so there is no password
       id-token: write
     env:
       # Zot on the NAS, see opentofu/. The runner can reach only this port there.
       NAS: registry.rphilipsen.nl:8443
       # Zot in the cluster, through the internal gateway, see kubernetes/apps/storage/zot
       CLUSTER: registry-push.rphilipsen.nl
-      REPOSITORY: home-ops/manifests
       VERSION: ${{ needs.tag.outputs.version }}
     steps:
       - name: Checkout
@@ -143,93 +141,12 @@ jobs:
           TOKEN="${token}" jq -n '{auths: {(env.NAS): {registrytoken: env.TOKEN}, (env.CLUSTER): {registrytoken: env.TOKEN}}}' \
             > ~/.docker/config.json
 
-      # The date of the commit gives the same digest on both registries and in a second
-      # run. With different digests under one version, the registries would swap them.
-      - name: Push
-        id: push
-        run: |
-          set -euo pipefail
-          tree=$(mktemp -d)
-          git archive "${GITHUB_SHA}" kubernetes opentofu | tar -x -C "${tree}"
-          # The artifact holds the file modes, and they differ between computers
-          chmod -R u=rwX,go=rX,g-s "${tree}"
-          created=$(git show -s --format=%cI "${GITHUB_SHA}")
-          digest=
-          for registry in ${REGISTRIES}; do
-            pushed=$(flux push artifact "oci://${registry}/${REPOSITORY}:${GITHUB_SHA}" \
-              --path="${tree}" \
-              --source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" \
-              --revision="main@sha1:${GITHUB_SHA}" \
-              --annotations="org.opencontainers.image.created=${created}" \
-              --output=json | jq -er .digest)
-            echo "${registry}: ${pushed}"
-            [[ ${pushed} == "${digest:=${pushed}}" ]] || { echo "::error::The digests differ"; exit 1; }
-          done
-          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
-
-      - name: Make sure that the version is free
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          set -euo pipefail
-          for registry in ${REGISTRIES}; do
-            status=$(curl -sS -o /dev/null -D headers --max-time 30 -w '%{http_code}' \
-              -H "Accept: application/vnd.oci.image.manifest.v1+json" \
-              "https://${registry}/v2/${REPOSITORY}/manifests/${VERSION}")
-            current=$(tr -d '\r' < headers | awk 'tolower($1) == "docker-content-digest:" { print $2 }')
-            case "${status}" in
-              404) ;;
-              200) [[ ${current} == "${DIGEST}" ]] || { echo "::error::${registry} has other content for ${VERSION}"; exit 1; } ;;
-              *) echo "::error::${registry} answers ${status}"; exit 1 ;;
-            esac
-          done
-
-      - name: Sign
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          set -euo pipefail
-          for registry in ${REGISTRIES}; do
-            cosign sign --yes "${registry}/${REPOSITORY}@${DIGEST}"
-          done
-
-      # Flux reads this signature. Each publisher that we trust signs with the same
-      # key, so GitHub and Forgejo can both publish. Flux verifies a key without the
-      # public log, so the signature is not in that log.
-      - name: Sign with the key
+      # GitHub and Forgejo can both publish, because they sign with the same key
+      - name: Publish, sign and tag
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
-          DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           set -euo pipefail
-          for registry in ${REGISTRIES}; do
-            cosign sign --yes --key env://COSIGN_PRIVATE_KEY \
-              --use-signing-config=false --tlog-upload=false \
-              "${registry}/${REPOSITORY}@${DIGEST}"
-          done
-
-      - name: Make sure that the signatures are valid
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          set -euo pipefail
-          for registry in ${REGISTRIES}; do
-            cosign verify "${registry}/${REPOSITORY}@${DIGEST}" \
-              --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
-              --certificate-identity="${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}"
-            cosign verify "${registry}/${REPOSITORY}@${DIGEST}" \
-              --key=kubernetes/components/manifests-signing-key/cosign.pub \
-              --insecure-ignore-tlog
-          done
-
-      # Flux follows the highest version. Set it only after the artifact has a valid
-      # signature on each registry.
-      - name: Tag the version
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          set -euo pipefail
-          for registry in ${REGISTRIES}; do
-            flux tag artifact "oci://${registry}/${REPOSITORY}@${DIGEST}" --tag "${VERSION}"
-          done
+          read -ra registries <<< "${REGISTRIES}"
+          scripts/publish_manifests.sh "${VERSION}" "${registries[@]}"

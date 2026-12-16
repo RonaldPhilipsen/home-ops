@@ -405,5 +405,5 @@ If the cluster still operates, do not delete its volumes. They are then the only
 1. Create a new array and a btrfs file system, and write down the new UUID.
 2. Follow "Restore the NAS" with the new UUID. Create the five directories in `/mnt/storage` before you mount the NFS directories.
 3. Garage on the NAS now has a new ID. Follow "Restore Garage" for the zone `nas` with the address 172.16.20.7, but run the commands in the pod `garage-0`. Use `kubectl -n storage exec garage-0 -c app -- /garage -c /etc/garage/garage.toml` in place of `garage`. Leave out `--allow-missing-data` in step 6.
-4. The registry is empty. Run the workflow `publish-manifests.yaml` on GitHub to fill it.
+4. The registry is empty. Run the workflow `publish-manifests.yaml` on GitHub to fill it. If the workflow cannot run, use "Publish from a workstation" in [opentofu/README.md](opentofu/README.md).
 5. Update the UUIDs in this document.
