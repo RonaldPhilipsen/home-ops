@@ -193,9 +193,9 @@ jobs:
             cosign sign --yes "${registry}/${REPOSITORY}@${DIGEST}"
           done
 
-      # The second signature is for the move to Forgejo, whose identity the public
-      # Sigstore service does not know. Nothing reads it yet. Flux verifies a key
-      # without the public log, so the signature is not in that log.
+      # Flux reads this signature. Each publisher that we trust signs with the same
+      # key, so GitHub and Forgejo can both publish. Flux verifies a key without the
+      # public log, so the signature is not in that log.
       - name: Sign with the key
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}

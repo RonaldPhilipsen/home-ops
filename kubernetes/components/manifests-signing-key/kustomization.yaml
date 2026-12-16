@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# The public key that Flux uses to check the signature of our manifests. A
+# source reads the Secret only in its own namespace, so each namespace with
+# such a source includes this component. The private key is in 1Password.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+secretGenerator:
+  - name: manifests-signing-key
+    files:
+      - cosign.pub
+    options:
+      disableNameSuffixHash: true

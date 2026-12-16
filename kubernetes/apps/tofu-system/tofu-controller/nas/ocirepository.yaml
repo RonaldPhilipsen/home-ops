@@ -13,9 +13,8 @@ spec:
   url: oci://manifests.rphilipsen.nl/home-ops/manifests
   ref:
     semver: ">=6.0.0"
-  # Accept only manifests that the publish workflow on main signed
+  # Accept only manifests with a signature of our key
   verify:
     provider: cosign
-    matchOIDCIdentity:
-      - issuer: ^https://token\.actions\.githubusercontent\.com$
-        subject: ^https://github\.com/RonaldPhilipsen/home-ops/\.github/workflows/publish-manifests\.yaml@refs/heads/main$
+    secretRef:
+      name: manifests-signing-key

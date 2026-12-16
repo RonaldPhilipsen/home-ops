@@ -244,9 +244,23 @@ op document get talsecret --vault Kubernetes --out-file talos/talsecret.yaml
 chmod 600 talos/talsecret.yaml
 ```
 
+### Recreate the key that Flux uses for the manifests
+
+Flux accepts our manifests only with a signature of our key. It reads the public key from the Secret `manifests-signing-key` in the namespace `flux-system`. The manifests contain this Secret, and `scripts/bootstrap-apps.sh` creates it on a new cluster. If the Secret is lost or wrong on a running cluster, the source `flux-system` reports `failed to verify the signature`. Flux cannot repair this, because it cannot read new manifests. Create the Secret by hand, from the root of this repository:
+
+```sh
+kubectl --namespace flux-system create secret generic manifests-signing-key \
+    --from-file=cosign.pub=kubernetes/components/manifests-signing-key/cosign.pub \
+    --dry-run=client --output=yaml \
+    | kubectl apply --server-side --force-conflicts --filename -
+flux reconcile source oci flux-system
+```
+
+The private key is in the 1Password item `home-ops-manifests-signing` in the vault `Kubernetes-admin`.
+
 ### Recreate the 1Password Connect secret
 
-External Secrets reads every other secret from 1Password through 1Password Connect. Connect needs the Secret `onepassword-connect-secret` in the namespace `external-secrets`, and only that Secret is not created by Flux. `scripts/bootstrap-apps.sh` creates it from the 1Password item `1pwconnect` in the vault `Kubernetes-admin`. If the Secret is lost on a running cluster, create it by hand.
+External Secrets reads every other secret from 1Password through 1Password Connect. Connect needs the Secret `onepassword-connect-secret` in the namespace `external-secrets`, and Flux does not create that Secret. `scripts/bootstrap-apps.sh` creates it from the 1Password item `1pwconnect` in the vault `Kubernetes-admin`. If the Secret is lost on a running cluster, create it by hand.
 
 The item has three fields. `credentials` is the `1password-credentials.json` of the Connect server. `token` is the access token for the vault `Kubernetes` only, for the store `onepassword-connect`. `admin_token` is the access token for the vaults `Kubernetes-admin` and `Kubernetes`, for the store `onepassword-connect-admin`.
 

@@ -101,6 +101,30 @@ function apply_onepassword_secret() {
     fi
 }
 
+# Flux checks the signature of its manifests with this key. The manifests also
+# contain the Secret, but Flux cannot read them before the Secret exists.
+function apply_manifests_signing_key() {
+    log debug "Applying the key that signs the manifests"
+
+    local -r namespace="flux-system"
+    local -r name="manifests-signing-key"
+    local -r key_file="${ROOT_DIR}/kubernetes/components/manifests-signing-key/cosign.pub"
+
+    if [[ ! -f "${key_file}" ]]; then
+        log error "File does not exist" "file=${key_file}"
+    fi
+
+    if kubectl --namespace "${namespace}" create secret generic "${name}" \
+        --from-file=cosign.pub="${key_file}" \
+        --dry-run=client --output=yaml \
+        | kubectl apply --server-side --force-conflicts --filename - &>/dev/null;
+    then
+        log info "Secret resource applied successfully" "resource=${name}"
+    else
+        log error "Failed to apply secret resource" "resource=${name}"
+    fi
+}
+
 # CRDs to be applied before the helmfile charts are installed
 function apply_crds() {
     log debug "Applying CRDs"
@@ -172,6 +196,7 @@ function main() {
     wait_for_nodes
     apply_namespaces
     apply_onepassword_secret
+    apply_manifests_signing_key
     apply_crds
     sync_helm_releases
 
