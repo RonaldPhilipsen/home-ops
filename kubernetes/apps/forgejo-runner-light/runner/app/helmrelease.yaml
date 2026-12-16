@@ -1,0 +1,130 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo-runner-light
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 13.3.1
+        digest: sha256:85d7c1e5d0b392424dc79192aa06c91daa88b61eda50147ab0da81b74c698e65
+      url: oci://git.erwanleboucher.dev/eleboucher/charts/forgejo-runner
+  interval: 1h
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  # Runs the small jobs: "runs-on: ubuntu-latest", "ubuntu-26.04" or "default".
+  # They have their own runner, so that they do not wait behind long builds. Each
+  # job is a pod without root. "home-ops-runner" and "semversie-runner" are the
+  # names of the GitHub runners of these repositories, so that their workflows need
+  # no change. Rust and Go builds use the runner in kubernetes/apps/forgejo-runner,
+  # and jobs that need Docker, "services:" or root use the runner in
+  # kubernetes/apps/forgejo-runner-docker.
+  values:
+    fullnameOverride: forgejo-runner-light
+    # The same name in both namespaces, for the network policies
+    nameOverride: forgejo-runner
+    forgejo:
+      url: https://git.rphilipsen.nl
+      existingSecret: runner-secret
+    image:
+      repository: data.forgejo.org/forgejo/runner
+      tag: 13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
+    plugin:
+      image:
+        repository: registry.erwanleboucher.dev/eleboucher/runner-k8s-plugin
+        tag: 13.3.1@sha256:efb3dedcdd60ce99243dd3d560bf1fad2a06bb1f27a689feb9a220b84e3497e2
+      resources:
+        requests:
+          cpu: 5m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    runnerConfig: |
+      log:
+        level: info
+      cache:
+        # In the pod, so a restart of the runner empties it
+        enabled: true
+        dir: /data/cache
+        proxy_port: 8089
+      container:
+        docker_host: "-"
+        workdir_parent: shared/workdir
+      host:
+        workdir_parent: /data/act
+      plugins:
+        k8s:
+          address: unix:///plugin/forgejo-runner-k8s.sock
+          options:
+            namespace: forgejo-runner-light
+            poll_timeout: 10m
+            labels: app.kubernetes.io/name=forgejo-job
+            # For containers without resources, such as "services:"
+            resources: |
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+      runner:
+        capacity: 3
+        labels:
+          - ubuntu-latest:k8s:///config/podspec-default.yaml
+          - ubuntu-26.04:k8s:///config/podspec-default.yaml
+          - default:k8s:///config/podspec-default.yaml
+          - home-ops-runner:k8s:///config/podspec-default.yaml
+          - semversie-runner:k8s:///config/podspec-default.yaml
+        timeout: 3h
+        shutdown_timeout: 3m
+    podSpecs:
+      podspec-default.yaml: |
+        hostUsers: false
+        automountServiceAccountToken: false
+        enableServiceLinks: false
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000 # ubuntu in the image
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: main
+            image: ghcr.io/ronaldphilipsen/forgejo-job:1.0.0@sha256:dacc7efde2f4ad2aa8c509d1ba2d085a6d3f4873b4a9b12194052ec8e2278420
+            env:
+              # The image sets the values of root
+              - name: HOME
+                value: /home/ubuntu
+              - name: USER
+                value: ubuntu
+              - name: PATH
+                value: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              - name: RUNNER_TOOL_CACHE
+                value: /shared/toolcache
+              - name: AGENT_TOOLSDIRECTORY
+                value: /shared/toolcache
+            resources:
+              requests:
+                cpu: 500m
+                memory: 512Mi
+              limits:
+                cpu: "4"
+                memory: 4Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]

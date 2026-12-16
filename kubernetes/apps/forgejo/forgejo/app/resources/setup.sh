@@ -18,6 +18,7 @@ register() {
 }
 register forgejo-runner ""
 register forgejo-runner-docker ""
+register forgejo-runner-light ""
 # Its jobs can reach the Omada controller
 register forgejo-runner-omada ronald245/omada
 

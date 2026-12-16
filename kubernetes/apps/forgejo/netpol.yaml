@@ -55,6 +55,7 @@ spec:
               values:
                 - forgejo-runner
                 - forgejo-runner-docker
+                - forgejo-runner-light
                 - forgejo-runner-omada
                 - renovate
       toPorts:
