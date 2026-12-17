@@ -78,7 +78,8 @@ spec:
               limits:
                 memory: 1Gi
       runner:
-        capacity: 3
+        # One push to a pull request starts 4 lint jobs at the same time
+        capacity: 6
         labels:
           - home-ops-runner:k8s:///config/podspec-default.yaml
         timeout: 3h
