@@ -4,9 +4,10 @@
 
 activate() { sudo -n /usr/bin/systemctl restart zot.service; }
 
-# Flux reads this manifest
+# Flux reads this manifest. Zot reads its storage before it listens, which can
+# take a minute.
 manifest() {
-    http_status --retry 30 --retry-delay 1 --retry-connrefused \
+    http_status --retry 180 --retry-delay 1 --retry-connrefused \
         -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
         http://127.0.0.1:5000/v2/home-ops/manifests/manifests/latest
 }
