@@ -101,13 +101,14 @@ log2ram keeps `/var/log` in memory, because frequent writes wear out the eMMC. I
 
 The limit is 512 MB. If `/var/log` is larger, log2ram does not start at the next boot, and the logs go directly to the eMMC. Compressed copies of old logs are in `/mnt/storage/old-logs`.
 
-logrotate runs each hour. It rotates a log on its normal schedule, or earlier if the log is larger than 50 MB. If `/var/log` is full, logrotate cannot compress the old logs, so it fails until you make space. Empty the largest log with `truncate`, because a deleted file keeps its space while a service has it open:
+logrotate runs each hour. It rotates a log on its normal schedule, or earlier if the log is larger than 50 MB. If `/var/log` is full, logrotate cannot compress the previous log, so it does not rotate. Find the largest log and empty it with `truncate`. Do not delete it, because a deleted file keeps its space while a service has it open:
 
 ```sh
 sudo du -ah /var/log | sort -h | tail
 sudo truncate -s 0 /var/log/syslog
-sudo systemctl start logrotate.service
 ```
+
+logrotate notes a failed log as rotated, so it waits for the next day or week. To rotate the logs of one service immediately, name its file, for example `sudo logrotate -f /etc/logrotate.d/nginx`.
 
 ## Garage
 
