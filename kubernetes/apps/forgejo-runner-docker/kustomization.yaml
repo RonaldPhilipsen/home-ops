@@ -9,4 +9,5 @@ components:
 resources:
   - ./namespace.yaml
   - ./netpol.yaml
+  - ./policy.yaml
   - ./runner/ks.yaml

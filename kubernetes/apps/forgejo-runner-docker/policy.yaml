@@ -1,0 +1,91 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/validatingadmissionpolicy_v1.json
+# This namespace must allow privileged pods, because the job pods run their own
+# Docker. The service account of the runner can create jobs with any pod spec,
+# so without this policy, code in the runner pod can become root on a node.
+#
+# Only the init container "dind" may be privileged, and only in a pod with its
+# own user namespace. The user namespace is what keeps root in that container
+# away from the node. The name and the image only stop mistakes: the command is
+# free, so a privileged container can still attack the kernel of the node.
+#
+# The policy checks pods and not jobs or deployments, because each of those ends
+# in a pod that the API server checks here. A job with a forbidden pod is
+# accepted, but its pod never starts. The reason is in the events of the job.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: forgejo-runner-docker-pods
+spec:
+  # The API server evaluates this policy itself, so there is no webhook that can
+  # be down. Fail only matters for an error in an expression.
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: forgejo-runner-docker
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+      # "kubectl debug" adds a container to a running pod
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["pods/ephemeralcontainers"]
+  variables:
+    - name: dind
+      expression: >-
+        object.spec.?initContainers.orValue([]).filter(c,
+          c.name == 'dind' && c.image.startsWith('docker.io/library/docker:'))
+    # dyn: the three lists have different types
+    - name: others
+      expression: >-
+        dyn(object.spec.containers) +
+        dyn(object.spec.?initContainers.orValue([]).filter(c,
+          !(c.name == 'dind' && c.image.startsWith('docker.io/library/docker:')))) +
+        dyn(object.spec.?ephemeralContainers.orValue([]))
+    - name: all
+      expression: dyn(variables.dind) + variables.others
+  validations:
+    - expression: "!object.spec.?volumes.orValue([]).exists(v, has(v.hostPath))"
+      message: hostPath volumes are not allowed in this namespace
+      reason: Forbidden
+    - expression: >-
+        !object.spec.?hostNetwork.orValue(false) &&
+        !object.spec.?hostPID.orValue(false) &&
+        !object.spec.?hostIPC.orValue(false)
+      message: hostNetwork, hostPID and hostIPC are not allowed in this namespace
+      reason: Forbidden
+    - expression: >-
+        variables.all.all(c,
+          c.?ports.orValue([]).all(p, p.?hostPort.orValue(0) == 0))
+      message: host ports are not allowed in this namespace
+      reason: Forbidden
+    - expression: >-
+        variables.others.all(c, !c.?securityContext.privileged.orValue(false))
+      message: >-
+        only the init container "dind" with an image from docker.io/library/docker
+        may be privileged in this namespace
+      reason: Forbidden
+    - expression: >-
+        !object.spec.?hostUsers.orValue(true) ||
+        variables.dind.all(c, !c.?securityContext.privileged.orValue(false))
+      message: >-
+        a pod with a privileged container must set "hostUsers: false"
+      reason: Forbidden
+    - expression: >-
+        variables.all.all(c,
+          c.?securityContext.capabilities.add.orValue([]).size() == 0)
+      message: added capabilities are not allowed in this namespace
+      reason: Forbidden
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/validatingadmissionpolicybinding_v1.json
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: forgejo-runner-docker-pods
+spec:
+  policyName: forgejo-runner-docker-pods
+  validationActions: ["Deny"]
