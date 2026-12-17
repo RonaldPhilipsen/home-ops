@@ -223,6 +223,16 @@
       groupName: 'Flux Operator',
     },
     {
+      // The server and the machine-learning pod must run the same Immich release
+      description: ['Group the Immich server and machine-learning images'],
+      matchDatasources: ['docker'],
+      matchPackageNames: [
+        'ghcr.io/immich-app/immich-server',
+        'ghcr.io/immich-app/immich-machine-learning',
+      ],
+      groupName: 'Immich',
+    },
+    {
       // The tools in .mise.toml and the versions that they talk to or that CI uses.
       // One branch per tool keeps them on the same version.
       description: ['Group the Flux CLI, the Flux action and the Flux distribution'],
