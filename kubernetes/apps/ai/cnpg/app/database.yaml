@@ -11,7 +11,7 @@ spec:
   extensions:
     # Versions in the extension images: CNPG runs ALTER EXTENSION ... UPDATE.
     - name: vector
-      version: "0.8.7"
+      version: "1.0.0"
     - name: vchord
       version: "1.5.0"
 ---
