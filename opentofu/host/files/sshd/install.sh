@@ -32,7 +32,9 @@ if ! cmp -s sshd.conf "${target}"; then
     rm -f "${target}.previous"
 fi
 
-sshd -T | grep -qx "passwordauthentication no"
+# Not with a pipe: grep -q stops early, and then sshd fails with SIGPIPE
+settings=$(sshd -T)
+grep -qx "passwordauthentication no" <<<"${settings}"
 systemctl is-active --quiet ssh.service
 
 echo "SSH accepts only keys"
