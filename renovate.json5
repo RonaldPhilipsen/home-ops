@@ -252,6 +252,19 @@
       groupName: 'Kubernetes',
     },
     {
+      // Talos rejects a Kubernetes version that its release does not support.
+      // Talos 1.14 supports Kubernetes 1.37 at most. Raise this limit after all
+      // nodes run a Talos release that supports a newer version.
+      description: ['Keep Kubernetes at a version that Talos supports'],
+      matchDatasources: ['docker'],
+      matchPackageNames: [
+        'registry.k8s.io/kube-apiserver',
+        'registry.k8s.io/kube-controller-manager',
+        'ghcr.io/siderolabs/kubelet',
+      ],
+      allowedVersions: '<1.38.0',
+    },
+    {
       // An upgrade must pass through the latest patch of each minor
       description: ['Group talosctl with the Talos version of the cluster and the ISO imager'],
       matchPackageNames: [
