@@ -262,7 +262,7 @@ The private key is in the 1Password item `home-ops-manifests-signing` in the vau
 
 External Secrets reads every other secret from 1Password through 1Password Connect. Connect needs the Secret `onepassword-connect-secret` in the namespace `external-secrets`, and Flux does not create that Secret. `scripts/bootstrap-apps.sh` creates it from the 1Password item `1pwconnect` in the vault `Kubernetes-admin`. If the Secret is lost on a running cluster, create it by hand.
 
-The item has three fields. `credentials` is the `1password-credentials.json` of the Connect server. `token` is the access token for the vault `Kubernetes` only, for the store `onepassword-connect`. `admin_token` is the access token for the vaults `Kubernetes-admin` and `Kubernetes`, for the store `onepassword-connect-admin`.
+The item has three fields. `credentials` is the `1password-credentials.json` of the Connect server. `token` is the access token for the vault `Kubernetes` only, for the store `onepassword-connect`. `admin_token` is the access token for the vaults `Kubernetes-admin` and `Kubernetes`, for the store `onepassword-connect-admin`. Both stores accept only the namespaces in their `spec.conditions` list. A new namespace that reads from 1Password must be added to the list of the right store in `kubernetes/apps/external-secrets/onepassword-connect/app/clustersecretstore.yaml`.
 
 Do not keep a copy of this Secret in a file on disk. 1Password is the only copy.
 
