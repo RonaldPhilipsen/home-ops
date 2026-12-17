@@ -84,11 +84,11 @@ spec:
             endpoint: 0.0.0.0:4317
           http:
             endpoint: 0.0.0.0:4318
-      # Public receiver for senders outside the cluster, such as the
-      # Anthropic API tracing destination (https://otlp.rphilipsen.nl).
-      # Every request needs the bearer token. The external gateway
-      # terminates the public TLS and connects to these ports over TLS
-      # (internal CA).
+      # Receiver for senders outside the cluster, such as the Anthropic
+      # API tracing destination (https://otlp.rphilipsen.nl) and the NAS
+      # (https://otlp-internal.rphilipsen.nl, internal gateway only).
+      # Every request needs the bearer token. The gateways terminate the
+      # TLS and connect to these ports over TLS (internal CA).
       otlp/external:
         protocols:
           grpc:

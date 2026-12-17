@@ -24,6 +24,7 @@ spec:
         token: |
           {{ .anthropic }} anthropic
           {{ .cloudflare }} cloudflare
+          {{ .nas }} nas
   data:
     - secretKey: anthropic
       remoteRef:
@@ -32,6 +33,10 @@ spec:
     - secretKey: cloudflare
       remoteRef:
         key: otlp-external-cloudflare
+        property: password
+    - secretKey: nas
+      remoteRef:
+        key: otlp-external-nas
         property: password
 ---
 # Backend TLS for the public receiver, issued by the internal CA. The

@@ -13,4 +13,5 @@ resources:
   - ./syslog-lb.yaml
   - ./gateway-l4.yaml
   - ./external.yaml
+  - ./internal.yaml
 

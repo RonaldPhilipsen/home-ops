@@ -61,6 +61,20 @@ spec:
       recordType: A
       targets: ["172.16.21.31"]
 ---
+# OTLP endpoint for senders on the LAN, such as the NAS. The route is on the
+# internal gateway only. The NAS asks the public zone, so it needs this record.
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: otlp-internal
+  labels:
+    dns.rphilipsen.nl/public: "true"
+spec:
+  endpoints:
+    - dnsName: "otlp-internal.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.21.31"]
+---
 # LAN names of the NAS itself. Pi-hole knows them without this record. Blocky
 # needs it, because it gets the local names from the cluster.
 apiVersion: externaldns.k8s.io/v1alpha1
