@@ -4,6 +4,9 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: &app seerr
+  # Seerr keeps its settings in /app/config/settings.json on the volume, not in
+  # Git. Password login is off there (main.localLogin is false) and Jellyfin
+  # login is the way in. To change it, POST to /api/v1/settings/main.
 spec:
   chart:
     kind: OCIRepository

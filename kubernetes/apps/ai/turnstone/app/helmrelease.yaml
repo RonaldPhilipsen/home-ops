@@ -267,6 +267,9 @@ spec:
               # lldap_admin members are admins; every other user is a viewer
               TURNSTONE_OIDC_ROLE_CLAIM: &oidc-claim groups
               TURNSTONE_OIDC_ROLE_MAP: &oidc-map lldap_admin:builtin-admin
+              # Login only through Authelia. The password form is refused with
+              # 403. API tokens and the client_credentials sidecar do not use it.
+              TURNSTONE_OIDC_PASSWORD_ENABLED: &oidc-password "false"
               # A node must advertise an address that reaches itself; the
               # default (the pod name) does not resolve.
               POD_IP:
@@ -347,6 +350,7 @@ spec:
               TURNSTONE_OIDC_ALLOW_PRIVATE_NETWORK: *oidc-private
               TURNSTONE_OIDC_ROLE_CLAIM: *oidc-claim
               TURNSTONE_OIDC_ROLE_MAP: *oidc-map
+              TURNSTONE_OIDC_PASSWORD_ENABLED: *oidc-password
               # The console is one endpoint behind its Service, so it
               # registers the Service name for the server to reach it.
               TURNSTONE_CONSOLE_URL: http://turnstone-console.ai.svc:8090
