@@ -19,6 +19,11 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+env:
+  # The tools run through mise. Without this, each call looks for the Python venv of
+  # .mise.toml, which is not installed here, and logs a warning.
+  MISE_NO_ENV: "1"
+
 jobs:
   version:
     name: Version
