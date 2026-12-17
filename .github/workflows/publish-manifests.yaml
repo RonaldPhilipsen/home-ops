@@ -82,6 +82,9 @@ jobs:
     needs: tag
     runs-on: home-ops-runner
     timeout-minutes: 10
+    # The signing key is only in this environment. GitHub asks the owner for an approval
+    # before the job starts, and accepts only main.
+    environment: publish-manifests
     permissions:
       contents: read
       # The registry login uses the identity of this workflow, so there is no password
