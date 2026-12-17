@@ -13,6 +13,8 @@ on:
       - opentofu/**
       - .forgejo/workflows/publish-manifests.yaml
 
+# One run at a time, and a release that started always finishes. Forgejo can cancel all
+# the other runs or none, so the version job skips a run that a waiting run replaces.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -27,6 +29,7 @@ jobs:
     outputs:
       release: ${{ steps.semversie.outputs.release }}
       version: ${{ steps.semversie.outputs.version }}
+      replaced_by: ${{ steps.waiting.outputs.commit }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,13 +37,34 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Each release has all the manifests of its commit. If a newer run on main already
+      # waits, and its commit contains this one, only that run has to publish. Without
+      # a clear answer this run publishes, so a change never waits for a later merge.
+      - name: Look for a newer run
+        id: waiting
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          runs="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs"
+          query="workflow_id=publish-manifests.yaml&ref=${GITHUB_REF}&status=waiting"
+          if ! commit=$(curl -fsS --max-time 30 "${runs}?${query}" | jq -r '.workflow_runs[0].commit_sha // empty') \
+            || ! git fetch --quiet origin "${GITHUB_REF}"; then
+            echo "::warning::Cannot look for a newer run. This run publishes."
+          elif [[ -n ${commit} ]] && git merge-base --is-ancestor "${GITHUB_SHA}" "${commit}"; then
+            echo "::notice::Skipped. The waiting run for ${commit} publishes this change too."
+            echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
+          fi
+
       - name: Calculate the version
         id: semversie
+        if: steps.waiting.outputs.commit == ''
         uses: RonaldPhilipsen/semVersie@d9fb879058f41166c1b18f7974eaed5620dd596b # v2.3.6
 
   tag:
     name: Tag
     needs: version
+    # The publish job needs this job, so it is skipped too
+    if: needs.version.outputs.replaced_by == ''
     runs-on: home-ops-runner
     timeout-minutes: 10
     outputs:

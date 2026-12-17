@@ -51,6 +51,8 @@ When `kubernetes/` or `opentofu/` changes on `main`, the workflow `publish-manif
 
 semVersie calculates the version from the title of the pull request. `feat!:` raises the major number, `feat:` the minor number, and `fix:` the patch number. For titles such as `chore:`, the workflow raises the patch number. The workflow also sets the Git tag, for example `v6.3.0`. A version never moves to a different commit.
 
+Only one run publishes at a time. If a newer run for `main` already waits, a run that starts skips its release, because the newer release contains all its changes. The log of the job `Version` names the newer commit. If the newer run then fails or is cancelled, the cluster stays on the last version. Start the workflow by hand on `main` to publish everything, or wait for the next merge that changes the manifests.
+
 A second Zot runs in the cluster, see `kubernetes/apps/storage/zot`. The workflow pushes to both. If one does not answer, the workflow shows a warning and uses the other one. Each Zot looks for new versions in the other every minute, and it copies them with their signatures.
 
 Flux reads the highest version from `manifests.rphilipsen.nl`. This name has the addresses of both registries, so Flux also works when the NAS is down. The names of the registries are also in the public DNS zone, because Pi-hole runs on the NAS.
