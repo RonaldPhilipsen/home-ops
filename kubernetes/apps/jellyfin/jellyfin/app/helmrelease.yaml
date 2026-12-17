@@ -151,7 +151,17 @@ spec:
                   -e 's|<CertificatePassword */>|<CertificatePassword>'"$KEYSTORE_PASSWORD"'</CertificatePassword>|' \
                   -e 's|<CertificatePassword>[^<]*</CertificatePassword>|<CertificatePassword>'"$KEYSTORE_PASSWORD"'</CertificatePassword>|' \
                   "$f"
+                # Jellyfin accepts X-Forwarded-For only from these addresses:
+                # the nodes and the pod network. Traffic from the internet
+                # passes two pods, the Cloudflare tunnel and the gateway.
+                # Without this list, Jellyfin sees each client as a local one.
+                # The first command gives an empty element the same two lines
+                # that a filled element has.
+                sed -i 's|<KnownProxies */>|<KnownProxies>\n</KnownProxies>|' "$f"
+                sed -i '/<KnownProxies>/,/<\/KnownProxies>/c\
+                  <KnownProxies>\n<string>172.16.20.4</string>\n<string>172.16.20.5</string>\n<string>172.16.20.6</string>\n<string>10.42.0.0/16</string>\n</KnownProxies>' "$f"
                 grep -E 'EnableHttps|CertificatePath|InternalHttpsPort' "$f"
+                grep -A5 '<KnownProxies>' "$f"
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
