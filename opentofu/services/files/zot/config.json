@@ -30,8 +30,8 @@
           ],
           "deleteReferrers": true,
           "deleteUntagged": true,
-          "keepTags": [{ "patterns": [".*"], "pulledWithin": "2160h" }],
-          "keepUntagged": { "pulledWithin": "2160h" }
+          "keepTags": [{ "patterns": [".*"], "pulledWithin": "720h" }],
+          "keepUntagged": { "pulledWithin": "720h" }
         }
       ]
     }
