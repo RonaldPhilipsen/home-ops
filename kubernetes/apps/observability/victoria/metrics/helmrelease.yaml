@@ -111,6 +111,140 @@ spec:
               - op: replace
                 path: /spec/rules/0/backendRefs/0/port
                 value: 18080
+          # The chart has no setting for the rules of the operator. Its
+          # ClusterRole can read all Secrets, change all workloads and give
+          # itself any right (escalate and bind through the wildcard verb).
+          # All operator-managed workloads are in observability, so the write
+          # rights move to the Role below.
+          #
+          # What stays here is list and watch for the informers, which are
+          # cluster-wide. The operator stops when one of them cannot sync.
+          # Nodes, endpoints and the metrics URLs are here because the operator
+          # can only give vmagent the rights that it has itself.
+          - target:
+              group: rbac.authorization.k8s.io
+              kind: ClusterRole
+              name: vm-k8s-stack-victoria-metrics-operator
+            patch: |
+              - op: replace
+                path: /rules
+                value:
+                  - nonResourceURLs: [/metrics, /metrics/resources, /metrics/slis]
+                    verbs: [get]
+                  - apiGroups: [""]
+                    resources:
+                      - endpoints
+                      - namespaces
+                      - nodes
+                      - nodes/metrics
+                      - persistentvolumeclaims
+                      - pods
+                      - serviceaccounts
+                      - services
+                    verbs: [get, list, watch]
+                  - apiGroups: [""]
+                    resources: [events]
+                    verbs: [create, patch]
+                  - apiGroups: [apps]
+                    resources: [daemonsets, deployments, statefulsets]
+                    verbs: [get, list, watch]
+                  - apiGroups: [autoscaling]
+                    resources: [horizontalpodautoscalers]
+                    verbs: [get, list, watch]
+                  - apiGroups: [discovery.k8s.io]
+                    resources: [endpointslices]
+                    verbs: [get, list, watch]
+                  - apiGroups: [networking.k8s.io]
+                    resources: [ingresses, networkpolicies]
+                    verbs: [get, list, watch]
+                  - apiGroups: [policy]
+                    resources: [poddisruptionbudgets]
+                    verbs: [get, list, watch]
+                  - apiGroups: [storage.k8s.io]
+                    resources: [storageclasses]
+                    verbs: [get, list, watch]
+                  - apiGroups: [route.openshift.io, image.openshift.io]
+                    resources: [routers/metrics, registry/metrics]
+                    verbs: [get]
+                  - apiGroups: [monitoring.coreos.com]
+                    resources: ["*"]
+                    verbs: [get, list, watch]
+                  # a wildcard, so that a new kind in a chart update works
+                  - apiGroups: [operator.victoriametrics.com]
+                    resources: ["*"]
+                    verbs: [get, list, watch, create, update, patch, delete]
+                  - apiGroups: [rbac.authorization.k8s.io]
+                    resources: [clusterrolebindings, clusterroles, rolebindings, roles]
+                    verbs: [get, list, watch]
+                  # create has no name limit in RBAC
+                  - apiGroups: [rbac.authorization.k8s.io]
+                    resources: [clusterrolebindings, clusterroles]
+                    verbs: [create]
+                  - apiGroups: [rbac.authorization.k8s.io]
+                    resources: [clusterrolebindings, clusterroles]
+                    resourceNames: ["monitoring:observability:vmagent-vmetrics"]
+                    verbs: [update, patch, delete]
+          # The chart makes this Role for the leader election lease only
+          - target:
+              group: rbac.authorization.k8s.io
+              kind: Role
+              name: vm-k8s-stack-victoria-metrics-operator
+              namespace: observability
+            patch: |
+              - op: add
+                path: /rules/-
+                value:
+                  apiGroups: [""]
+                  resources: [configmaps, persistentvolumeclaims, secrets, serviceaccounts, services]
+                  verbs: [get, list, watch, create, update, patch, delete]
+              - op: add
+                path: /rules/-
+                value:
+                  apiGroups: [""]
+                  resources: [pods]
+                  verbs: [patch, delete]
+              - op: add
+                path: /rules/-
+                value:
+                  apiGroups: [""]
+                  resources: [pods/eviction]
+                  verbs: [create]
+              - op: add
+                path: /rules/-
+                value:
+                  apiGroups: [apps]
+                  resources: [daemonsets, deployments, statefulsets]
+                  verbs: [create, update, patch, delete]
+              - op: add
+                path: /rules/-
+                value:
+                  apiGroups: [apps]
+                  resources: [statefulsets/status]
+                  verbs: [update]
+              - op: add
+                path: /rules/-
+                value:
+                  apiGroups: [autoscaling]
+                  resources: [horizontalpodautoscalers]
+                  verbs: [create, update, patch, delete]
+              - op: add
+                path: /rules/-
+                value:
+                  apiGroups: [networking.k8s.io]
+                  resources: [ingresses, networkpolicies]
+                  verbs: [create, update, patch, delete]
+              - op: add
+                path: /rules/-
+                value:
+                  apiGroups: [policy]
+                  resources: [poddisruptionbudgets]
+                  verbs: [create, update, patch, delete]
+              - op: add
+                path: /rules/-
+                value:
+                  apiGroups: [rbac.authorization.k8s.io]
+                  resources: [rolebindings, roles]
+                  verbs: [create, update, patch, delete]
   values:
     global:
       cluster:
@@ -142,6 +276,59 @@ spec:
       env:
         - name: VM_ENABLESTRICTSECURITY
           value: "true"
+      extraArgs:
+        # This controller watches the Secrets of all namespaces. There are no
+        # VMUser objects. A new one has no effect while this is set.
+        controller.disableReconcileFor: VMUser
+      # The operator copies the Secrets and ConfigMaps that a scrape object
+      # names into the vmagent configuration. Outside observability it can read
+      # only the ones below. Add each new one here before the scrape object:
+      # one refused read stops all updates of the vmagent configuration.
+      extraObjects:
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: Role
+          metadata:
+            name: vm-operator-scrape-auth
+            namespace: default
+          rules:
+            - apiGroups: [""]
+              resources: [secrets]
+              resourceNames: [continuwuity-metrics]
+              verbs: [get]
+            - apiGroups: [""]
+              resources: [configmaps]
+              resourceNames: [internal-ca]
+              verbs: [get]
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: RoleBinding
+          metadata:
+            name: vm-operator-scrape-auth
+            namespace: default
+          roleRef: &scrape-auth-role
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: vm-operator-scrape-auth
+          subjects: &vm-operator
+            - kind: ServiceAccount
+              name: vm-k8s-stack-victoria-metrics-operator
+              namespace: observability
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: Role
+          metadata:
+            name: vm-operator-scrape-auth
+            namespace: storage
+          rules:
+            - apiGroups: [""]
+              resources: [secrets]
+              resourceNames: [garage-secret]
+              verbs: [get]
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: RoleBinding
+          metadata:
+            name: vm-operator-scrape-auth
+            namespace: storage
+          roleRef: *scrape-auth-role
+          subjects: *vm-operator
 
     defaultDashboards:
       enabled: true
