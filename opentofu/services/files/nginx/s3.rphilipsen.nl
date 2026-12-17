@@ -17,7 +17,12 @@ server {
         proxy_pass http://s3_backend;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header Host $http_host;
-        # Disable buffering to a temporary file.
+        # Pass uploads and downloads straight through. nginx would otherwise
+        # write each upload, and so every backup, to a temporary file on the eMMC.
+        client_max_body_size 0;
+        # Without HTTP/1.1, nginx still buffers chunked uploads
+        proxy_http_version 1.1;
+        proxy_request_buffering off;
         proxy_max_temp_file_size 0;
     }
 }
