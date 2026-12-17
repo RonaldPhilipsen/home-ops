@@ -282,7 +282,7 @@ Use this when no workflow can publish. The runners are in the cluster, so this i
 
 The script shows the commit and the version, and asks you to continue. It raises the patch number of the last version. It refuses an old commit and a version that exists with other content. It sets the Git tag on your copy and signs the artifact with our key, so the signature check of Flux stays on.
 
-Flux finds the version in a few minutes. If the NAS is off, the script cannot publish.
+Flux finds the version in a few minutes. Zot in the cluster copies it from the NAS within 15 minutes. Until then, Flux can still see the old version when it asks that registry. If the NAS is off, the script cannot publish.
 
 When Git is available again, push the commit and the tag, without a squash or a rebase. The script prints the command. If the next workflow runs before you push the tag, it stops, because the version already has other content.
 

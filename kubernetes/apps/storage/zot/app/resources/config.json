@@ -261,7 +261,7 @@
             "https://registry.rphilipsen.nl"
           ],
           "onDemand": false,
-          "pollInterval": "1m",
+          "pollInterval": "15m",
           "maxRetries": 1,
           "retryDelay": "5s",
           "content": [
