@@ -66,48 +66,6 @@ spec:
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
-    # Metric scrapes of the pods in the other namespaces, on the ports of the
-    # scrape targets in vmagent
-    - toEndpoints:
-        - matchExpressions:
-            - key: k8s:io.kubernetes.pod.namespace
-              operator: Exists
-      toPorts:
-        - ports:
-            - port: "3370" # LINSTOR controller
-              protocol: TCP
-            - port: "3903" # Garage
-              protocol: TCP
-            - port: "4000" # Blocky
-              protocol: TCP
-            - port: "5000" # Zot
-              protocol: TCP
-            - port: "7979" # external-dns
-              protocol: TCP
-            - port: "8080"
-              protocol: TCP
-            - port: "8081"
-              protocol: TCP
-            - port: "8082" # Immich
-              protocol: TCP
-            - port: "8443" # continuwuity
-              protocol: TCP
-            - port: "8888" # VerneMQ
-              protocol: TCP
-            - port: "9090"
-              protocol: TCP
-            - port: "9153" # CoreDNS
-              protocol: TCP
-            - port: "9187" # CNPG instances
-              protocol: TCP
-            - port: "9402" # cert-manager
-              protocol: TCP
-            - port: "9942" # LINSTOR satellites
-              protocol: TCP
-            - port: "10250" # metrics-server
-              protocol: TCP
-            - port: "10258" # descheduler
-              protocol: TCP
     # Grafana's OIDC calls to auth.rphilipsen.nl. Its LB IP resolves
     # in-cluster to the external gateway, and Cilium checks the traffic
     # against the gateway and against Authelia.
@@ -161,6 +119,85 @@ spec:
       toPorts:
         - ports:
             - port: "3900"
+              protocol: TCP
+
+---
+# Metric scrapes of the pods in the other namespaces, on the ports of the
+# scrape targets. Only vmagent scrapes.
+# Cilium writes one policy map entry for each port and each identity, and
+# every CI job and Trivy scan job has its own identity. The namespaces with
+# these jobs are excluded, because they can fill the map (16384 entries). A
+# full map drops traffic and blocks the start of new pods.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-vmagent-scrape-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vmagent
+      app.kubernetes.io/instance: vmetrics
+  egress:
+    - toEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - arc-home-ops
+                - arc-omada
+                - arc-semversie
+                - forgejo-runner
+                - forgejo-runner-docker
+                - forgejo-runner-home-ops
+                - forgejo-runner-light
+                - forgejo-runner-omada
+                - renovate
+                - trivy-system
+      toPorts:
+        - ports:
+            - port: "3370" # LINSTOR controller
+              protocol: TCP
+            - port: "3903" # Garage
+              protocol: TCP
+            - port: "4000" # Blocky
+              protocol: TCP
+            - port: "5000" # Zot
+              protocol: TCP
+            - port: "7979" # external-dns
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "8081"
+              protocol: TCP
+            - port: "8082" # Immich
+              protocol: TCP
+            - port: "8443" # continuwuity
+              protocol: TCP
+            - port: "8888" # VerneMQ
+              protocol: TCP
+            - port: "9090"
+              protocol: TCP
+            - port: "9153" # CoreDNS
+              protocol: TCP
+            - port: "9187" # CNPG instances
+              protocol: TCP
+            - port: "9402" # cert-manager
+              protocol: TCP
+            - port: "9942" # LINSTOR satellites
+              protocol: TCP
+            - port: "10250" # metrics-server
+              protocol: TCP
+            - port: "10258" # descheduler
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: trivy-system
+            k8s:app.kubernetes.io/name: trivy-operator
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP
 
 ---
