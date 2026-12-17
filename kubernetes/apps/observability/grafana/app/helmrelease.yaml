@@ -14,7 +14,53 @@ spec:
         digest: sha256:ed199fff9f727777762762496c5663047d46fc208889ba568420e3f11e490539
       url: oci://ghcr.io/grafana/helm-charts/grafana-operator
   interval: 1h
+  # The chart gives the same Role in each watched namespace. Outside
+  # observability the operator only reads, and writes only to its own objects.
+  # It still needs list and watch on all of these resources: it starts an
+  # informer for each of them in each watched namespace, and it stops when one
+  # of them cannot sync.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: rbac.authorization.k8s.io
+              kind: Role
+              name: grafana-operator
+              namespace: ai|cert-manager|default|jellyfin-desktop|kube-system|mcp|network|renovate|trivy-system
+            patch: |
+              - op: replace
+                path: /rules
+                value:
+                  - apiGroups: [""]
+                    resources: [configmaps, persistentvolumeclaims, secrets, serviceaccounts, services]
+                    verbs: [get, list, watch]
+                  - apiGroups: [apps]
+                    resources: [deployments]
+                    verbs: [get, list, watch]
+                  - apiGroups: [gateway.networking.k8s.io]
+                    resources: [httproutes]
+                    verbs: [get, list, watch]
+                  - apiGroups: [networking.k8s.io]
+                    resources: [ingresses]
+                    verbs: [get, list, watch]
+                  - apiGroups: [grafana.integreatly.org]
+                    resources: ["*"]
+                    verbs: [get, list, patch, watch]
+                  - apiGroups: [grafana.integreatly.org]
+                    resources: ["*/finalizers"]
+                    verbs: [patch, update]
+                  - apiGroups: [grafana.integreatly.org]
+                    resources: ["*/status"]
+                    verbs: [get, patch, update]
   values:
+    # Roles in the namespaces below instead of a ClusterRole. The operator
+    # ignores Grafana objects in other namespaces, without an error. For a
+    # dashboard in a new namespace, add the namespace here and in the patch
+    # above. Do not put spaces in the list, the operator does not trim them.
+    namespaceScope: true
+    watchNamespaces: ai,cert-manager,default,jellyfin-desktop,kube-system,mcp,network,observability,renovate,trivy-system
+    rbac:
+      useClusterRole: false
     # The chart default has no digest, so the tag could be moved.
     image:
       registry: ghcr.io
