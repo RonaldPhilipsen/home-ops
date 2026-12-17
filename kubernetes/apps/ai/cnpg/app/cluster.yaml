@@ -16,7 +16,7 @@ spec:
   # the C collation, so the change from bookworm does not affect index order.
   # On a major upgrade, change the extension images and serverName in the
   # same commit: the upgrade job mounts the old and the new extension images.
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:e2c68e4775e1972c499bfc4facb44dc9aa4c27da08cac638f47076d81d05be76
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:bd26815770c863bc4b93365fa90a978b7c82003e4795bd371250cecc5de6637b
   primaryUpdateStrategy: unsupervised
   affinity:
     enablePodAntiAffinity: true
