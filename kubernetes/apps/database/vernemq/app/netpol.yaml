@@ -71,3 +71,55 @@ spec:
         - ports:
             - port: "8889"
               protocol: TCP
+---
+# VerneMQ cluster ports: the Erlang port mapper (4369), the VerneMQ cluster
+# listener (44053) and the Erlang distribution (9100-9109, the range that the
+# start script of the image sets). Who reaches these ports and has the Erlang
+# cookie can run code in the broker, so only the VerneMQ pods may connect.
+#
+# The namespace policy allows every port from the database, network and
+# observability namespaces and from the nodes. A deny rule wins over an allow
+# rule, so no rule here may match the VerneMQ pods. The kubelet does not need
+# these ports, its probes use 8888.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vernemq-cluster
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: vernemq
+  ingressDeny:
+    - fromEntities:
+        - host
+        - remote-node
+        - ingress
+        - world
+      toPorts: &clusterPorts
+        - ports:
+            - port: "4369"
+              protocol: TCP
+            - port: "44053"
+              protocol: TCP
+            - port: "9100"
+              endPort: 9109
+              protocol: TCP
+    # Every pod outside the database namespace
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - database
+      toPorts: *clusterPorts
+    # Every pod in the database namespace except the VerneMQ pods
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: database
+          matchExpressions:
+            - key: k8s:app.kubernetes.io/name
+              operator: NotIn
+              values:
+                - vernemq
+      toPorts: *clusterPorts
