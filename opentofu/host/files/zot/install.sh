@@ -12,8 +12,9 @@ cd "$(dirname "$(readlink -f "${0}")")"
 unit=/etc/systemd/system/zot.service
 backup=/var/backups/opentofu-zot.service
 
+# Zot reads its storage before it listens, which can take more than a minute
 answers() {
-    [[ $(curl -sS -o /dev/null -w '%{http_code}' --retry 30 --retry-delay 1 --retry-connrefused \
+    [[ $(curl -sS -o /dev/null -w '%{http_code}' --retry 180 --retry-delay 1 --retry-connrefused \
         http://127.0.0.1:5000/v2/) == 200 ]]
 }
 
