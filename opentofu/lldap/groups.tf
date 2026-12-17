@@ -44,8 +44,12 @@ locals {
   # LLDAP creates these groups itself, so OpenTofu manages only the members.
   # They give rights in LLDAP.
   builtin_groups = {
-    lldap_admin            = ["admin", "authelia_bind", "ronald245"]
+    lldap_admin = ["admin", "ronald245"]
+    # Authelia logs in as authelia_bind. This group can search all users and
+    # groups, and set a new password for everybody who is not in lldap_admin.
+    # So an administrator cannot reset their password in Authelia. They change
+    # it in LLDAP.
     lldap_password_manager = ["authelia_bind"]
-    lldap_strict_readonly  = ["jellyfin_bind"]
+    lldap_strict_readonly  = []
   }
 }
