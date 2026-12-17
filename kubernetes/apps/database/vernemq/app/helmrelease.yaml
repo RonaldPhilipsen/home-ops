@@ -24,7 +24,10 @@ spec:
         # <pod>.<subdomain>.<namespace>.svc DNS names, which only StatefulSet pods
         # with a headless governing service get.
         type: statefulset
-        strategy: RollingUpdate
+        # OnDelete for the change of the cluster cookie: nodes with different
+        # cookies refuse each other, so all pods must restart at the same time.
+        # Go back to RollingUpdate when all pods run with the new cookie.
+        strategy: OnDelete
         replicas: 3
         statefulset:
           serviceName:
@@ -64,6 +67,8 @@ spec:
                 matchLabels:
                   app.kubernetes.io/name: vernemq
         annotations:
+          # vernemq-cluster-secret is not in the list: a rolling restart with a
+          # new cookie splits the cluster until the last pod has it
           secret.reloader.stakater.com/reload: vernemq-secret,vernemq-victron-secret,vernemq-tls,vernemq-internal-tls
 
         containers:
@@ -71,7 +76,34 @@ spec:
             image:
               repository: vernemq/vernemq
               tag: 2.2.1-alpine@sha256:0eca818a96de6583fa5d518209685f414b858fdd9f16c0616b86728bc73491f0
+            # The image starts Erlang with the cookie in /vernemq/etc/vm.args,
+            # which is the public default "vmq". The start script has no setting
+            # for it, and distributed_cookie in vernemq.conf has no effect while
+            # that file has a cookie. So write the cookie into the file first.
+            # The pod does not start without a valid cookie.
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -eu
+                case "$VERNEMQ_CLUSTER_COOKIE" in
+                  "" | *[!A-Za-z0-9]*)
+                    echo "The cluster cookie is empty or has characters other than letters and digits"
+                    exit 1
+                    ;;
+                esac
+                sed -i "s/^-setcookie .*/-setcookie $VERNEMQ_CLUSTER_COOKIE/" /vernemq/etc/vm.args
+                grep -qx -e "-setcookie $VERNEMQ_CLUSTER_COOKIE" /vernemq/etc/vm.args
+                unset VERNEMQ_CLUSTER_COOKIE
+                exec start_vernemq
             env:
+              # Not a DOCKER_VERNEMQ_ name: the start script writes those to
+              # vernemq.conf, and from there to the data volume
+              VERNEMQ_CLUSTER_COOKIE:
+                valueFrom:
+                  secretKeyRef:
+                    name: vernemq-cluster-secret
+                    key: cookie
               MY_POD_NAME:
                 valueFrom:
                   fieldRef:

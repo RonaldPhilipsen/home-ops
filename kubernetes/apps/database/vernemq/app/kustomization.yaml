@@ -7,6 +7,7 @@ resources:
   - ./helmrelease.yaml
   - ./externalsecret.yaml
   - ./externalsecret-victron.yaml
+  - ./externalsecret-cluster.yaml
   - ./gateway-l4.yaml
   - ./netpol.yaml
   - ./certificate.yaml
