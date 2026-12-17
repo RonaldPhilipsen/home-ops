@@ -45,20 +45,20 @@ receivers:
   - name: email
     email_configs:
       - to: k8s@rphilipsen.nl
-        from: "{{ .SMTP_USERNAME }}"
-        smarthost: "{{ .SMTP_HOST }}:{{ .SMTP_PORT }}"
-        auth_username: "{{ .SMTP_USERNAME }}"
-        auth_password: "{{ .SMTP_PASSWORD }}"
+        from: "{{ .ALERTMANAGER_SMTP_USERNAME }}"
+        smarthost: "{{ .ALERTMANAGER_SMTP_HOST }}"
+        auth_username: "{{ .ALERTMANAGER_SMTP_USERNAME }}"
+        auth_password: "{{ .ALERTMANAGER_SMTP_PASSWORD }}"
         require_tls: true
         force_implicit_tls: false
         send_resolved: true
   - name: email-no-resolved
     email_configs:
       - to: k8s@rphilipsen.nl
-        from: "{{ .SMTP_USERNAME }}"
-        smarthost: "{{ .SMTP_HOST }}:{{ .SMTP_PORT }}"
-        auth_username: "{{ .SMTP_USERNAME }}"
-        auth_password: "{{ .SMTP_PASSWORD }}"
+        from: "{{ .ALERTMANAGER_SMTP_USERNAME }}"
+        smarthost: "{{ .ALERTMANAGER_SMTP_HOST }}"
+        auth_username: "{{ .ALERTMANAGER_SMTP_USERNAME }}"
+        auth_password: "{{ .ALERTMANAGER_SMTP_PASSWORD }}"
         require_tls: true
         force_implicit_tls: false
         send_resolved: false
