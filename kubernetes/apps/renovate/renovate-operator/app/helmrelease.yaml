@@ -52,6 +52,10 @@ spec:
     rbac:
       ownNamespaceOnly: true
     policy:
+      # The chart default is off, and then the operator checks no RenovateJob.
+      # A job that fails a check is not scheduled until it is fixed. The
+      # reason is in the Accepted condition of the job.
+      enabled: true
       # The servers that a RenovateJob may use. This replaces the chart default.
       allowedHosts:
         - api.github.com
