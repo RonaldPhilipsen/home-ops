@@ -60,6 +60,12 @@ ntp:
   disable_startup_check: false
   disable_failure: false
 identity_validation:
+  # A user who has a second factor must use it before they can add or remove
+  # one, or change the password. The code from the email alone is not enough. A
+  # user without a second factor needs only the code, so new users can enrol.
+  # If a user loses every second factor, see ../../README.md.
+  elevated_session:
+    require_second_factor: true
   reset_password:
     jwt_secret: "{{ .RESET_PASSWORD_JWT }}"
 # Authelia checks new passwords at a reset. LLDAP has no password policy.
@@ -176,6 +182,15 @@ access_control:
         - "hubble.rphilipsen.nl"
         - "flux-operator.rphilipsen.nl"
         - "renovate.rphilipsen.nl"
+      policy: deny
+    # The web page of LLDAP (security/lldap), the user directory of Authelia. It
+    # also has its own login. Its route uses forward auth at the gateway. Only
+    # administrators get in. If Authelia is down, see ../../README.md.
+    - domain: "ldap.rphilipsen.nl"
+      policy: two_factor
+      subject:
+        - "group:lldap_admin"
+    - domain: "ldap.rphilipsen.nl"
       policy: deny
     - domain: "*.rphilipsen.nl"
       policy: two_factor

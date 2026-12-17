@@ -1,9 +1,18 @@
 # The groups of LLDAP and their members. Users, passwords and email addresses
 # are only in LLDAP.
 
+# The default is for the runner in the cluster. LLDAP cannot serve HTTPS itself,
+# and https://ldap.rphilipsen.nl needs an Authelia login. workstation.sh sets
+# the address of a port-forward.
+variable "lldap_http_url" {
+  description = "The address of the LLDAP API"
+  type        = string
+  default     = "http://lldap.security.svc.cluster.local:17170"
+}
+
 # The password comes from the environment variable LLDAP_PASSWORD
 provider "lldap" {
-  http_url = "https://ldap.rphilipsen.nl"
+  http_url = var.lldap_http_url
   # Required, but the provider uses it only to change passwords
   ldap_url = "ldaps://lldap.security.svc.cluster.local:6360"
   base_dn  = "dc=rphilipsen,dc=nl"

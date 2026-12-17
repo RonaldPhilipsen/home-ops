@@ -33,7 +33,9 @@ case "${directory}" in
         ;;
     lldap)
         LLDAP_PASSWORD=$(admin_read lldap/LLDAP_ADMIN_PASSWORD)
-        export LLDAP_PASSWORD
+        # Needs a port-forward to LLDAP, see "LLDAP groups" in README.md
+        TF_VAR_lldap_http_url=${TF_VAR_lldap_http_url:-http://127.0.0.1:17170}
+        export LLDAP_PASSWORD TF_VAR_lldap_http_url
         ;;
     *)
         echo "unknown directory: ${directory}" >&2

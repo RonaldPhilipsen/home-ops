@@ -29,8 +29,8 @@ spec:
       toPorts: *ldapPorts
 ---
 # The OpenTofu runner that manages the groups (tofu-system/tofu-controller/lldap)
-# calls the API through the internal gateway. Cilium checks the request with
-# the runner's own identity.
+# calls the API at the service in the cluster. It cannot use the gateway,
+# because that route needs an Authelia login.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

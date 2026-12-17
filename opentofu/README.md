@@ -134,6 +134,24 @@ Each run removes members that are not in the file. It does not delete groups tha
 
 Each run adopts the groups that exist. If the state is lost, the next run restores it, so the state has no backup.
 
+The runner calls LLDAP at its service in the cluster, `http://lldap.security.svc.cluster.local:17170`. It cannot use `https://ldap.rphilipsen.nl`, because that page needs an Authelia login. LLDAP has no HTTPS of its own.
+
+Your workstation cannot reach the service directly. Open a port-forward, and keep it open:
+
+```sh
+kubectl -n security port-forward service/lldap 17170:17170
+```
+
+Then run OpenTofu in a second terminal:
+
+```sh
+cd opentofu
+./workstation.sh lldap init
+./workstation.sh lldap plan
+```
+
+The script uses `http://127.0.0.1:17170`. For another address, set `TF_VAR_lldap_http_url`.
+
 ## Secrets and state
 
 The secrets come from 1Password, and they are not in the plan or the state. Prepare your workstation once:
