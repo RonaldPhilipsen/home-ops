@@ -77,7 +77,7 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: garage
-        # Folder in the shared pg-backup bucket. Change it on every major
+        # Folder in the bucket pg-backup-memini. Change it on every major
         # upgrade: pg_upgrade makes a new system ID and restarts at timeline 1.
         serverName: pg-memini-pg19
   bootstrap:

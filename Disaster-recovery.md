@@ -356,6 +356,45 @@ CloudNativePG, the Postgres operator, makes backups in Garage.
 
 To see the state, run `kubectl get clusters.postgresql.cnpg.io -A`.
 
+#### Find the correct bucket
+
+Each cluster has its own bucket and its own key: `pg-backup-memini`, `pg-backup-postgres` and `pg-backup-immich`. The clusters move to them one at a time. Before its move, a cluster wrote to the shared bucket `pg-backup`. The `destinationPath` of its `ObjectStore` shows the bucket that it uses now. The folder in the bucket is the `serverName` of the cluster.
+
+| Time to restore | Bucket |
+| --- | --- |
+| Before the move | `pg-backup` |
+| After the first backup in the new bucket | The bucket of the cluster |
+| Between these two | Not possible from one bucket: the backup is in `pg-backup` and the later WAL files (the log of all changes) are in the new bucket |
+
+For a time in the gap, first copy the later files from `<serverName>/wals` in the new bucket to the same folder in `pg-backup`. Nobody tested this. The daily dumps of kopiur do not use Garage, so they are a second source.
+
+After a move, the plugin deletes the `Backup` resources of the old bucket from Kubernetes. The files stay. To see them, list `s3://pg-backup/<serverName>/base/`.
+
+To restore from `pg-backup`:
+
+1. Make sure that an `ObjectStore` for `s3://pg-backup` is in the namespace of the cluster. In the namespace `database`, this is `garage`. In the namespace `ai`, add one with a different name, and a secret with the old key. The old key is in the fields `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` of the 1Password item `cloudnative-pg`.
+2. Set the `bootstrap` of the cluster to `recovery`. In `externalClusters`, set `barmanObjectName` to that `ObjectStore` and `serverName` to the old folder.
+3. In `plugins`, keep the new `ObjectStore`, but set `serverName` to a folder that does not exist yet, for example `pg-memini-pg19-restored`. The restored cluster starts a new timeline, and its WAL files can have the same names as files that are already in the bucket.
+4. Let Flux create the cluster. After the restore, make a backup immediately:
+
+    ```sh
+    kubectl cnpg backup pg-memini -n ai --method plugin --plugin-name barman-cloud.cloudnative-pg.io
+    ```
+
+#### Remove the old bucket
+
+The retention of 17 days applies only to the bucket that a cluster uses now. Nothing removes files from `pg-backup` after the moves. Remove it by hand when all these conditions are true:
+
+- All three clusters moved more than 17 days ago.
+- Each new bucket has daily backups, and a test restore from a new bucket was good.
+
+1. Remove the `ObjectStore` `garage` and the `ExternalSecret` `cloudnative-pg` from `kubernetes/apps/database/cloudnative-pg/cluster` and `kubernetes/apps/immich/immich/db` in one pull request. Make sure that no cluster uses them.
+2. Delete all objects in `pg-backup` with an S3 client and the old key.
+3. On the NAS, run `garage bucket delete --yes pg-backup` and `garage key delete --yes barman`.
+4. In the 1Password item `cloudnative-pg`, delete only the fields that start with `AWS_`.
+
+Do not wait 17 days to delete the 1Password item `cloudnative-pg-backup`. It is in the vault `Kubernetes`, so every namespace can read the old key from it. Delete it when `pg-memini` has a good backup in its new bucket. The item `cloudnative-pg` has the same key and is in the vault `Kubernetes-admin`.
+
 ### Restore the volumes
 
 kopiur, the backup operator, makes a backup of the application volumes each hour. It writes them to the NAS with NFS, so it does not need Garage. The password is in 1Password, and the cluster gets it from there.
