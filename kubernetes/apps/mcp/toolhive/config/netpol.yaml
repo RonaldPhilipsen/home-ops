@@ -1,7 +1,8 @@
 ---
 # The vMCP (ai-mcp), on top of the default deny of the namespace
 # (kubernetes/apps/mcp/netpol.yaml). It is the only way in to the MCP
-# backends: users and Turnstone log in here, and the backends trust it.
+# backends for users: they log in here, and the backends trust it. Turnstone
+# has its own vMCP (toolhive/turnstone).
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -32,18 +33,6 @@ spec:
       toPorts:
         - ports:
             - port: "4483"
-              protocol: TCP
-    # Turnstone (namespace ai): MCP calls on 4483, and its token requests
-    # with its X.509 SVID on the TLS listener of the OAuth server (8443)
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: ai
-            k8s:app.kubernetes.io/name: turnstone
-      toPorts:
-        - ports:
-            - port: "4483"
-              protocol: TCP
-            - port: "8443"
               protocol: TCP
   egress:
     # The vMCP reads its config, the MCP resources and their secrets through

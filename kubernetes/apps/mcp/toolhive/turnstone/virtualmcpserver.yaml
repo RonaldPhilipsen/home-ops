@@ -1,0 +1,101 @@
+---
+# The vMCP of the Turnstone agent, with read-only tools. ai-mcp keeps all tools
+# for the users. Two vMCPs are needed because ToolHive cannot give two clients
+# of one vMCP different tools while the optimizer is on.
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: VirtualMCPServer
+metadata:
+  name: turnstone-mcp
+spec:
+  groupRef:
+    name: turnstone-tools
+  config:
+    aggregation:
+      # Tool names start with the name of the backend. With priority, as in
+      # ai-mcp, a name that two backends use (query) disappears for both.
+      conflictResolution: prefix
+      # A backend without an entry below shows no tools
+      defaultToolVisibility: deny
+      tools:
+        - workload: turnstone-victoriametrics
+        - workload: turnstone-victorialogs
+        - workload: turnstone-victoriatraces
+        - workload: turnstone-grafana
+        - workload: turnstone-flux-operator-mcp
+        - workload: turnstone-github
+        # Only the tools that read memories
+        - workload: turnstone-memini
+          filter:
+            - memory_briefing
+            - memory_get
+            - memory_history
+            - memory_list
+            - memory_recall
+    # The agent sees find_tool and call_tool only. With all tools in its list,
+    # Turnstone would also hide the tools of its sandbox behind a search. The
+    # values are the same as in ai-mcp (toolhive/config/virtualmcpserver.yaml).
+    optimizer:
+      embeddingProvider: openai
+      embeddingService: http://memini-embed.ai.svc:8000/v1
+      embeddingModel: qwen3-embedding-0.6b
+      embeddingServiceTimeout: 600s
+  telemetryConfigRef:
+    name: shared-otel
+    serviceName: vmcp-turnstone
+  # Its own OAuth server, for Turnstone only. There is no user login. The
+  # Turnstone pods present their X.509 SVID on the TLS listener (port 8443) and
+  # get a token with client_credentials. A token lives at most as long as the
+  # SVID that requested it, and a JWT-SVID lives 5 minutes, so the X.509 method
+  # is used.
+  authServerConfig:
+    issuer: https://vmcp-turnstone-mcp.mcp.svc.cluster.local:8443
+    tlsListener:
+      certificateSecretRef:
+        name: turnstone-mcp-authserver-tls
+        key: tls.crt
+      privateKeySecretRef:
+        name: turnstone-mcp-authserver-tls
+        key: tls.key
+    spiffeTrustDomains:
+      - name: cluster
+        trustDomain: spiffe.rphilipsen.nl
+        methods:
+          - spiffe_x509
+        # The SPIRE bundle, which the SPIRE server publishes into this
+        # namespace itself (kubernetes/apps/mcp/spire-bundle-publisher.yaml)
+        bundleSource:
+          type: file
+          file:
+            configMapName: spire-bundle
+            configMapKey: bundle.spiffe
+    inboundGrants:
+      spiffeClientAuth:
+        - clientId: turnstone
+          trustDomainRef: cluster
+          # Turnstone stays in namespace ai
+          principalPattern: spiffe://spiffe.rphilipsen.nl/ns/ai/sa/turnstone
+          methods:
+            - spiffe_x509
+          grantTypes:
+            - client_credentials
+          scopes:
+            - openid
+          resources:
+            - &resource https://vmcp-turnstone-mcp.mcp.svc.cluster.local:8443/mcp
+    signingKeySecretRefs:
+      - name: turnstone-mcp-authserver-signing
+        key: tls.key
+    hmacSecretRefs:
+      - name: turnstone-mcp-authserver-hmac
+        key: hmac
+  incomingAuth:
+    type: oidc
+    oidcConfigRef:
+      name: turnstone-mcp
+      # The OAuth server sets aud to resourceUrl, so both must be the same. It
+      # is a name only: the MCP calls go to port 4483.
+      audience: *resource
+      resourceUrl: *resource
+  outgoingAuth:
+    source: discovered

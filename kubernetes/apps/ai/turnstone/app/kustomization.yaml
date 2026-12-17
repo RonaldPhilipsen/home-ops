@@ -8,3 +8,10 @@ resources:
   - ./pvc.yaml
   - ./netpol.yaml
   - ./helmrelease.yaml
+  - ./sandbox.yaml
+configMapGenerator:
+  - name: turnstone-sandbox
+    files:
+      - ./resources/sandbox.py
+generatorOptions:
+  disableNameSuffixHash: true

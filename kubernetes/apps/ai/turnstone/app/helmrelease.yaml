@@ -1,8 +1,9 @@
 ---
 # Turnstone (turnstonelabs/turnstone): the agent UI that replaced Hermes.
 # Two Deployments from one image: the server (a node, which runs the agent
-# sessions and their tools) and the console (dashboard, admin panel and
-# routing proxy; it serves the server's UI under /node/<id>/). State is in
+# sessions) and the console (dashboard, admin panel and routing proxy; it
+# serves the server's UI under /node/<id>/). The shell and file tools of the
+# agent run in a third Deployment without secrets (sandbox.yaml). State is in
 # database turnstone on pg-memini, through db-bridge with a SPIFFE SVID.
 # Login: Authelia, native OIDC. The console serves plain HTTP only, so the
 # gateway hop is HTTP.
@@ -64,7 +65,9 @@ spec:
                             - key: ca.crt
                               path: ca.crt
                       # ToolHive access token, written by mcp-token, read by
-                      # the app through secret://file
+                      # the app through secret://file. It is below /etc
+                      # because the judge model of Turnstone can read files in
+                      # this container, but not below /etc and /proc.
                       - name: mcp-token
                         emptyDir:
                           medium: Memory
@@ -93,12 +96,12 @@ spec:
                             mountPath: /internal-ca
                             readOnly: true
                           - name: mcp-token
-                            mountPath: /run/mcp-token
+                            mountPath: /etc/mcp-token
                     containers:
                       - name: app
                         volumeMounts:
                           - name: mcp-token
-                            mountPath: /run/mcp-token
+                            mountPath: /etc/mcp-token
                             readOnly: true
   values:
     controllers:
@@ -109,6 +112,18 @@ spec:
         type: deployment
         # single writer on a RWO volume
         strategy: Recreate
+        # on the same node as the sandbox, which mounts the same volume (see
+        # sandbox.yaml)
+        pod:
+          labels:
+            turnstone-workspace: "true"
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      turnstone-workspace: "true"
         initContainers:
           # SPIFFE-aware Postgres bridge: spiffe-helper fetches and rotates
           # the SVID (CN=turnstone); the bridge serves the app on loopback and
@@ -162,11 +177,11 @@ spec:
               readOnlyRootFilesystem: true
               capabilities:
                 drop: ["ALL"]
-          # Access token for the ToolHive vMCP (ai-mcp), which requires a
-          # login. It presents the pod's X.509 SVID (from db-bridge, in
+          # Access token for the ToolHive vMCP (turnstone-mcp), which requires
+          # a login. It presents the pod's X.509 SVID (from db-bridge, in
           # /spiffe) on the vMCP's TLS listener, gets a token with
           # client_credentials, and writes "Bearer <token>" to
-          # /run/mcp-token/toolhive. config.toml sends that file as the
+          # /etc/mcp-token/toolhive. config.toml sends that file as the
           # Authorization header (secret://file). A token lives at most as
           # long as the SVID, so it is renewed at half its lifetime. No
           # startup probe: Turnstone must start when the vMCP is down; it
@@ -184,12 +199,12 @@ spec:
               - |
                 import json, os, ssl, time, urllib.error, urllib.parse, urllib.request
 
-                URL = "https://vmcp-ai-mcp.mcp.svc.cluster.local:8443/oauth/token"
-                OUT = "/run/mcp-token/toolhive"
+                URL = "https://vmcp-turnstone-mcp.mcp.svc.cluster.local:8443/oauth/token"
+                OUT = "/etc/mcp-token/toolhive"
                 FORM = urllib.parse.urlencode({
                     "grant_type": "client_credentials",
                     "client_id": "turnstone",
-                    "resource": "https://toolhive.rphilipsen.nl/mcp",
+                    "resource": "https://vmcp-turnstone-mcp.mcp.svc.cluster.local:8443/mcp",
                     "scope": "openid",
                 }).encode()
 
@@ -226,6 +241,46 @@ spec:
                 memory: 32Mi
               limits:
                 memory: 96Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+          # The built-in tools that the server loads. Turnstone runs its shell
+          # and file tools in the app container, which holds the secrets, so
+          # they must not exist there: Turnstone refuses a call to a tool that
+          # it did not load. The agent uses the sandbox (sandbox.yaml) instead.
+          # This is a list of allowed tools, so a new tool in an update stays
+          # off until somebody adds it here. Before adding one, check that it
+          # cannot run a command or read a file. The pod does not start when
+          # Turnstone looks for its tools in another directory.
+          tools:
+            image: *image
+            command:
+              - python3
+              - -c
+              - |
+                import shutil
+                from turnstone.core import tools
+
+                ALLOWED = """
+                  memory notify read_resource recall skills task_agent
+                  use_prompt web_fetch web_search
+                  cancel_workstream close_all_children close_workstream
+                  delete_workstream inspect_workstream list_nodes
+                  list_workstreams send_to_workstream spawn_batch
+                  spawn_workstream tasks wait_for_workstream
+                """
+                if str(tools._TOOLS_DIR) != "/app/turnstone/tools":
+                    raise SystemExit(f"unexpected directory {tools._TOOLS_DIR}")
+                for name in ALLOWED.split():
+                    shutil.copy(tools._TOOLS_DIR / f"{name}.json", "/tools")
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -304,9 +359,8 @@ spec:
                   periodSeconds: 10
                   timeoutSeconds: 3
                   failureThreshold: 3
-            # The agent's shell and file tools run here and write under
-            # /data, /tmp and the home directory, so the root filesystem
-            # stays writable.
+            # Turnstone writes under /data, /tmp and the home directory, so
+            # the root filesystem stays writable.
             securityContext: &app-security
               allowPrivilegeEscalation: false
               capabilities:
@@ -453,6 +507,16 @@ spec:
             app:
               - path: /etc/turnstone
                 readOnly: true
+      tools:
+        type: emptyDir
+        advancedMounts:
+          server:
+            tools:
+              - path: /tools
+            app:
+              - path: /app/turnstone/tools
+                readOnly: true
+      # The files of the agent, for the Files pane. The sandbox writes them.
       workspace:
         existingClaim: turnstone-workspace
         advancedMounts:

@@ -4,7 +4,14 @@ kind: CiliumNetworkPolicy
 metadata:
   name: allow-gateway-and-local-ingress
 spec:
-  endpointSelector: {}
+  # Every pod except the sandbox of Turnstone, which runs commands of an agent.
+  # It has only its own, narrow policy (turnstone/app/netpol.yaml).
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - turnstone-sandbox
   ingress:
     - fromEntities:
         - host
@@ -114,8 +121,8 @@ spec:
     - toEntities:
         - kube-apiserver
 ---
-# The ToolHive vMCP (namespace mcp) calls memini as an MCP backend and
-# memini-embed for the embeddings of its tool optimizer.
+# The ToolHive vMCPs (namespace mcp) call memini as an MCP backend and
+# memini-embed for the embeddings of their tool optimizer.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -134,6 +141,10 @@ spec:
             k8s:io.kubernetes.pod.namespace: mcp
             k8s:app.kubernetes.io/name: virtualmcpserver
             k8s:app.kubernetes.io/instance: ai-mcp
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: mcp
+            k8s:app.kubernetes.io/name: virtualmcpserver
+            k8s:app.kubernetes.io/instance: turnstone-mcp
       toPorts:
         - ports:
             # memini MCP endpoint

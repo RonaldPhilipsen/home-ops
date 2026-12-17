@@ -1,0 +1,90 @@
+---
+# An MCP server can be in one group only. These entries point to the MCP
+# servers that the group ai-tools already runs, so there are no extra pods.
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServerEntry
+metadata:
+  name: turnstone-victoriametrics
+spec:
+  groupRef:
+    name: turnstone-tools
+  # Its backend is a proxy that allows only the query paths
+  remoteUrl: http://mcp-victoriametrics-proxy.mcp.svc:8080/mcp
+  transport: streamable-http
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServerEntry
+metadata:
+  name: turnstone-victorialogs
+spec:
+  groupRef:
+    name: turnstone-tools
+  # Its backend is a proxy that allows only the query paths
+  remoteUrl: http://mcp-victorialogs-proxy.mcp.svc:8080/mcp
+  transport: streamable-http
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServerEntry
+metadata:
+  name: turnstone-victoriatraces
+spec:
+  groupRef:
+    name: turnstone-tools
+  # Its backend is a proxy that allows only the query paths
+  remoteUrl: http://mcp-victoriatraces-proxy.mcp.svc:8080/mcp
+  transport: streamable-http
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServerEntry
+metadata:
+  name: turnstone-grafana
+spec:
+  groupRef:
+    name: turnstone-tools
+  # The server runs with --disable-write
+  remoteUrl: http://mcp-grafana-proxy.mcp.svc:8080/mcp
+  transport: streamable-http
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServerEntry
+metadata:
+  name: turnstone-flux-operator-mcp
+spec:
+  groupRef:
+    name: turnstone-tools
+  # The server runs read-only, with a read-only ClusterRole
+  remoteUrl: http://flux-operator-mcp.mcp.svc:9090/mcp
+  transport: streamable-http
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServerEntry
+metadata:
+  name: turnstone-memini
+spec:
+  groupRef:
+    name: turnstone-tools
+  # Has write tools. The filter in virtualmcpserver.yaml hides them.
+  remoteUrl: http://memini.ai.svc:8080/mcp
+  transport: streamable-http
+  externalAuthConfigRef:
+    name: memini-auth
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServerEntry
+metadata:
+  name: turnstone-github
+spec:
+  groupRef:
+    name: turnstone-tools
+  # GitHub offers only its read tools on this path
+  remoteUrl: https://api.githubcopilot.com/mcp/readonly
+  transport: streamable-http
+  externalAuthConfigRef:
+    name: github-auth

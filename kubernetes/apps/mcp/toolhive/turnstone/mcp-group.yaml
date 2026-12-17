@@ -1,0 +1,12 @@
+---
+# The MCP backends that the Turnstone agent may use. Everything in this group
+# must be read-only: the agent reads text from outside, which can tell it to
+# change things. Home Assistant and Omada can change devices, so they are only
+# in the group ai-tools.
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpgroup_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPGroup
+metadata:
+  name: turnstone-tools
+spec:
+  description: Read-only MCP backends of the vMCP turnstone-mcp

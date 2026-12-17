@@ -32,14 +32,15 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
-    # The ToolHive vMCP in namespace mcp: MCP calls (4483) and the token
+    # The ToolHive vMCP of Turnstone in namespace mcp, which has read-only
+    # tools. Never ai-mcp, which has all tools. MCP calls (4483) and the token
     # requests of the mcp-token sidecar on the OAuth server's TLS listener
     # (8443)
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: mcp
             k8s:app.kubernetes.io/name: virtualmcpserver
-            k8s:app.kubernetes.io/instance: ai-mcp
+            k8s:app.kubernetes.io/instance: turnstone-mcp
       toPorts:
         - ports:
             - port: "4483"
@@ -48,6 +49,59 @@ spec:
               protocol: TCP
     - toFQDNs:
         - matchName: auth.rphilipsen.nl
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+# The sandbox with the shell and file tools of the agent (sandbox.yaml). The
+# namespace policy does not select it, so these are all its rules. It may reach
+# the internet on HTTPS (git, PyPI, web pages) and nothing in the cluster or on
+# the LAN: not the database, the console, memini or the Kubernetes API.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: turnstone-sandbox
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: turnstone-sandbox
+  ingress:
+    # The server and the console, which both connect to their MCP servers.
+    # The MCP server has no login, so nothing else may call it.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: turnstone
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    # kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
       toPorts:
         - ports:
             - port: "443"

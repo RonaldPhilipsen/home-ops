@@ -1,0 +1,83 @@
+---
+# Keys of the OAuth server of turnstone-mcp. They are not the keys of ai-mcp,
+# so a token of Turnstone is never valid there. The values are generated
+# in-cluster once. The generator toolhive is in toolhive/config/auth.yaml.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: turnstone-mcp-authserver-hmac
+spec:
+  refreshInterval: "0"
+  target:
+    name: turnstone-mcp-authserver-hmac
+    template:
+      engineVersion: v2
+      data:
+        hmac: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: toolhive
+---
+# Signing key (ECDSA P-256, PKCS#8, which ToolHive accepts). Only tls.key is
+# used. rotationPolicy Never keeps the key when cert-manager renews the
+# certificate, so issued tokens stay valid.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: turnstone-mcp-authserver-signing
+spec:
+  secretName: turnstone-mcp-authserver-signing
+  commonName: turnstone-mcp-authserver-signing
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    encoding: PKCS8
+    rotationPolicy: Never
+  issuerRef:
+    kind: ClusterIssuer
+    name: internal-selfsigned
+---
+# Serving certificate of the OAuth server's TLS listener (port 8443), where
+# Turnstone authenticates with its X.509 SVID. Issued by the internal CA,
+# which Turnstone trusts through ConfigMap internal-ca. The listener reloads a
+# renewed certificate without a restart.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: turnstone-mcp-authserver-tls
+spec:
+  secretName: turnstone-mcp-authserver-tls
+  dnsNames:
+    - vmcp-turnstone-mcp.mcp.svc.cluster.local
+    - vmcp-turnstone-mcp.mcp.svc
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
+---
+# The vMCP checks incoming tokens against its own OAuth server. It takes the
+# keys from memory. jwksUrl only stops it from looking them up at the issuer.
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpoidcconfig_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPOIDCConfig
+metadata:
+  name: turnstone-mcp
+spec:
+  type: inline
+  inline:
+    issuer: https://vmcp-turnstone-mcp.mcp.svc.cluster.local:8443
+    jwksUrl: https://vmcp-turnstone-mcp.mcp.svc.cluster.local:8443/.well-known/jwks.json
+    jwksAllowPrivateIP: true

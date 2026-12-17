@@ -1,0 +1,153 @@
+---
+# The vMCP of Turnstone, on top of the default deny of the namespace
+# (kubernetes/apps/mcp/netpol.yaml). It reaches only the read-only backends,
+# not Omada and not Home Assistant.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: turnstone-mcp
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: virtualmcpserver
+      app.kubernetes.io/instance: turnstone-mcp
+  ingress:
+    # Turnstone (namespace ai): MCP calls on 4483, and its token requests with
+    # its X.509 SVID on the TLS listener of the OAuth server (8443)
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ai
+            k8s:app.kubernetes.io/name: turnstone
+      toPorts:
+        - ports:
+            - port: "4483"
+              protocol: TCP
+            - port: "8443"
+              protocol: TCP
+    # kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "4483"
+              protocol: TCP
+  egress:
+    # The vMCP reads its config, the MCP resources and their secrets through
+    # the Kubernetes API
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: mcpserver
+          matchExpressions:
+            - key: app.kubernetes.io/instance
+              operator: In
+              values:
+                - grafana
+                - victorialogs
+                - victoriametrics
+                - victoriatraces
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: flux-operator-mcp
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ai
+            k8s:app.kubernetes.io/name: memini
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # Embeddings for the optimizer
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ai
+            k8s:app.kubernetes.io/name: memini-embed
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    # Traces and metrics to the OTel gateway collector (MCPTelemetryConfig
+    # shared-otel)
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/instance: observability.gateway
+      toPorts:
+        - ports:
+            - port: "4318"
+              protocol: TCP
+    # GitHub (api.githubcopilot.com)
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+# The backends have no login of their own. These rules let turnstone-mcp in,
+# next to the rules for ai-mcp (toolhive/config/netpol.yaml).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: turnstone-mcp-proxies
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: mcpserver
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - grafana
+          - victorialogs
+          - victoriametrics
+          - victoriatraces
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: virtualmcpserver
+            app.kubernetes.io/instance: turnstone-mcp
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: turnstone-mcp-flux-operator
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: flux-operator-mcp
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: virtualmcpserver
+            app.kubernetes.io/instance: turnstone-mcp
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP

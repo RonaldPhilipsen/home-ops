@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: toolhive-turnstone
+  namespace: mcp
+spec:
+  targetNamespace: mcp
+  dependsOn:
+    # memini-auth, the telemetry configuration and the operator
+    - name: toolhive-config
+      namespace: mcp
+    # github-auth
+    - name: toolhive-github
+      namespace: mcp
+  path: ./kubernetes/apps/mcp/toolhive/turnstone
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  wait: true
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m

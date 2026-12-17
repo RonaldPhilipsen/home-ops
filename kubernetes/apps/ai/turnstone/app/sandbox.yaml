@@ -1,0 +1,122 @@
+---
+# The shell and file tools of the Turnstone agent, as an MCP server
+# (resources/sandbox.py). Turnstone runs its own shell and file tools in the
+# server container, next to its API key, login secrets and database. A text
+# that the agent reads could make it send them out. So the server does not
+# load those tools (init container tools in helmrelease.yaml), and the agent
+# uses these instead.
+# This pod must never get a secret, a service account token, the SPIFFE socket
+# or a route to the cluster. It is a separate release, so it does not carry the
+# label app.kubernetes.io/name=turnstone, which gives the SPIFFE identity and
+# the network access of Turnstone.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: turnstone-sandbox
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 5
+  values:
+    controllers:
+      turnstone-sandbox:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        type: deployment
+        strategy: Recreate
+        containers:
+          app:
+            # The Turnstone image has the MCP library and the command line
+            # tools that the agent had before (git, ripgrep, node, uv)
+            image:
+              repository: ghcr.io/turnstonelabs/turnstone
+              tag: 1.9.5@sha256:30dedede7128dac26afb598e60f577da76ee38788cff3773f0e3e8104051121e
+            command:
+              - tini
+              - --
+              - python3
+              - /opt/sandbox/sandbox.py
+            workingDir: /workspace
+            env:
+              TZ: Europe/Amsterdam
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket: &health
+                    port: &port 8000
+                  periodSeconds: 10
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket: *health
+                  initialDelaySeconds: 15
+                  periodSeconds: 20
+            # The agent installs packages and writes to /tmp and its home
+            # directory, so the root filesystem stays writable
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 2Gi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The workspace volume can be attached to one node only, so this pod and
+      # the server pod must run on the same node. Both have this label and this
+      # rule. The first pod that starts matches its own label, so it can start
+      # on any node.
+      labels:
+        turnstone-workspace: "true"
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  turnstone-workspace: "true"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      app:
+        controller: turnstone-sandbox
+        ports:
+          http:
+            port: *port
+    persistence:
+      script:
+        type: configMap
+        name: turnstone-sandbox
+        globalMounts:
+          - path: /opt/sandbox
+            readOnly: true
+      workspace:
+        existingClaim: turnstone-workspace
+        globalMounts:
+          - path: /workspace

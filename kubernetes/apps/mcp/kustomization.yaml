@@ -19,6 +19,7 @@ resources:
   - ./toolhive/omada/ks.yaml
   - ./toolhive/ha-mcp/secret/ks.yaml
   - ./toolhive/ha-mcp/config/ks.yaml
+  - ./toolhive/turnstone/ks.yaml
   - ./toolhive/victoriametrics/ks.yaml
   - ./toolhive/victorialogs/ks.yaml
   - ./toolhive/victoriatraces/ks.yaml

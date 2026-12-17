@@ -1,6 +1,7 @@
 ---
-# The agent's working files (/workspace in the server pod). Scratch data: no
-# backup. All other Turnstone state is in the turnstone database on pg-memini.
+# The agent's working files (/workspace in the sandbox and the server pod).
+# Scratch data: no backup. All other Turnstone state is in the turnstone
+# database on pg-memini.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
