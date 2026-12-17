@@ -33,6 +33,14 @@ spec:
         - ports:
             - port: "6443"
               protocol: TCP
+    # The control plane VIP. Cilium does not count it as kube-apiserver. talosctl
+    # uses it when it drains a node itself.
+    - toCIDR:
+        - 172.16.20.20/32
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
     # The Talos API of every node
     - toEntities:
         - host

@@ -44,9 +44,6 @@ spec:
         enabled: true
       prometheusRule:
         enabled: true
-        # The TupprUpgradeBlocked alert also fires for a suspended plan. The
-        # plan for k8s-neo-beta starts suspended, so wait a week, not 30m.
-        blockedDuration: 168h
     resources:
       requests:
         cpu: 10m

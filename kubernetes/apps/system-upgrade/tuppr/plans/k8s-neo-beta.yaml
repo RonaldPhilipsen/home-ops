@@ -3,15 +3,12 @@
 # in the installer address of the node, so the node keeps its extensions. Apply
 # other Talos changes with talstomize.
 #
-# The plan is suspended. To start it, remove the suspend annotation in a pull
-# request. The node then drains and reboots. Without the annotation, the merge
-# of a new version below also drains and reboots the node.
+# The merge of a new version below drains and reboots the node. To hold the plan,
+# add the annotation tuppr.home-operations.com/suspend: "true".
 apiVersion: tuppr.home-operations.com/v1alpha1
 kind: TalosUpgrade
 metadata:
   name: k8s-neo-beta
-  annotations:
-    tuppr.home-operations.com/suspend: "true"
 spec:
   talos:
     # Keep this the same as talosVersion in talos/talstomize.yaml.
