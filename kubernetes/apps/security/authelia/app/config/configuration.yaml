@@ -266,13 +266,17 @@ identity_providers:
         - revocation
         - introspection
       allowed_origins_from_client_redirect_uris: true
+    # Authelia has only a hash of each client secret (../externalsecret.yaml). The
+    # app has the secret itself.
     clients:
       - client_id: "{{ .GRAFANA_OAUTH_CLIENT_ID }}"
         client_name: Grafana
-        client_secret: "{{ .GRAFANA_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .GRAFANA_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
         authorization_policy: lldap_admin_only
         pre_configured_consent_duration: 1y
+        require_pkce: true
+        pkce_challenge_method: "S256"
         scopes:
           - "openid"
           - "profile"
@@ -284,7 +288,7 @@ identity_providers:
         userinfo_signed_response_alg: none
       - client_id: "{{ .HASS_OAUTH_CLIENT_ID }}"
         client_name: "Home Assistant"
-        client_secret: "{{ .HASS_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .HASS_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
         require_pkce: true
         pkce_challenge_method: "S256"
@@ -299,7 +303,7 @@ identity_providers:
         token_endpoint_auth_method: "client_secret_post"
       - client_id: "{{ .IMMICH_OAUTH_CLIENT_ID }}"
         client_name: "Immich"
-        client_secret: "{{ .IMMICH_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .IMMICH_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
         require_pkce: true
         pkce_challenge_method: "S256"
@@ -323,10 +327,12 @@ identity_providers:
       # lldap_admin group (OAUTH2_ADDITIONAL_CLAIMS).
       - client_id: pgadmin
         client_name: pgAdmin
-        client_secret: "{{ .PGADMIN_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .PGADMIN_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
         authorization_policy: two_factor
         pre_configured_consent_duration: 1y
+        require_pkce: true
+        pkce_challenge_method: "S256"
         scopes:
           - "openid"
           - "profile"
@@ -340,7 +346,7 @@ identity_providers:
       # token only, so this client needs the default claims policy.
       - client_id: continuwuity
         client_name: Matrix
-        client_secret: "{{ .CONTINUWUITY_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .CONTINUWUITY_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
         authorization_policy: two_factor
         pre_configured_consent_duration: 1y
@@ -361,8 +367,10 @@ identity_providers:
         token_endpoint_auth_method: client_secret_basic
       - client_id: "{{ .TREK_OAUTH_CLIENT_ID }}"
         client_name: "TREK"
-        client_secret: "{{ .TREK_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .TREK_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
+        require_pkce: true
+        pkce_challenge_method: "S256"
         authorization_policy: "two_factor"
         redirect_uris:
           - "https://trek.rphilipsen.nl/api/auth/oidc/callback"
@@ -377,7 +385,7 @@ identity_providers:
       # its roles, so this client needs the default claims policy.
       - client_id: turnstone
         client_name: Turnstone
-        client_secret: "{{ .TURNSTONE_OIDC_CLIENT_SECRET }}"
+        client_secret: "{{ .TURNSTONE_OIDC_CLIENT_SECRET_HASH }}"
         public: false
         authorization_policy: two_factor
         pre_configured_consent_duration: 1y
@@ -402,11 +410,13 @@ identity_providers:
       # Assistant, the network and Flux, so only lldap_admin may log in.
       - client_id: toolhive
         client_name: ToolHive
-        client_secret: "{{ .TOOLHIVE_OIDC_CLIENT_SECRET }}"
+        client_secret: "{{ .TOOLHIVE_OIDC_CLIENT_SECRET_HASH }}"
         public: false
         authorization_policy: lldap_admin_only
         pre_configured_consent_duration: 1y
         claims_policy: default
+        require_pkce: true
+        pkce_challenge_method: "S256"
         scopes:
           - "openid"
           - "offline_access"
@@ -425,7 +435,7 @@ identity_providers:
       # verified email or sub from the userinfo endpoint.
       - client_id: sonarr
         client_name: Sonarr
-        client_secret: "{{ .SONARR_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .SONARR_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
         authorization_policy: two_factor
         pre_configured_consent_duration: 1y
@@ -446,7 +456,7 @@ identity_providers:
       # verified email or sub from the userinfo endpoint.
       - client_id: radarr
         client_name: Radarr
-        client_secret: "{{ .RADARR_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .RADARR_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
         authorization_policy: two_factor
         pre_configured_consent_duration: 1y
@@ -467,7 +477,7 @@ identity_providers:
       # of forgejo_admin are its administrators.
       - client_id: forgejo
         client_name: Forgejo
-        client_secret: "{{ .FORGEJO_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .FORGEJO_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
         authorization_policy: forgejo
         pre_configured_consent_duration: 1y
@@ -490,7 +500,7 @@ identity_providers:
       # when it has a client secret.
       - client_id: zot
         client_name: Zot
-        client_secret: "{{ .ZOT_OAUTH_CLIENT_SECRET }}"
+        client_secret: "{{ .ZOT_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
         authorization_policy: two_factor
         pre_configured_consent_duration: 1y
@@ -506,24 +516,3 @@ identity_providers:
         grant_types:
           - "authorization_code"
         token_endpoint_auth_method: client_secret_basic
-      # - client_id: "{{ .JELLYFIN_OAUTH_CLIENT_ID }}"
-      #   client_name: Jellyfin
-      #   client_secret: "{{ .JELLYFIN_OAUTH_CLIENT_SECRET }}"
-      #   public: false
-      #   authorization_policy: 'two_factor'
-      #   require_pkce: true
-      #   pkce_challenge_method: 'S256'
-      #   pre_configured_consent_duration: 1y
-      #   scopes:
-      #     - 'openid'
-      #     - 'profile'
-      #     - 'groups'
-      #   response_types:
-      #     - 'code'
-      #   grant_types:
-      #     - 'authorization_code'
-      #   redirect_uris:
-      #     - "https://jellyfin.rphilipsen.nl/sso/OID/redirect/authelia"
-      #   access_token_signed_response_alg: 'none'
-      #   userinfo_signed_response_alg: 'none'
-      #   token_endpoint_auth_method: 'client_secret_post'

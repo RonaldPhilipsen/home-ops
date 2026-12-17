@@ -2,27 +2,33 @@
 
 ## Populate Secrets for a New App
 
-Use the following script to generate and store OAuth2 secrets for a new application:
+Each app has its own 1Password item, `<app>-oidc`, in the vault `Kubernetes`. The app reads the client ID and the secret from it. Authelia reads the client ID and the hash of the secret.
+
+Use the following script to make the secrets and the item for a new app:
 
 ```fish
 # Set the application name
 set APP AUTOBRR_TEST
+set AUTHELIA podman run --rm docker.io/authelia/authelia:latest authelia
 
 # Generate a client ID
-set CLIENT_ID (podman run --rm docker.io/authelia/authelia:latest authelia crypto rand --length 72 --charset rfc3986 | awk '{print $3}')
+set CLIENT_ID ($AUTHELIA crypto rand --length 72 --charset rfc3986 | string replace 'Random Value: ' '')
 
-# Generate client secret and hash
-set CLIENT_SECRET_OUTPUT (podman run docker.io/authelia/authelia:latest authelia crypto hash generate argon2 --random --random.length 64 --random.charset alphanumeric)
+# Generate the client secret and its hash
+set OUTPUT ($AUTHELIA crypto hash generate pbkdf2 --random --random.length 64 --random.charset alphanumeric)
+set CLIENT_SECRET (string replace -f 'Random Password: ' '' $OUTPUT)
+set CLIENT_SECRET_HASH (string replace -f 'Digest: ' '' $OUTPUT)
 
-# Extract CLIENT_SECRET and CLIENT_SECRET_HASH
-set CLIENT_SECRET (echo $CLIENT_SECRET_OUTPUT | grep "Random Password" | cut -d ' ' -f 3)
-set CLIENT_SECRET_HASH (echo $CLIENT_SECRET_OUTPUT | awk -F'Digest: ' '/Digest/ {print $2}' | xargs)
-
-# Store credentials in 1Password
-op item edit authelia "$APP"_OAUTH_CLIENT_ID="$CLIENT_ID"
-op item edit authelia "$APP"_OAUTH_CLIENT_SECRET="$CLIENT_SECRET"
-op item edit authelia "$APP"_OAUTH_CLIENT_SECRET_HASH="$CLIENT_SECRET_HASH"
+# Store the credentials in 1Password
+op item create --vault Kubernetes --category 'Secure Note' --title (string lower $APP)-oidc \
+    "$APP"_OAUTH_CLIENT_ID[password]="$CLIENT_ID" \
+    "$APP"_OAUTH_CLIENT_SECRET[password]="$CLIENT_SECRET" \
+    "$APP"_OAUTH_CLIENT_SECRET_HASH[password]="$CLIENT_SECRET_HASH"
 ```
+
+Then add the item to `app/externalsecret.yaml`, and the client to `app/config/configuration.yaml` with the hash as `client_secret`.
+
+Some apps have a client secret that External Secrets generates in the cluster. For those, `app/client-hashes.yaml` makes the hash. If such an app gets a new secret, delete the Secret `authelia-client-hashes`, and External Secrets makes new hashes.
 
 ## A User Lost Every Second Factor
 

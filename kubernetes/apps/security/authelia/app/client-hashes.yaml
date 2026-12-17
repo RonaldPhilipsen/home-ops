@@ -1,0 +1,125 @@
+---
+# The hashes of the OIDC client secrets that are generated in the cluster, next
+# to their apps. Authelia needs only a hash, so authelia-config never holds the
+# secrets. The hashes of the other clients are in 1Password.
+#
+# bcrypt gives a new hash at each render, and a new hash restarts Authelia. So
+# External Secrets renders this Secret only after this manifest changes. If an
+# app gets a new client secret, delete the Secret authelia-client-hashes.
+# External Secrets then makes it again from the new values.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: authelia-client-hashes
+spec:
+  refreshPolicy: OnChange
+  refreshInterval: "0"
+  target:
+    name: authelia-client-hashes
+    template:
+      engineVersion: v2
+      data:
+        CONTINUWUITY_OAUTH_CLIENT_SECRET_HASH: "{{ .CONTINUWUITY_OAUTH_CLIENT_SECRET | bcrypt }}"
+        FORGEJO_OAUTH_CLIENT_SECRET_HASH: "{{ .FORGEJO_OAUTH_CLIENT_SECRET | bcrypt }}"
+        PGADMIN_OAUTH_CLIENT_SECRET_HASH: "{{ .PGADMIN_OAUTH_CLIENT_SECRET | bcrypt }}"
+        RADARR_OAUTH_CLIENT_SECRET_HASH: "{{ .RADARR_OAUTH_CLIENT_SECRET | bcrypt }}"
+        SONARR_OAUTH_CLIENT_SECRET_HASH: "{{ .SONARR_OAUTH_CLIENT_SECRET | bcrypt }}"
+        TOOLHIVE_OIDC_CLIENT_SECRET_HASH: "{{ .TOOLHIVE_OIDC_CLIENT_SECRET | bcrypt }}"
+        TURNSTONE_OIDC_CLIENT_SECRET_HASH: "{{ .TURNSTONE_OIDC_CLIENT_SECRET | bcrypt }}"
+  dataFrom:
+    # PGADMIN_OAUTH_CLIENT_SECRET, generated next to pgAdmin in database
+    - extract:
+        key: pgadmin-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: pgadmin-database
+    # CONTINUWUITY_OAUTH_CLIENT_SECRET, generated next to continuwuity in default
+    - extract:
+        key: continuwuity-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: continuwuity-default
+    # TURNSTONE_OIDC_CLIENT_SECRET, generated next to turnstone in ai
+    - extract:
+        key: turnstone-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: turnstone-ai
+    # TOOLHIVE_OIDC_CLIENT_SECRET, generated next to the ToolHive vMCP in mcp
+    - extract:
+        key: toolhive-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: toolhive-mcp
+    # SONARR_OAUTH_CLIENT_SECRET, generated next to sonarr in media
+    - extract:
+        key: sonarr-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: sonarr-media
+    # RADARR_OAUTH_CLIENT_SECRET, generated next to radarr in media
+    - extract:
+        key: radarr-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: radarr-media
+    # FORGEJO_OAUTH_CLIENT_SECRET, generated next to Forgejo in forgejo
+    - extract:
+        key: forgejo-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: forgejo-forgejo
+---
+# Reads the hashes above for the authelia-config template. The service account
+# authelia-secret-reader is in pgadmin-secretstore.yaml.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/secretstore_v1.json
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: authelia-security
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: security
+      server:
+        url: https://kubernetes.default.svc
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          key: ca.crt
+      auth:
+        serviceAccount:
+          name: authelia-secret-reader
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/role.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: authelia-client-hashes-reader
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["authelia-client-hashes"]
+    verbs: ["get"]
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/rolebinding.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: authelia-client-hashes-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: authelia-client-hashes-reader
+subjects:
+  - kind: ServiceAccount
+    name: authelia-secret-reader
+    namespace: security
