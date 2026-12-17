@@ -67,6 +67,17 @@ module "garage" {
   depends_on = [module.zot]
 }
 
+# Moves the query database of Pi-hole to the RAID, so it does not wear out the eMMC
+module "pihole" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/pihole"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.garage]
+}
+
 # After the services, because it restarts them
 module "log2ram" {
   source = "./service"
@@ -75,7 +86,7 @@ module "log2ram" {
   files         = "${path.module}/files/log2ram"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.garage]
+  depends_on = [module.pihole]
 }
 
 # Last, because a mistake here stops the SSH login of the other modules

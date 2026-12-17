@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, and fo
 
 | Directory | Content | Access |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the SSH server | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
@@ -132,6 +132,8 @@ Pi-hole downloads a new list at the next weekly update. To use it immediately, r
 The provider writes its own default for each DNS setting that `pihole_config_dns` does not name. For this reason, the resource names all settings. The same applies to `pihole_config_webserver`.
 
 The web server of Pi-hole listens on `127.0.0.1:81` only. nginx serves it at `https://pihole.rphilipsen.nl` with the Let's Encrypt certificate. A change to the port, domain or threads restarts pihole-FTL, so DNS on the NAS stops for a few seconds.
+
+The query database `pihole-FTL.db` is in `/mnt/storage/pihole`, because Pi-hole writes it all the time and the eMMC wears out. `host` moves it there and makes Pi-hole start after the RAID is mounted. If the RAID is not mounted, Pi-hole does not start, so DNS on the NAS stops.
 
 `services` holds the versions of Pi-hole. If an installed version is older, the script runs `pihole -up`. This command always installs the newest release, and there is no way back.
 
