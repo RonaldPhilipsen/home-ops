@@ -145,7 +145,7 @@
       }
     }
   },
-  "log": { "level": "info" },
+  "log": { "level": "warn" },
   "extensions": {
     "search": {
       "enable": true,
