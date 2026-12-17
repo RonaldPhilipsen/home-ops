@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, and fo
 
 | Directory | Content | Access |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the SSH server | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
@@ -169,6 +169,8 @@ The secrets come from 1Password, and they are not in the plan or the state. Prep
 
 1. In the 1Password app, open Settings > Developer. Turn on "Integrate with 1Password SDKs" and "Integrate with 1Password CLI".
 2. Set `OP_ACCOUNT` to the ID of your account. In fish, run `set -Ux OP_ACCOUNT (op account list --format json | jq -r '.[0].account_uuid')`.
+
+The SSH server of the NAS accepts only keys. `ronald245` can log in only from the management VLAN (192.168.99.0/24), and `tofu` only from the cluster nodes. To add a node or a network, change `host/files/sshd/sshd.conf`. If you cannot log in, use a keyboard and a screen on the NAS.
 
 `host` reads your sudo password from the `password` field of the login item `nas` in the `Personal` vault. Do not put it in the `Kubernetes` vault, because the cluster can read that vault. The SSH key of `tofu` is the item `nas-tofu` in the `Kubernetes` vault.
 

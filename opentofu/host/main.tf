@@ -67,7 +67,7 @@ module "garage" {
   depends_on = [module.zot]
 }
 
-# Last, because it restarts services that the other modules install
+# After the services, because it restarts them
 module "log2ram" {
   source = "./service"
 
@@ -76,6 +76,17 @@ module "log2ram" {
   sudo_password = ephemeral.onepassword_item.nas.password
 
   depends_on = [module.garage]
+}
+
+# Last, because a mistake here stops the SSH login of the other modules
+module "sshd" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/sshd"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.log2ram]
 }
 
 moved {

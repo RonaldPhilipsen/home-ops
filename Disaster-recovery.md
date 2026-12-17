@@ -60,7 +60,7 @@ The NAS gets its address from DHCP. The address must be 172.16.20.7, because the
 2. In the Omada controller, reserve 172.16.20.7 in the K8s network for that hardware address.
 3. Restart the NAS.
 4. On your workstation, remove the old host key with `ssh-keygen -R 172.16.20.7`.
-5. Install your SSH key with `ssh-copy-id 172.16.20.7`.
+5. Install your SSH key with `ssh-copy-id 172.16.20.7`. The OpenTofu configuration `host` turns off the password login later. Your workstation must then be in the management VLAN.
 
 ### Mount the data disks
 
