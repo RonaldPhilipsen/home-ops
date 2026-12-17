@@ -14,34 +14,6 @@ spec:
         digest: sha256:39bccad9f654270316d2ec8368d1c8625c61048527e622b289afe408310672ae
       url: oci://ghcr.io/stacklok/toolhive/toolhive-operator
   interval: 30m
-  # The release moved here from namespace ai. Helm deletes the old release's
-  # ClusterRole and ClusterRoleBinding when Flux removes it, and the chart
-  # names them the same in every namespace. With other names here, the
-  # removal of the old release cannot delete the RBAC of this one.
-  postRenderers:
-    - kustomize:
-        patches:
-          - target:
-              group: rbac.authorization.k8s.io
-              version: v1
-              kind: ClusterRole
-              name: toolhive-operator-manager-role
-            patch: |
-              - op: replace
-                path: /metadata/name
-                value: mcp-toolhive-operator-manager-role
-          - target:
-              group: rbac.authorization.k8s.io
-              version: v1
-              kind: ClusterRoleBinding
-              name: toolhive-operator-manager-rolebinding
-            patch: |
-              - op: replace
-                path: /metadata/name
-                value: mcp-toolhive-operator-manager-rolebinding
-              - op: replace
-                path: /roleRef/name
-                value: mcp-toolhive-operator-manager-role
   values:
     operator:
       # The chart default has no digest, so the tags could be moved. The
@@ -51,6 +23,18 @@ spec:
       toolhiveRunnerImage: ghcr.io/stacklok/toolhive/proxyrunner:v0.80.0@sha256:243ab538f39f8a6e783fcbdecba81115ccca10733e49ee6985de1aa43ba4fda4
       vmcpImage: ghcr.io/stacklok/toolhive/vmcp:v0.80.0@sha256:f8876fd29969152fc892e6c236e641675372345f6a7eb4feb1bb8daeaa307afa
       replicaCount: 1
+      # All ToolHive resources are in this namespace. With this scope the
+      # operator gets a RoleBinding here and no rights in other namespaces.
+      rbac:
+        scope: namespace
+        allowedNamespaces:
+          - mcp
+      features:
+        # The migrator works on CRDs, which are cluster-scoped. The chart does
+        # not render when it is on together with the namespace scope. Before an
+        # upgrade that removes an old CRD version, check the storedVersions in
+        # the status of the ToolHive CRDs.
+        storageVersionMigrator: false
       resources:
         requests:
           cpu: 50m
