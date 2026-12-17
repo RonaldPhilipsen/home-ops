@@ -11,14 +11,17 @@ portSelector:
 ingress:
   - subnet: 172.16.20.0/23 # nodes
 ---
-# Client and peer ports of etcd. The API server uses loopback, which the
-# firewall never filters. Add each new control plane node here.
+# Client and peer ports of etcd, and the HTTP client port 2383 (health and
+# gRPC gateway). The API server uses loopback, which the firewall never
+# filters. Nothing outside the control plane nodes needs 2383. Add each new
+# control plane node here.
 apiVersion: v1alpha1
 kind: NetworkRuleConfig
 name: etcd-ingress
 portSelector:
   ports:
     - 2379-2380
+    - 2383
   protocol: tcp
 ingress:
   - subnet: 172.16.20.6/32 # k8s-neo-alpha

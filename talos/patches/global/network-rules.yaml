@@ -69,3 +69,21 @@ portSelector:
 ingress:
   - subnet: 172.16.20.0/23 # nodes
   - subnet: 10.42.0.0/16 # pods
+---
+# Health ports of host network pods: the CSI node plugin of LINSTOR (9808 for
+# the liveness probe, 9809 for the registrar) and the SPIRE agent (9982).
+# Only the kubelet on the same node probes them, through the node address,
+# which uses loopback and is never filtered. No host on the LAN or the Mgmt
+# VLAN needs them, and nothing scrapes them.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: host-health-ingress
+portSelector:
+  ports:
+    - 9808
+    - 9809
+    - 9982
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23 # nodes
+  - subnet: 10.42.0.0/16 # pods
