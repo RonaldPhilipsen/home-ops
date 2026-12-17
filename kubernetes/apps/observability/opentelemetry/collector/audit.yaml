@@ -79,6 +79,40 @@ spec:
               parse_from: attributes.stageTimestamp
               layout_type: gotime
               layout: "2006-01-02T15:04:05.999999999Z07:00"
+          # An exec request has its command in the query string of the URL.
+          # Mask the argument values. The URL is in the body and in
+          # attributes.requestURI, so each rule runs on both. The conditions
+          # read the body only, so a line that is not valid JSON is masked too.
+          # The API server writes "&" as "\u0026" in the JSON body. Change it
+          # back first, so that "&" ends an argument in both places.
+          - type: regex_replace
+            if: &is_exec 'body contains "/exec" and body contains "command="'
+            field: body
+            regex: '\\u0026'
+            replace_with: '&'
+          # CI jobs: mask every argument
+          - type: regex_replace
+            if: &is_ci_exec 'body matches "/namespaces/(arc-|[^/\"]*forgejo-runner)[^/\"]*/pods/[^/\"]+/exec[?]"'
+            field: body
+            regex: 'command=(?:[^&"\\]|\\.)*'
+            replace_with: 'command=***'
+          - type: regex_replace
+            if: *is_ci_exec
+            field: attributes.requestURI
+            regex: 'command=[^&]*'
+            replace_with: 'command=***'
+          # All other pods: keep the command, but mask each argument from its
+          # first "=" (also %3D and %253D). "$$1" is the first regex group.
+          - type: regex_replace
+            if: *is_exec
+            field: body
+            regex: '(command=(?:[^&"\\=]|\\.)*?(?:=|%(?:25)*3[Dd]))(?:[^&"\\]|\\.)*'
+            replace_with: '$$1***'
+          - type: regex_replace
+            if: *is_exec
+            field: attributes.requestURI
+            regex: '(command=[^&=]*?(?:=|%(?:25)*3[Dd]))[^&]*'
+            replace_with: '$$1***'
           # The full event stays in the body (_msg in VictoriaLogs). Do not
           # also expand the object bodies into separate fields.
           - type: remove
