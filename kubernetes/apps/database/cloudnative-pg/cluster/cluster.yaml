@@ -34,22 +34,6 @@ spec:
     serverCASecret: postgres-server-tls
     clientCASecret: postgres-client-ca
     replicationTLSSecret: postgres-replication-tls
-  env:
-    - name: AWS_ACCESS_KEY_ID
-      valueFrom:
-        secretKeyRef:
-          name: cloudnative-pg-secret
-          key: AWS_ACCESS_KEY_ID
-    - name: AWS_SECRET_ACCESS_KEY
-      valueFrom:
-        secretKeyRef:
-          name: cloudnative-pg-secret
-          key: AWS_SECRET_ACCESS_KEY
-    - name: AWS_REGION
-      valueFrom:
-        secretKeyRef:
-          name: cloudnative-pg-secret
-          key: AWS_REGION
   postgresql:
     parameters:
       max_connections: "200"
@@ -88,7 +72,7 @@ spec:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
       parameters: &pluginparams
-        barmanObjectName: garage
+        barmanObjectName: postgres
         # Change on every major upgrade: pg_upgrade makes a new system ID and
         # restarts at timeline 1, so a new major needs its own archive path.
         serverName: postgres-pg19

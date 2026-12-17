@@ -1,5 +1,8 @@
 ---
 # yaml-language-server: $schema=https://github.com/datreeio/CRDs-catalog/raw/refs/heads/main/barmancloud.cnpg.io/objectstore_v1.json
+# The old shared bucket, kept to restore backups from before a cluster moved
+# to its own bucket. cloudnative-pg-cluster and immich-db both define it and
+# its secret, so remove them from both at the same time (Disaster-recovery.md).
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:
@@ -15,6 +18,33 @@ spec:
         key: AWS_ACCESS_KEY_ID
       secretAccessKey:
         name: cloudnative-pg-secret
+        key: AWS_SECRET_ACCESS_KEY
+    wal:
+      compression: bzip2
+      maxParallel: 8
+    data:
+      compression: bzip2
+      immediateCheckpoint: false
+      jobs: 4
+  retentionPolicy: 17d
+---
+# yaml-language-server: $schema=https://github.com/datreeio/CRDs-catalog/raw/refs/heads/main/barmancloud.cnpg.io/objectstore_v1.json
+# The bucket is only for the cluster postgres, and its key opens no other bucket.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: postgres
+  namespace: database
+spec:
+  configuration:
+    destinationPath: s3://pg-backup-postgres
+    endpointURL: https://s3.rphilipsen.nl
+    s3Credentials:
+      accessKeyId:
+        name: postgres-cnpg-backup
+        key: AWS_ACCESS_KEY_ID
+      secretAccessKey:
+        name: postgres-cnpg-backup
         key: AWS_SECRET_ACCESS_KEY
     wal:
       compression: bzip2
