@@ -12,6 +12,20 @@ spec:
       namespace: kube-system
       sectionName: https
   rules:
-    - backendRefs:
+    # Only the paths that an MCP client needs: MCP itself, which requires a
+    # login, and the OAuth discovery and login pages. The vMCP also serves
+    # /status, /api/backends/health and /metrics without a login on this port.
+    # Those list all MCP backends, so the gateway answers 404 for them.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /mcp
+        - path:
+            type: PathPrefix
+            value: /.well-known
+        - path:
+            type: PathPrefix
+            value: /oauth
+      backendRefs:
         - name: vmcp-ai-mcp
           port: 4483

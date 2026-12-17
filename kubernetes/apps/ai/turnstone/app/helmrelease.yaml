@@ -416,7 +416,28 @@ spec:
             namespace: kube-system
             sectionName: https
         rules:
-          - backendRefs:
+          # The console serves these two without a login: its metrics, and the
+          # number of nodes and workstreams with their versions. The probes use
+          # the pod port, so the gateway sends both paths to the start page.
+          - matches:
+              - path:
+                  type: Exact
+                  value: /metrics
+              - path:
+                  type: Exact
+                  value: /health
+            filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  path:
+                    type: ReplaceFullPath
+                    replaceFullPath: /
+                  statusCode: 302
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            backendRefs:
               - identifier: console
                 port: *console-port
     persistence:
