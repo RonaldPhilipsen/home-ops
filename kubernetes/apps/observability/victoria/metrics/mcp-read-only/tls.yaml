@@ -1,0 +1,97 @@
+---
+# One certificate for the three read-only proxies (vmauth.yaml)
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vmauth-mcp-tls
+spec:
+  secretName: vmauth-mcp-tls
+  dnsNames:
+    - vmauth-mcp-victoriametrics-tls.observability.svc.cluster.local
+    - vmauth-mcp-victorialogs-tls.observability.svc.cluster.local
+    - vmauth-mcp-victoriatraces-tls.observability.svc.cluster.local
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vmauth-mcp-victoriametrics-tls
+  labels:
+    vmetrics.tls/service: vmauth-mcp
+spec:
+  selector:
+    app.kubernetes.io/name: vmauth
+    app.kubernetes.io/instance: mcp-victoriametrics
+  ports:
+    - name: https
+      port: 18427
+      targetPort: 18427
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vmauth-mcp-victorialogs-tls
+  labels:
+    vmetrics.tls/service: vmauth-mcp
+spec:
+  selector:
+    app.kubernetes.io/name: vmauth
+    app.kubernetes.io/instance: mcp-victorialogs
+  ports:
+    - name: https
+      port: 18427
+      targetPort: 18427
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vmauth-mcp-victoriatraces-tls
+  labels:
+    vmetrics.tls/service: vmauth-mcp
+spec:
+  selector:
+    app.kubernetes.io/name: vmauth
+    app.kubernetes.io/instance: mcp-victoriatraces
+  ports:
+    - name: https
+      port: 18427
+      targetPort: 18427
+      protocol: TCP
+---
+# Metrics of the three proxies over HTTPS, verified against the internal CA.
+# The target is a pod IP, and the shared certificate has all three names, so
+# one server name fits every target.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmservicescrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: vmauth-mcp-tls
+spec:
+  selector:
+    matchLabels:
+      vmetrics.tls/service: vmauth-mcp
+  endpoints:
+    - port: https
+      scheme: https
+      path: /metrics
+      tlsConfig:
+        ca:
+          configMap:
+            name: internal-ca
+            key: ca.crt
+        serverName: vmauth-mcp-victoriametrics-tls.observability.svc.cluster.local
+      relabelConfigs:
+        - targetLabel: victoriametrics_app
+          replacement: "true"

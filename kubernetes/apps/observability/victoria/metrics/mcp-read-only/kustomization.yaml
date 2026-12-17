@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./tls.yaml
+  - ./vmauth.yaml
+# The settings that the three proxies share
+patches:
+  - path: ./vmauth-common.yaml
+    target:
+      group: operator.victoriametrics.com
+      kind: VMAuth

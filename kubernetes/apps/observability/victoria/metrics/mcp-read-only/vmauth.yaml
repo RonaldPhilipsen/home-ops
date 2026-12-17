@@ -1,0 +1,63 @@
+---
+# Read-only proxies for the MCP servers in namespace mcp. The databases have
+# no login, and the MCP servers talk to them over TLS, so a network policy
+# cannot tell a query from a write or a delete. vmauth can: it forwards only
+# the paths below and answers every other path with an error.
+# There is one proxy for each MCP server, because the network policies then
+# let each server reach only its own database.
+#
+# The paths are the ones that the tools of the MCP server call. A new version
+# with new tools can need a new path here.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmauth_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: mcp-victoriametrics
+spec:
+  unauthorizedUserAccessSpec:
+    url_map:
+      - src_paths:
+          - /api/v1/query
+          - /api/v1/query_range
+          - /api/v1/series
+          - /api/v1/labels
+          - /api/v1/label/[^/]+/values
+          - /api/v1/metadata
+          - /api/v1/status/active_queries
+          - /api/v1/status/metric_names_stats
+          - /api/v1/status/top_queries
+          - /api/v1/status/tsdb
+          - /prettify-query
+          # vmsingle forwards these to vmalert
+          - /vmalert/api/v1/alerts
+          - /vmalert/api/v1/rules
+        url_prefix:
+          - https://vmsingle-vmetrics-tls.observability.svc.cluster.local:18428
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmauth_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: mcp-victorialogs
+spec:
+  unauthorizedUserAccessSpec:
+    url_map:
+      # VictoriaLogs writes are under /insert/ and deletes under /delete/
+      - src_paths:
+          - /select/logsql/.+
+        url_prefix:
+          - https://vlsingle-vmetrics-tls.observability.svc.cluster.local:19428
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmauth_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: mcp-victoriatraces
+spec:
+  unauthorizedUserAccessSpec:
+    url_map:
+      # VictoriaTraces writes are under /insert/ and deletes under /delete/
+      - src_paths:
+          - /select/jaeger/api/.+
+        url_prefix:
+          - https://vtsingle-vmetrics-tls.observability.svc.cluster.local:20428

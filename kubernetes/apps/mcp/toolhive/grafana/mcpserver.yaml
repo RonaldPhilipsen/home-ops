@@ -13,9 +13,17 @@ spec:
     - -t
     - stdio
     - --disable-write
+    # The documentation tools read grafana.com, which the network policy blocks
+    - --disable-docs
   env:
+    # public CAs + internal CA (ConfigMap internal-ca-bundle, mounted below)
+    # for the HTTPS backend; Go reads SSL_CERT_FILE
+    - name: SSL_CERT_FILE
+      value: /etc/internal-ca-bundle/ca-certificates.crt
+    # The Service, not the gateway, so the pod needs no other way out. Links
+    # in the answers still use the public address, which Grafana reports.
     - name: GRAFANA_URL
-      value: https://grafana.rphilipsen.nl/
+      value: https://grafana-service.observability.svc.cluster.local:3000
   secrets:
     - name: grafana-mcp
       key: token
@@ -30,3 +38,13 @@ spec:
     spec:
       # The server talks to its backend over HTTP and never calls the Kubernetes API
       automountServiceAccountToken: false
+      volumes:
+        - name: internal-ca-bundle
+          configMap:
+            name: internal-ca-bundle
+      containers:
+        - name: mcp
+          volumeMounts:
+            - name: internal-ca-bundle
+              mountPath: /etc/internal-ca-bundle
+              readOnly: true

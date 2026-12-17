@@ -46,9 +46,19 @@ spec:
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: ai
+    # Traces, metrics and logs to the OpenTelemetry gateway collector. The
+    # databases behind it have no login, so no pod of this namespace may
+    # reach them. Agents read them through the ToolHive vMCP.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/instance: observability.gateway
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP
+            - port: "4318"
+              protocol: TCP
     # HuggingFace model downloads; the FQDN rule alone is not materialized by
     # the agent (DNS proxy inactive), so allow plain world:443 egress like immich
     - toFQDNs:

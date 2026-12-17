@@ -1,0 +1,35 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: not-used
+spec:
+  image:
+    repository: victoriametrics/vmauth
+    # renovate: datasource=docker depName=victoriametrics/vmauth
+    tag: v1.158.0@sha256:40858d99ad669061db5ef48863f78d13e02edce45c53dcad0e4101ca8a7b3661
+  # self-scrape over HTTPS instead (tls.yaml)
+  disableSelfServiceScrape: true
+  # trust store = public CAs + internal CA, for HTTPS to the databases
+  # (Go reads SSL_CERT_FILE)
+  configMaps:
+    - internal-ca-bundle
+  extraEnvs:
+    - name: SSL_CERT_FILE
+      value: /etc/vm/configs/internal-ca-bundle/ca-certificates.crt
+  # certificate for the HTTPS listener, at /etc/vm/secrets/vmauth-mcp-tls/
+  secrets:
+    - vmauth-mcp-tls
+  extraArgs:
+    # HTTPS listener next to HTTP. HTTP is only for the kubelet probes and
+    # the config reloader (victoria-deny-plain-http in ../tls.yaml).
+    httpListenAddr: ":8427,:18427"
+    tls: "false,true"
+    tlsCertFile: ",/etc/vm/secrets/vmauth-mcp-tls/tls.crt"
+    tlsKeyFile: ",/etc/vm/secrets/vmauth-mcp-tls/tls.key"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi

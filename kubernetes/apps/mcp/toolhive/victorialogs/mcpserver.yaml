@@ -14,15 +14,17 @@ spec:
     # for the HTTPS backend; Go reads SSL_CERT_FILE
     - name: SSL_CERT_FILE
       value: /etc/internal-ca-bundle/ca-certificates.crt
-    # In-cluster VictoriaLogs endpoint; no auth required.
+    # The read-only proxy in front of VictoriaLogs. It allows only the query paths
+    # (observability/victoria/metrics/mcp-read-only).
     - name: VL_INSTANCE_ENTRYPOINT
-      value: https://vlsingle-vmetrics-tls.observability.svc.cluster.local:19428
+      value: https://vmauth-mcp-victorialogs-tls.observability.svc.cluster.local:18427
     # The embedded docs corpus is exposed as thousands of MCP resources, which
     # makes the ToolHive virtual server's resources/list health check time out.
     # Disabling the documentation tool also skips registering the doc resources
     # (no MCP_DISABLE_RESOURCES switch exists for this image).
+    # The flags tool reads /flags, where the proxy answers with its own flags.
     - name: MCP_DISABLED_TOOLS
-      value: documentation
+      value: documentation,flags
   resources:
     requests:
       cpu: 50m

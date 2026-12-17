@@ -12,12 +12,13 @@ spec:
     matchLabels:
       toolhive-basename: victoriametrics
   egress:
-    # vmsingle-vmetrics-tls in namespace observability
+    # Its read-only proxy in namespace observability, never the database itself
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
-            k8s:app.kubernetes.io/name: vmsingle
+            k8s:app.kubernetes.io/name: vmauth
+            k8s:app.kubernetes.io/instance: mcp-victoriametrics
       toPorts:
         - ports:
-            - port: "18428"
+            - port: "18427"
               protocol: TCP

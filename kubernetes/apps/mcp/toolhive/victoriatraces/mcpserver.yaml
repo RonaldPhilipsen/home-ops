@@ -14,9 +14,10 @@ spec:
     # for the HTTPS backend; Go reads SSL_CERT_FILE
     - name: SSL_CERT_FILE
       value: /etc/internal-ca-bundle/ca-certificates.crt
-    # In-cluster VictoriaTraces endpoint; no auth required.
+    # The read-only proxy in front of VictoriaTraces. It allows only the query paths
+    # (observability/victoria/metrics/mcp-read-only).
     - name: VT_INSTANCE_ENTRYPOINT
-      value: https://vtsingle-vmetrics-tls.observability.svc.cluster.local:20428
+      value: https://vmauth-mcp-victoriatraces-tls.observability.svc.cluster.local:18427
   resources:
     requests:
       cpu: 50m

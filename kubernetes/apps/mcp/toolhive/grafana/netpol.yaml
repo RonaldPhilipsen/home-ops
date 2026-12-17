@@ -12,15 +12,7 @@ spec:
     matchLabels:
       toolhive-basename: grafana
   egress:
-    # Grafana at grafana.rphilipsen.nl, through the internal gateway. Cilium
-    # checks gateway traffic with the original identities on both sides, so
-    # the Grafana pod itself must be allowed too.
-    - toEntities:
-        - world
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
+    # Grafana, through its Service
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability

@@ -7,6 +7,7 @@ resources:
   - ./delete-auth.yaml
   - ./externalsecret.yaml
   - ./helmrelease.yaml
+  - ./mcp-read-only
   - ./pvc.yaml
   - ./httproute.yaml
   - ./vmbackup.yaml
