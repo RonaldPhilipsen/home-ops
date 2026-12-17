@@ -47,7 +47,6 @@ spec:
                 values:
                   - ai
                   - default
-                  - flux-system
                   - forgejo
                   - games
                   - immich

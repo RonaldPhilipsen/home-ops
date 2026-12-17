@@ -117,7 +117,7 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
-    # The webhook to Konflate, through the same gateway
+    # The webhook to Konflate, through the internal gateway
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system

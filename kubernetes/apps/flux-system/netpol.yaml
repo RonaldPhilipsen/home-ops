@@ -86,9 +86,9 @@ spec:
             - port: "443"
               protocol: TCP
 ---
-# Konflate renders the Flux changes of pull requests and has a public route.
-# It does not mount a service account token and never calls the Kubernetes
-# API. Deny rules win over the allow rules above.
+# Konflate renders the Flux changes of pull requests. It does not mount a
+# service account token and never calls the Kubernetes API. Deny rules win
+# over the allow rules above.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

@@ -84,15 +84,14 @@ spec:
       existingSecret: konflate-webhook-token-secret
     httpRoute:
       enabled: true
-      labels:
-        expose: public
       annotations:
         reloader.stakater.com/auto: "true"
       parentRefs:
+        # Not on the internet: konflate renders pull requests and holds a token that
+        # can write to home-ops. Forgejo sends its webhook through this gateway too.
         # Only the HTTPS listener. Without a sectionName the route also
-        # attaches to the plain HTTP listeners and is served unencrypted
-        # there instead of being redirected to HTTPS.
-        - name: external
+        # attaches to the plain HTTP listeners and is served unencrypted there.
+        - name: internal
           namespace: kube-system
           sectionName: https
       hostnames:
