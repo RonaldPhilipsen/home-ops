@@ -20,6 +20,12 @@ if grep -q certbot /etc/crontab || grep -q /etc/letsencrypt /etc/crontab; then
     install -m 0600 /etc/crontab /var/backups/opentofu-certbot-crontab
     sed -i -e '/certbot/d' -e '\#/etc/letsencrypt#d' /etc/crontab
 fi
+# It also upgraded certbot with pip each month, from the crontab of root. That
+# job no longer finds pip and mails an error, and tofu installs certbot now.
+if crontab -l -u root 2>/dev/null | grep -q /opt/certbot/bin/pip; then
+    (umask 077 && crontab -l -u root >/var/backups/opentofu-certbot-root-crontab)
+    crontab -l -u root | { grep -v /opt/certbot/bin/pip || true; } | crontab -u root -
+fi
 
 # tofu installs each version of certbot in its own directory
 install -d -m 0755 -o tofu -g tofu /opt/certbot
