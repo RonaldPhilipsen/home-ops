@@ -101,6 +101,14 @@ log2ram keeps `/var/log` in memory, because frequent writes wear out the eMMC. I
 
 The limit is 512 MB. If `/var/log` is larger, log2ram does not start at the next boot, and the logs go directly to the eMMC. Compressed copies of old logs are in `/mnt/storage/old-logs`.
 
+logrotate runs each hour. It rotates a log on its normal schedule, or earlier if the log is larger than 50 MB. If `/var/log` is full, logrotate cannot compress the old logs, so it fails until you make space. Empty the largest log with `truncate`, because a deleted file keeps its space while a service has it open:
+
+```sh
+sudo du -ah /var/log | sort -h | tail
+sudo truncate -s 0 /var/log/syslog
+sudo systemctl start logrotate.service
+```
+
 ## Garage
 
 The NAS is one of three Garage nodes, and the other two are pods in the cluster. The scripts stop before any change if a node is not healthy.

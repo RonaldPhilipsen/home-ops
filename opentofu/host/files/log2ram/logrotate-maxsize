@@ -1,0 +1,4 @@
+# A default for all files in /etc/logrotate.d. The name sorts first, so logrotate
+# reads it before them. /var/log is in memory and small, so rotate a large log
+# before its day or week is over.
+maxsize 50M

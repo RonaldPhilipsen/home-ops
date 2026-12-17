@@ -8,6 +8,7 @@ set -Eeuo pipefail
 exec </dev/null
 
 [[ ${EUID} -eq 0 ]] || { echo "run this script as root" >&2; exit 1; }
+cd "$(dirname "$(readlink -f "${0}")")"
 
 # log2ram does not start if /var/log is larger than this
 size=512M
@@ -27,6 +28,13 @@ for log in daemon.log debug messages; do
     mv "${target}.new" "${target}"
     rm "/var/log/${log}"
 done
+
+# If /var/log is full, logrotate cannot compress and never recovers by itself.
+# Rotate by size, and check each hour.
+install -m 0644 logrotate-maxsize /etc/logrotate.d/00-maxsize
+install -D -m 0644 logrotate-timer.conf /etc/systemd/system/logrotate.timer.d/hourly.conf
+systemctl daemon-reload
+systemctl restart logrotate.timer
 
 # These services keep their log files open
 restart_writers() {
