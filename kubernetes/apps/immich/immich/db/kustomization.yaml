@@ -8,5 +8,6 @@ resources:
   - ./cluster.yaml
   - ./database.yaml
   - ./externalsecret.yaml
+  - ./externalsecret-backup.yaml
   - ./objectstore.yaml
   - ./scheduledbackup.yaml

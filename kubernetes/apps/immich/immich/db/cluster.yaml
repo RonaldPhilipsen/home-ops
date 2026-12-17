@@ -25,22 +25,6 @@ spec:
     size: 5Gi
     storageClass: local-hostpath
     resizeInUseVolumes: True
-  env:
-    - name: AWS_ACCESS_KEY_ID
-      valueFrom:
-        secretKeyRef:
-          name: cloudnative-pg-secret
-          key: AWS_ACCESS_KEY_ID
-    - name: AWS_SECRET_ACCESS_KEY
-      valueFrom:
-        secretKeyRef:
-          name: cloudnative-pg-secret
-          key: AWS_SECRET_ACCESS_KEY
-    - name: AWS_REGION
-      valueFrom:
-        secretKeyRef:
-          name: cloudnative-pg-secret
-          key: AWS_REGION
   certificates:
     # All from cert-manager and trust-manager, so CNPG holds no CA key that
     # it would have to share (kubernetes/apps/cert-manager/postgres-ca):
@@ -89,8 +73,8 @@ spec:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
       parameters: &pluginparams
-        barmanObjectName: garage
-        # Folder in the shared pg-backup bucket, also the recovery source
+        barmanObjectName: immich-postgres
+        # Folder in the bucket pg-backup-immich, also the recovery source
         # (anchor). Change it on every major upgrade: pg_upgrade makes a new
         # system ID and restarts at timeline 1.
         serverName: immich-postgres-pg19
