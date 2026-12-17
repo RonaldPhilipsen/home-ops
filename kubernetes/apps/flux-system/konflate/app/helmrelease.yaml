@@ -27,6 +27,50 @@ spec:
           - issuer: ^https://token\.actions\.githubusercontent\.com$
             subject: ^https://github\.com/home-operations/konflate/\.github/workflows/release\.yaml@refs/tags/.+$
   interval: 1h
+  # Konflate tests its Forgejo token only once, at the start. If Forgejo starts at the
+  # same time, for example after a node restart, Cilium can answer 403. Konflate then
+  # sends no reports until its next start, and main requires its report. So wait until
+  # Forgejo answers. The chart has no value for init containers.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: konflate
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: konflate
+              spec:
+                template:
+                  spec:
+                    initContainers:
+                      - name: wait-for-forgejo
+                        image: docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+                        command:
+                          - sh
+                          - -c
+                          - |
+                            # After 5 minutes, start without Forgejo
+                            for i in $(seq 60); do
+                              wget -q -T 5 -O /dev/null https://git.rphilipsen.nl/api/v1/version && exit 0
+                              sleep 5
+                            done
+                            echo "Forgejo does not answer, konflate will not send reports"
+                        securityContext:
+                          allowPrivilegeEscalation: false
+                          readOnlyRootFilesystem: true
+                          capabilities:
+                            drop: ["ALL"]
+                        resources:
+                          requests:
+                            cpu: 10m
+                            memory: 16Mi
+                          limits:
+                            memory: 32Mi
   values:
     config:
       repo: forgejo://git.rphilipsen.nl/ronald245/home-ops
