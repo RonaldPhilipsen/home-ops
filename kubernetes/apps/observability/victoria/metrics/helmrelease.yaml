@@ -851,6 +851,21 @@ spec:
         # renovate: datasource=docker depName=registry.k8s.io/kube-state-metrics/kube-state-metrics
         tag: v2.21.0@sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
       enabled: true
+      # A collector needs list and watch on its resource in all namespaces, and
+      # for Secrets that gives the content too. No alert, recording rule or
+      # dashboard reads the series of these collectors, except the Secret count
+      # in two Kubernetes views dashboards, which is empty without them.
+      collectorsExclude:
+        - certificatesigningrequests
+        - endpointslices
+        - leases
+        - limitranges
+        - mutatingwebhookconfigurations
+        - replicationcontrollers
+        - secrets
+        - storageclasses
+        - validatingwebhookconfigurations
+        - volumeattachments
 
     kubelet:
       enabled: true
