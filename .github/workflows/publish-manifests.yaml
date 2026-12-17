@@ -111,7 +111,7 @@ jobs:
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           # The cosign of .mise.toml. The default of the action lags behind it.
-          cosign-release: v3.1.6
+          cosign-release: v3.1.7
 
       # The registries copy the versions from each other, so one is enough
       - name: Find the registries that answer
