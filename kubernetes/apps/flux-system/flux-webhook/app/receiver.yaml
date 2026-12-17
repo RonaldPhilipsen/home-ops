@@ -23,3 +23,9 @@ spec:
     - apiVersion: source.toolkit.fluxcd.io/v1
       kind: OCIRepository
       name: flux-system
+    # The copy for tofu-controller, which polls each 5 minutes. A new version starts the
+    # OpenTofu runs at once, also the runs that change the NAS.
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      name: home-ops
+      namespace: tofu-system

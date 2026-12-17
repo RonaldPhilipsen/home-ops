@@ -136,8 +136,9 @@ jobs:
           read -ra registries <<< "${REGISTRIES}"
           scripts/publish_manifests.sh "${VERSION}" "${registries[@]}"
 
-      # Without this call, Flux finds the version at its next poll, within a minute. So a
-      # failure here, for example when the cluster is down, is only a warning.
+      # Without this call, Flux finds the version at its next poll, within a minute, and
+      # tofu-controller within 5 minutes. So a failure here, for example when the cluster
+      # is down, is only a warning.
       - name: Tell Flux about the new version
         continue-on-error: true
         run: |
