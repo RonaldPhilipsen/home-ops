@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/notification.toolkit.fluxcd.io/receiver_v1.json
+# The publish workflow calls this after a release, so that Flux does not wait for its
+# next poll. There is no route to it, only the jobs in the cluster reach it. The path is
+# /hook/ and the SHA-256 of the name and the namespace. The path is not a secret, and
+# jobs of pull requests can reach it too. Only the check of the token protects it.
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Receiver
+metadata:
+  name: manifests
+spec:
+  type: generic-oidc
+  oidcProviders:
+    - issuerURL: https://git.rphilipsen.nl/api/actions
+      # Not the audience of Zot, so this token cannot push to a registry
+      audience: flux-webhook
+      validations:
+        # The same check as in the configuration of Zot. The claim contains the
+        # repository, the workflow file and the branch.
+        - expression: claims.workflow_ref == 'ronald245/home-ops/.forgejo/workflows/publish-manifests.yaml@refs/heads/main'
+          message: only the publish workflow on main can call this webhook
+  resources:
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      name: flux-system

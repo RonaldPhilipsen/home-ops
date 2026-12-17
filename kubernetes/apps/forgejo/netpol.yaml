@@ -72,6 +72,15 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    # The webhook receiver of Flux reads the same keys as Zot below
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            k8s:app: notification-controller
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
     # Zot in the cluster reads the keys of the identity tokens for Actions jobs
     - fromEndpoints:
         - matchLabels:

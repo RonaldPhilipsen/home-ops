@@ -1,7 +1,7 @@
 ---
 # Base policy for the runner and its jobs. The jobs run code from repositories,
-# so they reach only DNS, Forgejo, the cache of the runner, the internet and the
-# two registries with the Flux manifests.
+# so they reach only DNS, Forgejo, the cache of the runner, the internet, the two
+# registries with the Flux manifests and the webhook of Flux.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -124,6 +124,17 @@ spec:
             http:
               - path: /v2/
               - path: /v2/home-ops/manifests/.*
+    # The webhook of Flux. Port 9292 of notification-controller serves only webhooks.
+    # Code from pull requests can reach it too, but Flux accepts only the identity
+    # token of the publish workflow on main.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            k8s:app: notification-controller
+      toPorts:
+        - ports:
+            - port: "9292"
+              protocol: TCP
   # The jobs have no service account token and never call the Kubernetes API.
   # Deny rules win over the allow rules.
   egressDeny:

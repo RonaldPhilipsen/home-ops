@@ -135,3 +135,30 @@ jobs:
           set -euo pipefail
           read -ra registries <<< "${REGISTRIES}"
           scripts/publish_manifests.sh "${VERSION}" "${registries[@]}"
+
+      # Without this call, Flux finds the version at its next poll, within a minute. So a
+      # failure here, for example when the cluster is down, is only a warning.
+      - name: Tell Flux about the new version
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          # curl reads the headers from stdin, so that no token is in the process list
+          notify() {
+            local token path
+            token=$(printf 'header = "Authorization: Bearer %s"\n' "${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" |
+              curl -fsS --max-time 10 --config - "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=flux-webhook" |
+              jq -er .value) || return 1
+            echo "::add-mask::${token}"
+            # The path depends on the name and the namespace of the Receiver, see
+            # kubernetes/apps/flux-system/flux-webhook
+            path=$(printf '%s' manifests flux-system | sha256sum | cut -d ' ' -f 1) || return 1
+            # The Service has no TLS. Zot does not accept this token, it can only start a poll.
+            printf 'header = "Authorization: Bearer %s"\n' "${token}" |
+              curl -fsS --max-time 15 --config - -X POST \
+                "http://webhook-receiver.flux-system.svc.cluster.local/hook/${path}"
+          }
+          if notify; then
+            echo "Flux looks for the new version now"
+          else
+            echo "::warning::The webhook of Flux failed. Flux finds the new version at its next poll."
+          fi
