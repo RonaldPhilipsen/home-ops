@@ -1,11 +1,26 @@
 #!/bin/sh
-# Runs before Forgejo at each start: writes app.ini, updates the database,
-# registers the runners, creates the accounts of Renovate and Konflate and adds the Authelia login source.
+# Runs before Forgejo at each start: writes app.ini, installs the theme, updates
+# the database, registers the runners, creates the accounts of Renovate and Konflate
+# and adds the Authelia login source.
 set -eu
 
 /usr/local/bin/docker-setup.sh
 mkdir -p "$GITEA_CUSTOM/public"
 cp /setup/robots.txt "$GITEA_CUSTOM/public/robots.txt"
+
+# The theme stays on the data volume, so only a new version needs GitHub. If
+# the download fails, keep the old files, so that git starts anyway.
+install_theme() {
+  curl -fsSL --retry 2 --max-time 30 -o /tmp/theme.tar.gz "$THEME_URL" &&
+    echo "$THEME_SHA256  /tmp/theme.tar.gz" | sha256sum -c - >/dev/null &&
+    mkdir -p "$GITEA_CUSTOM/public/assets/css" &&
+    tar -xzf /tmp/theme.tar.gz -C "$GITEA_CUSTOM/public/assets/css" &&
+    echo "$THEME_SHA256" >"$GITEA_CUSTOM/theme.sha256"
+}
+if [ "$(cat "$GITEA_CUSTOM/theme.sha256" 2>/dev/null)" != "$THEME_SHA256" ]; then
+  install_theme || echo "warning: theme not installed"
+fi
+
 forgejo migrate
 
 # The runners, with the secrets that the runner pods use. A scope limits the

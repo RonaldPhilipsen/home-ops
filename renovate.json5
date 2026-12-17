@@ -334,6 +334,18 @@
       datasourceTemplate: 'github-releases',
     },
     {
+      // This datasource finds the new checksum through the asset with the old one
+      description: ['GitHub release assets with a SHA-256 in HelmReleases'],
+      customType: 'regex',
+      managerFilePatterns: [
+        '/(^|/)helmrelease\\.yaml$/',
+      ],
+      matchStrings: [
+        'https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/releases/download/(?<currentValue>[^/\\s]+)/\\S+\\n\\s+\\w+_SHA256: (?<currentDigest>[a-f0-9]{64})',
+      ],
+      datasourceTemplate: 'github-release-attachments',
+    },
+    {
       // Neither image key is a repository and tag pair, and the value is a whole image name
       description: ['ToolHive runner and vMCP images in the operator values'],
       customType: 'regex',

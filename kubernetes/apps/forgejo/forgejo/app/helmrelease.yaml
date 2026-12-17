@@ -144,6 +144,10 @@ spec:
                   secretKeyRef:
                     name: forgejo-oidc
                     key: FORGEJO_OAUTH_CLIENT_SECRET
+              # The GitHub theme, only the style sheets. The templates of the same
+              # release fit one Forgejo version and can break the next one.
+              THEME_URL: https://github.com/whereareiam/forgejo-github-theme/releases/download/1.8.0/theme-github-base.tar.gz
+              THEME_SHA256: 11882865ff67a1db48bd66316f13006690b59d945f31211e9265f1b9a48906ac
             resources: &resources
               requests:
                 cpu: 100m
