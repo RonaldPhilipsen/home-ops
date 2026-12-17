@@ -1,0 +1,44 @@
+---
+# Talos upgrade of k8s-neo-beta, the trial node. tuppr changes only the version
+# in the installer address of the node, so the node keeps its extensions. Apply
+# other Talos changes with talstomize.
+#
+# The plan is suspended. To start it, remove the suspend annotation in a pull
+# request. The node then drains and reboots. Without the annotation, the merge
+# of a new version below also drains and reboots the node.
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: TalosUpgrade
+metadata:
+  name: k8s-neo-beta
+  annotations:
+    tuppr.home-operations.com/suspend: "true"
+spec:
+  talos:
+    # Keep this the same as talosVersion in talos/talstomize.yaml.
+    # renovate: datasource=github-releases depName=siderolabs/talos
+    version: v1.14.8
+  nodeSelector:
+    matchLabels:
+      kubernetes.io/hostname: k8s-neo-beta
+  policy:
+    # Give the LINSTOR volumes time to detach before the reboot. After a timeout,
+    # tuppr reboots the node anyway.
+    waitForVolumeDetach: true
+  # tuppr waits until every check passes before it drains the node
+  healthChecks:
+    - apiVersion: v1
+      kind: Node
+      expr: status.conditions.exists(c, c.type == "Ready" && c.status == "True")
+      description: all nodes are Ready
+    - apiVersion: piraeus.io/v1
+      kind: LinstorCluster
+      expr: status.conditions.exists(c, c.type == "Available" && c.status == "True")
+      description: LINSTOR is available
+    - apiVersion: piraeus.io/v1
+      kind: LinstorSatellite
+      expr: status.conditions.exists(c, c.type == "Available" && c.status == "True")
+      description: all LINSTOR satellites are available
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      expr: status.readyInstances == object.spec.instances
+      description: all Postgres instances are ready

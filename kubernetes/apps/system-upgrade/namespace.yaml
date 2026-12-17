@@ -1,0 +1,14 @@
+---
+# Pods in this namespace can get an os:admin Talos configuration, which gives
+# full control of the nodes (talos/patches/controller/talos-api-access.yaml).
+# Run only tuppr here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: _
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

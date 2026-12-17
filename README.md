@@ -52,6 +52,7 @@ My cluster runs [Talos](https://talos.dev/) on bare metal. The nodes boot the in
 - [VictoriaMetrics](https://victoriametrics.com/) and [Grafana](https://grafana.com/): metrics, logs, traces, and dashboards.
 - [Spegel](https://spegel.dev/): shares container images between the nodes.
 - [tofu-controller](https://github.com/flux-iac/tofu-controller): applies the OpenTofu configuration of the NAS.
+- [tuppr](https://tuppr.home-operations.com/): upgrades Talos on the nodes.
 - [Forgejo](https://forgejo.org/): hosts my Git repositories and runs their workflows. GitHub has a mirror.
 - [actions-runner-controller](https://github.com/actions/actions-runner-controller): self-hosted GitHub runners.
 

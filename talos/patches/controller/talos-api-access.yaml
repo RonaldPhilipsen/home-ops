@@ -1,0 +1,10 @@
+# Lets tuppr upgrade the nodes: pods in system-upgrade can get an os:admin Talos
+# configuration. Talos accepts this feature only on control plane nodes.
+machine:
+  features:
+    kubernetesTalosAPIAccess:
+      enabled: true
+      allowedRoles:
+        - os:admin
+      allowedKubernetesNamespaces:
+        - system-upgrade
