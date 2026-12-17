@@ -1,6 +1,6 @@
 ---
 # turnstone on top of the namespace policy (kubernetes/apps/ai/netpol.yaml,
-# which already allows gateway ingress and world:443 egress for the LLM
+# which already allows gateway ingress and HTTPS to the internet for the LLM
 # providers and PyPI). The OIDC calls of Turnstone reach
 # auth.rphilipsen.nl (its LB IP resolves in-cluster to the external gateway,
 # which has its own identity) and, behind it, Authelia.

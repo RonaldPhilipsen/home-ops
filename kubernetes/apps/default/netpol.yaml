@@ -30,8 +30,18 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    - toEntities:
-        - world
+    # The internet on HTTPS and for Matrix federation (8448). The except list
+    # keeps out the LAN, the NAS, the router, the gateway addresses and cloud
+    # metadata. A route on a gateway does not need this rule: Cilium checks only
+    # the pod behind it, so each app has its own rule for that pod.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
       toPorts:
         - ports:
             - port: "443"
