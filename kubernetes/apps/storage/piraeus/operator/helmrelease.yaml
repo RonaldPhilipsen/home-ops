@@ -50,17 +50,17 @@ spec:
             image: piraeus-server
             # renovate-digest: depName=quay.io/piraeusdatastore/piraeus-server
             tag: v1.35.3
-            digest: sha256:3afe7714b5a926cf40174d0336ebb1fb5805279d85fdaa0b5a82276c34560e94
+            digest: sha256:2f5b98d065928fd83c04d6714c0e60c254defbc0babdb8354b851483047432a1
           linstor-satellite:
             image: piraeus-server
             # renovate-digest: depName=quay.io/piraeusdatastore/piraeus-server
             tag: v1.35.3
-            digest: sha256:3afe7714b5a926cf40174d0336ebb1fb5805279d85fdaa0b5a82276c34560e94
+            digest: sha256:2f5b98d065928fd83c04d6714c0e60c254defbc0babdb8354b851483047432a1
           drbd-reactor:
             image: drbd-reactor
             # renovate-digest: depName=quay.io/piraeusdatastore/drbd-reactor
             tag: v1.12.0
-            digest: sha256:45d03b2643f888f261a670629856a566962bd61c73f79ea7bf638f8cacae8f4e
+            digest: sha256:562c9eeafab0c4f7f4834b12e931bdb656da364e6c74786708b1f30994c3dd81
           ha-controller:
             image: piraeus-ha-controller
             # renovate-digest: depName=quay.io/piraeusdatastore/piraeus-ha-controller
