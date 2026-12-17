@@ -7,8 +7,8 @@ controlPlaneEndpoint: https://172.16.20.20:6443
 # the same as this version.
 # renovate: datasource=github-releases depName=siderolabs/talos
 talosVersion: v1.14.8
-# Also the version of kube-controller-manager and kube-scheduler. The
-# kube-apiserver and kubelet images are pinned in the patches.
+# The images of kube-apiserver, kube-controller-manager, kube-scheduler and kubelet
+# are pinned with a digest in the patches. Keep this version the same as their tags.
 # renovate: datasource=docker depName=registry.k8s.io/kube-controller-manager
 kubernetesVersion: "v1.37.4"
 secrets: ./talsecret.yaml

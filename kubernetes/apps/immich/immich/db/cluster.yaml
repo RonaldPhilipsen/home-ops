@@ -14,8 +14,7 @@ spec:
   # the C collation, so the change from bookworm does not affect index order.
   # On a major upgrade, change the extension images and serverName in the
   # same commit: the upgrade job mounts the old and the new extension images.
-  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:e2c68e4775e1972c499bfc4facb44dc9aa4c27da08cac638f47076d81d05be76
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname
@@ -43,12 +42,10 @@ spec:
     extensions:
       - name: pgvector
         image:
-          # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/pgvector
-          reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-19-trixie
+          reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-19-trixie@sha256:40e695f557128fa9403f78c6706d9ddaaa95255fcfa41f3e45ba22239d722bbd
       - name: vchord
         image:
-          # renovate: datasource=docker depName=ghcr.io/ronaldphilipsen/vchord
-          reference: ghcr.io/ronaldphilipsen/vchord:1.5.0.1-19-trixie
+          reference: ghcr.io/ronaldphilipsen/vchord:1.5.0.1-19-trixie@sha256:d6a928d256e7d59e83905da2441021f9f0f563a455641d5159c8be0af72aa723
     parameters:
       max_connections: "200"
       shared_buffers: 256MB

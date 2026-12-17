@@ -29,6 +29,11 @@ spec:
     remediation:
       retries: 5
   values:
+    # The chart default is the appVersion tag without a digest, so the tag could be moved.
+    image:
+      repository: ghcr.io/ronaldphilipsen/discus
+      # renovate: datasource=docker depName=ghcr.io/ronaldphilipsen/discus
+      tag: 0.9.5@sha256:1a5a968cabfe79acd4d7ed85b4cfe81b8dd3042afac79166c9c97802f0120dc3
     replicaCount: 3
     # The cluster client port. A client reads the slot table from it and
     # sends each command to the node that owns the key. The replies name each

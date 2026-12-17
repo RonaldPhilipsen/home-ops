@@ -28,45 +28,81 @@ spec:
         # renovate: datasource=docker depName=quay.io/piraeusdatastore/piraeus-operator
         tag: v2.12.1@sha256:1ee785f74e247928f36899e8e41b1af552a0ea3b2df5ec5d2adfa3941247535c
     installCRDs: true
-    # The operator release pins older patch releases of the CSI images.
-    # These override the operator defaults, and Renovate keeps them current.
+    # The operator defaults have a tag and no digest, and its release pins older
+    # patch releases of the CSI images. These entries override the defaults with the
+    # tag and the digest of the multi-architecture index, and the operator builds
+    # name:tag@digest from them. Each entry needs its image key, or the operator
+    # skips it. Renovate keeps the tags and digests current.
     imageConfigOverride:
       - base: quay.io/piraeusdatastore
         components:
           linstor-csi:
             image: piraeus-csi
-            # renovate: datasource=docker depName=quay.io/piraeusdatastore/piraeus-csi
+            # renovate-digest: depName=quay.io/piraeusdatastore/piraeus-csi
             tag: v1.13.4
+            digest: sha256:e9901380796aa0fe8fe73eaee0a1aa0819f2e146760ecfa8d3ef1424555a40d1
           nfs-server:
             image: piraeus-csi-nfs-server
-            # renovate: datasource=docker depName=quay.io/piraeusdatastore/piraeus-csi-nfs-server
+            # renovate-digest: depName=quay.io/piraeusdatastore/piraeus-csi-nfs-server
             tag: v1.13.4
+            digest: sha256:13053d0ff410ff7d99ab85e9f1999f47118748b580fc3a8c120b3d18fc9779c9
+          linstor-controller:
+            image: piraeus-server
+            # renovate-digest: depName=quay.io/piraeusdatastore/piraeus-server
+            tag: v1.35.3
+            digest: sha256:3afe7714b5a926cf40174d0336ebb1fb5805279d85fdaa0b5a82276c34560e94
+          linstor-satellite:
+            image: piraeus-server
+            # renovate-digest: depName=quay.io/piraeusdatastore/piraeus-server
+            tag: v1.35.3
+            digest: sha256:3afe7714b5a926cf40174d0336ebb1fb5805279d85fdaa0b5a82276c34560e94
+          drbd-reactor:
+            image: drbd-reactor
+            # renovate-digest: depName=quay.io/piraeusdatastore/drbd-reactor
+            tag: v1.12.0
+            digest: sha256:45d03b2643f888f261a670629856a566962bd61c73f79ea7bf638f8cacae8f4e
+          ha-controller:
+            image: piraeus-ha-controller
+            # renovate-digest: depName=quay.io/piraeusdatastore/piraeus-ha-controller
+            tag: v1.3.4
+            digest: sha256:ac13aebcbc161792373e181234d9660bbb54ac5425024d5d871992a7eb448b65
+          linstor-affinity-controller:
+            image: linstor-affinity-controller
+            # renovate-digest: depName=quay.io/piraeusdatastore/linstor-affinity-controller
+            tag: v1.5.0
+            digest: sha256:27797e5c97d42d7b75af7a45877c6840cdc1be8c6e6d1624dc4a1a46aa79ecbf
       - base: registry.k8s.io/sig-storage
         components:
           csi-attacher:
             image: csi-attacher
-            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-attacher
+            # renovate-digest: depName=registry.k8s.io/sig-storage/csi-attacher
             tag: v4.13.1
+            digest: sha256:b398d0f5a30202b5261412023b24057bc5a493d8b2b5dad25ebf5c89966e1559
           csi-livenessprobe:
             image: livenessprobe
-            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/livenessprobe
+            # renovate-digest: depName=registry.k8s.io/sig-storage/livenessprobe
             tag: v2.20.1
+            digest: sha256:d06ac4f9242654f278d9c8a4e343b0516542bfc614218d469959c6428765e97f
           csi-provisioner:
             image: csi-provisioner
-            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-provisioner
+            # renovate-digest: depName=registry.k8s.io/sig-storage/csi-provisioner
             tag: v6.4.1
+            digest: sha256:9e76a2c599ffd7a66f08feeb62ddec61e3545eaa442f8f8f6a495569c0b06829
           csi-snapshotter:
             image: csi-snapshotter
-            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-snapshotter
+            # renovate-digest: depName=registry.k8s.io/sig-storage/csi-snapshotter
             tag: v8.7.1
+            digest: sha256:b534b99edb61a5f95e297da8e2a133d36e27ad098e2f643393986e86f093d425
           csi-resizer:
             image: csi-resizer
-            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-resizer
+            # renovate-digest: depName=registry.k8s.io/sig-storage/csi-resizer
             tag: v2.3.1
+            digest: sha256:d5b040c2f6ffb25127169feeb845aaf1fa3279e510d71fbebe386b5becc625cc
           csi-node-driver-registrar:
             image: csi-node-driver-registrar
-            # renovate: datasource=docker depName=registry.k8s.io/sig-storage/csi-node-driver-registrar
+            # renovate-digest: depName=registry.k8s.io/sig-storage/csi-node-driver-registrar
             tag: v2.18.1
+            digest: sha256:f847fb218cdf1d0f0fa79772ca6f46e11d25635eb49c06efb5dccd00b5245ef5
     # Talos ships LVM with metadata backups off and /etc/lvm read-only.
     # The satellites (piraeus-cluster) mount this as /etc/lvm.
     extraManifests:

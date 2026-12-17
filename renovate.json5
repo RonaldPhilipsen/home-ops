@@ -78,6 +78,26 @@
       allowedVersions: '<0.7.1',
     },
     {
+      // A merge restarts the database pods. The user picks the time.
+      description: ['No automerge for the PostgreSQL and extension images of the CNPG clusters'],
+      matchDatasources: ['docker'],
+      matchPackageNames: [
+        'ghcr.io/cloudnative-pg/postgresql',
+        'ghcr.io/cloudnative-pg/pgvector',
+        'ghcr.io/ronaldphilipsen/vchord',
+      ],
+      automerge: false,
+    },
+    {
+      // A new major version needs a pg_upgrade and new extension images
+      // (see the comments in the Cluster resources). Do it by hand.
+      description: ['No major update of the PostgreSQL image'],
+      matchDatasources: ['docker'],
+      matchPackageNames: ['ghcr.io/cloudnative-pg/postgresql'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    {
       // Tags are the upstream version and an image build number, such as 2.1.0-pre2.4.
       // Docker versioning reads "pre2.4" as a prerelease suffix and never offers
       // 2.1.0-pre2.4 -> 2.1.0-pre2.5. Regex versioning compares the build before the
@@ -165,6 +185,16 @@
         'ghcr.io/stacklok/toolhive/vmcp',
       ],
       groupName: 'ToolHive operator',
+    },
+    {
+      // The chart version is the version of the image
+      description: ['Group the Discus chart with its image'],
+      matchDatasources: ['docker'],
+      matchPackageNames: [
+        'ghcr.io/ronaldphilipsen/charts/discus',
+        'ghcr.io/ronaldphilipsen/discus',
+      ],
+      groupName: 'Discus',
     },
     {
       // The unstable builds of Jellyfin are tagged with the build hour, such as
@@ -257,6 +287,7 @@
         'kubernetes/kubernetes',
         'registry.k8s.io/kube-apiserver',
         'registry.k8s.io/kube-controller-manager',
+        'registry.k8s.io/kube-scheduler',
         'ghcr.io/siderolabs/kubelet',
       ],
       groupName: 'Kubernetes',
@@ -270,6 +301,7 @@
       matchPackageNames: [
         'registry.k8s.io/kube-apiserver',
         'registry.k8s.io/kube-controller-manager',
+        'registry.k8s.io/kube-scheduler',
         'ghcr.io/siderolabs/kubelet',
       ],
       allowedVersions: '<1.38.0',
@@ -389,6 +421,32 @@
       ],
       matchStrings: [
         '  version: (?<depName>docker\\.io/grafana/grafana):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})',
+      ],
+      datasourceTemplate: 'docker',
+    },
+    {
+      // imageName and the extension references are whole image names with a tag and a digest
+      description: ['Images of the CNPG clusters: imageName and extension references'],
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^kubernetes/apps/.+/cluster\\.yaml$/',
+      ],
+      matchStrings: [
+        '(?:imageName|reference): (?<depName>[^@\\s]+):(?<currentValue>[^@\\s/]+)@(?<currentDigest>sha256:[a-f0-9]{64})',
+      ],
+      datasourceTemplate: 'docker',
+    },
+    {
+      // The tag and the digest are two keys in each component. The operator builds
+      // name:tag@digest from them. The comment has no datasource, so the annotation
+      // manager of the preset skips it.
+      description: ['Image overrides of the Piraeus operator: tag and digest'],
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^kubernetes/apps/storage/piraeus/operator/helmrelease\\.yaml$/',
+      ],
+      matchStrings: [
+        '# renovate-digest: depName=(?<depName>\\S+)\\n\\s+tag: (?<currentValue>\\S+)\\n\\s+digest: (?<currentDigest>sha256:[a-f0-9]{64})',
       ],
       datasourceTemplate: 'docker',
     },
