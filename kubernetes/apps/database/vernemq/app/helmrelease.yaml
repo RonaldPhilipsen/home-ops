@@ -24,10 +24,9 @@ spec:
         # <pod>.<subdomain>.<namespace>.svc DNS names, which only StatefulSet pods
         # with a headless governing service get.
         type: statefulset
-        # OnDelete for the change of the cluster cookie: nodes with different
-        # cookies refuse each other, so all pods must restart at the same time.
-        # Go back to RollingUpdate when all pods run with the new cookie.
-        strategy: OnDelete
+        # Nodes with different cluster cookies refuse each other. To change the
+        # cookie, use OnDelete and restart all pods at the same time.
+        strategy: RollingUpdate
         replicas: 3
         statefulset:
           serviceName:
