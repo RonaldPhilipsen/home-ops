@@ -112,16 +112,43 @@ Do not create a new array or a new file system. Both commands destroy the data.
         for c in $clients; do line="$line $c(rw,no_root_squash,no_subtree_check)"; done
         echo "$line" | sudo tee -a /etc/exports
     done
-    sudo sed -i '/^\/exports /s|$| 172.16.10.24(ro,root_squash,no_subtree_check,fsid=0)|' /etc/exports
-    echo "/exports/config/home-assistant 172.16.10.24(rw,no_root_squash,no_subtree_check)" | sudo tee -a /etc/exports
+    sudo sed -i '/^\/exports /s|$| 172.16.10.24(ro,all_squash,subtree_check,fsid=0)|' /etc/exports
+    sudo sed -i '/^\/exports\/Media /s|$| 172.16.10.24(ro,all_squash,subtree_check)|' /etc/exports
     sudo exportfs -ra
     ```
 
-    The clients are the three Kubernetes nodes and the management VLAN (Mgmt, VLAN 99, 192.168.99.0/24), where the admin workstation is. Home Assistant (172.16.10.24) gets only its backup folder and read-only Media. Do not add the default LAN, `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files. The Garage data is in `/mnt/storage/garage`, outside the exports, so NFS clients cannot read it without S3 authentication.
+    The clients are the three Kubernetes nodes and the management VLAN (Mgmt, VLAN 99, 192.168.99.0/24), where the admin workstation is. Home Assistant (172.16.10.24) gets only its backups and read-only Media. Do not add the default LAN, `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files. The Garage data is in `/mnt/storage/garage`, outside the exports, so no share shows it. A client with root can still reach it through an export of the array that has `no_subtree_check`.
 
-2. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
-3. Restart rpcbind with `sudo systemctl restart rpcbind`.
-4. On your workstation, run `showmount -e 172.16.20.7`. The list must show `/exports` and the five shares.
+2. Create the user and the folder for the Home Assistant backups. The backups are in an image with its own file system, because an NFS export is no boundary inside a file system.
+
+    ```sh
+    sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin ha-backup
+    sudo install -d -m 0700 /mnt/storage/home-assistant
+    sudo mkdir -p /exports/home-assistant
+    ```
+
+3. If `/mnt/storage/home-assistant/backups.img` does not exist, create an empty image. These commands destroy an image that exists.
+
+    ```sh
+    sudo truncate -s 1T /mnt/storage/home-assistant/backups.img
+    sudo mkfs.ext4 -m 0 -T largefile -L ha-backups /mnt/storage/home-assistant/backups.img
+    ```
+
+4. Mount the image and export it.
+
+    ```sh
+    echo "/mnt/storage/home-assistant/backups.img /exports/home-assistant ext4 loop,nofail,nosuid,nodev,noexec,noatime,discard,x-systemd.requires-mounts-for=/mnt/storage,x-systemd.before=nfs-server.service 0 0" | sudo tee -a /etc/fstab
+    sudo systemctl daemon-reload
+    sudo mount /exports/home-assistant
+    sudo chown -R ha-backup:ha-backup /exports/home-assistant
+    sudo chmod 0700 /exports/home-assistant
+    echo "/exports/home-assistant 172.16.10.24(rw,sync,sec=sys,all_squash,anonuid=$(id -u ha-backup),anongid=$(id -g ha-backup),no_subtree_check,mountpoint)" | sudo tee -a /etc/exports
+    sudo exportfs -ra
+    ```
+
+5. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
+6. Restart rpcbind with `sudo systemctl restart rpcbind`.
+7. On your workstation, run `showmount -e 172.16.20.7`. The list must show `/exports`, the five shares and `/exports/home-assistant`.
 
 ### Install Pi-hole
 

@@ -198,6 +198,26 @@ The name `registry.rphilipsen.nl` comes from `dnsendpoint-nas.yaml` in the clust
 
 Never run `destroy` for `pihole`. It deletes the lists, domains and upstream servers from Pi-hole, so DNS stops working.
 
+## The Home Assistant backups
+
+Home Assistant writes its backups to the NFS export `/exports/home-assistant`. The export is an ext4 image of 1 TiB in `/mnt/storage/home-assistant/backups.img`. The image grows with its files, and shrinks when Home Assistant deletes backups. All files belong to the user `ha-backup`.
+
+The image is there for security. A client with root can ask the NFS server for any file on the file system behind its export. A folder or a btrfs subvolume of the array does not stop this, but a separate file system does.
+
+OpenTofu does not manage the image or the export. Both are set up by hand, see "Share the files with NFS" in [Disaster-recovery.md](../Disaster-recovery.md). All writes of Home Assistant get the user `ha-backup`. On `/exports` and `/exports/Media`, the option `subtree_check` limits Home Assistant to the exported folders.
+
+If the image is not mounted, the NFS server still starts. Home Assistant then sees an empty folder that it cannot write to. After you mount another file system there, reload the storage in Home Assistant under Settings > System > Storage.
+
+Keep the option `mountpoint` in `/etc/exports`. Without it, the NFS server depends on the mount, and `systemctl stop` of the mount stops NFS for the cluster.
+
+To make the image larger, run these commands on the NAS. Home Assistant can stay connected.
+
+```sh
+sudo truncate -s 1500G /mnt/storage/home-assistant/backups.img
+sudo losetup -c "$(findmnt -no SOURCE /exports/home-assistant)"
+sudo resize2fs "$(findmnt -no SOURCE /exports/home-assistant)"
+```
+
 ## Repair manual changes
 
 OpenTofu does not detect manual changes to the files on the NAS. To install the files of a service again, replace its resource. This example installs Zot:
