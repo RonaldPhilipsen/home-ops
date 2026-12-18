@@ -55,7 +55,7 @@ Only one run publishes at a time. If a newer run for `main` already waits, a run
 
 A second Zot runs in the cluster, see `kubernetes/apps/storage/zot`. The workflow pushes to both. If one does not answer, the workflow shows a warning and uses the other one. Each Zot looks for new versions in the other every minute, and it copies them with their signatures.
 
-Flux reads the highest version from `manifests.rphilipsen.nl`. This name has the addresses of both registries, so Flux also works when the NAS is down. The names of the registries are also in the public DNS zone, because Pi-hole runs on the NAS.
+Flux reads the highest version from `manifests.rphilipsen.nl`. This name has the addresses of both registries, so Flux also works when the NAS is down. The names `registry` and `registry-cluster` are not in the public DNS zone. Pi-hole runs on the NAS, so the NAS does not use it. The module `hosts` in `host` gives the NAS the address of `registry-cluster` in `/etc/hosts`.
 
 Zot looks at every version in each copy run. After about 2000 versions, limit the copy to newer ones. First change the pattern in `sync` on both registries. Then change `keepTags` on both, so that they keep all versions in that pattern and the 100 newest others. The other order does not work, because each registry copies the deleted versions back.
 

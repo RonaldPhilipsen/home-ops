@@ -101,6 +101,17 @@ module "otelcol" {
   depends_on = [module.log2ram]
 }
 
+# Names that the NAS must resolve without DNS, such as registry-cluster for Zot
+module "hosts" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/hosts"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.otelcol]
+}
+
 # Last, because a mistake here stops the SSH login of the other modules
 module "sshd" {
   source = "./service"
@@ -109,7 +120,7 @@ module "sshd" {
   files         = "${path.module}/files/sshd"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.otelcol]
+  depends_on = [module.hosts]
 }
 
 moved {

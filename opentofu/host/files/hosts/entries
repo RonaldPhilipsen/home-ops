@@ -1,0 +1,6 @@
+# Names that the NAS must resolve without DNS. The public zone does not have them,
+# and Pi-hole runs on the NAS itself.
+# The address of registry-cluster comes from the DNSEndpoint registry-cluster in
+# kubernetes/apps/network/external-dns-omada/app/dnsendpoint-nas.yaml.
+# Change both together. Zot on the NAS syncs from this name.
+172.16.21.92 registry-cluster.rphilipsen.nl
