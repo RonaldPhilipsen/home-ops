@@ -4,3 +4,12 @@ apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:
   - ./secret.yaml
+# The public key that checks the signature of the runner chart. Upstream does
+# not publish it. It is the key of the transparency log entries of the chart
+# signatures, the same key for all signed releases since 13.2.1.
+secretGenerator:
+  - name: forgejo-runner-chart-signing-key
+    files:
+      - cosign.pub
+    options:
+      disableNameSuffixHash: true

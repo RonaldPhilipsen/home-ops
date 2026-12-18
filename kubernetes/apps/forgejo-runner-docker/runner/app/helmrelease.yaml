@@ -15,6 +15,11 @@ spec:
         tag: 13.3.1
         digest: sha256:85d7c1e5d0b392424dc79192aa06c91daa88b61eda50147ab0da81b74c698e65
       url: oci://git.erwanleboucher.dev/eleboucher/charts/forgejo-runner
+      # Accept only charts with a signature of the upstream release key
+      verify:
+        provider: cosign
+        secretRef:
+          name: forgejo-runner-chart-signing-key
   interval: 1h
   install:
     remediation:
