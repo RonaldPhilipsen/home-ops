@@ -1,0 +1,72 @@
+---
+# Alerts for the NAS (cm3588). The OpenTelemetry agent on the NAS sends the
+# series. Their names and labels keep the dots of OpenTelemetry, so the
+# selectors use the quoted form. The use of a file system is used divided by
+# used and free together. The space reserved for root is left out, so the
+# value is the same as the use that df shows.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nas
+spec:
+  groups:
+    - name: nas.rules
+      rules:
+        - alert: NasFilesystemUsageHigh
+          expr: |-
+            sum by (mountpoint) ({__name__="system.filesystem.usage", "host.name"="cm3588", state="used"})
+              / sum by (mountpoint) ({__name__="system.filesystem.usage", "host.name"="cm3588", state=~"used|free"})
+              > 0.8
+          for: 15m
+          annotations:
+            summary: File system {{ $labels.mountpoint }} on the NAS is above 80%
+            description: |
+              The file system {{ $labels.mountpoint }} on the NAS has been more than 80% full for 15 minutes. It is {{ $value | humanizePercentage }} full.
+          labels:
+            severity: warning
+        - alert: NasFilesystemUsageCritical
+          expr: |-
+            sum by (mountpoint) ({__name__="system.filesystem.usage", "host.name"="cm3588", state="used"})
+              / sum by (mountpoint) ({__name__="system.filesystem.usage", "host.name"="cm3588", state=~"used|free"})
+              > 0.9
+          for: 15m
+          annotations:
+            summary: File system {{ $labels.mountpoint }} on the NAS is above 90%
+            description: |
+              The file system {{ $labels.mountpoint }} on the NAS has been more than 90% full for 15 minutes. It is {{ $value | humanizePercentage }} full.
+          labels:
+            severity: critical
+        - alert: NasRaidDegraded
+          # The array needs node_md_disks_required active disks. A failed
+          # disk lowers the number of active disks. After an update of the
+          # agent, old and new series exist together for some minutes, with a
+          # different scope.version. max by (device) makes one series of them,
+          # so the comparison does not fail.
+          expr: |-
+            max by (device) (node_md_disks{"host.name"="cm3588", state="active"})
+              < on (device) max by (device) (node_md_disks_required{"host.name"="cm3588"})
+          for: 5m
+          annotations:
+            summary: RAID array {{ $labels.device }} on the NAS is degraded
+            description: |
+              The RAID array {{ $labels.device }} on the NAS has {{ $value }} active disks. It needs more.
+          labels:
+            severity: critical
+        - alert: NasNoData
+          # VictoriaMetrics keeps the last sample alive for 5 minutes, so
+          # absent() alone and a "for" of 10m would fire after 15 minutes. The
+          # window of 8 minutes is measured to give an alert 10 minutes after
+          # the last sample: the range of absent_over_time reaches 2 minutes
+          # further back than its size. The second part fires when the RAID
+          # series stop, for example when the node exporter stops. Without it,
+          # NasRaidDegraded has no data and stays silent.
+          expr: |-
+            absent_over_time({__name__="system.filesystem.usage", "host.name"="cm3588"}[8m])
+              or absent_over_time(node_md_disks_required{"host.name"="cm3588"}[8m])
+          annotations:
+            summary: The NAS sends no metrics
+            description: |
+              The NAS has sent no file system metrics or no RAID metrics for 10 minutes. The OpenTelemetry agent, the node exporter, the NAS or the route to the cluster can be down.
+          labels:
+            severity: warning

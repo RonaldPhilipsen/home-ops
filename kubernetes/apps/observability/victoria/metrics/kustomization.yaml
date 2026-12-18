@@ -8,6 +8,7 @@ resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
   - ./mcp-read-only
+  - ./nas-rules.yaml
   - ./pvc.yaml
   - ./httproute.yaml
   - ./vmbackup.yaml

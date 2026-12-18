@@ -3,8 +3,10 @@
 # the queue is in memory, and the receivers keep no position on disk. After a
 # restart the log receivers start at the end, so they can skip some lines.
 # The tokens are in files next to this file. Never put a secret in this file.
-# The body of each log record is the full line. The parsers only add the time,
-# the severity and a few attributes.
+# The body of each file log record is the full line. The parsers only add the
+# time, the severity and a few attributes. A journal record keeps only its
+# message text as the body, a few fields as attributes, and the severity of
+# its syslog priority. The other fields of the journal entry are dropped.
 
 extensions:
   # Sends "Authorization: Bearer <token>". The extension watches the file.
@@ -178,6 +180,17 @@ receivers:
             - source_labels: [__name__]
               regex: node_md_.*
               action: keep
+        # The agent watches itself. Only these series are kept: the failures
+        # of the exporter (send_failed and enqueue_failed, which show up after
+        # the first failure), the refused and failed items of the receivers,
+        # and the size and the capacity of the export queue.
+        - job_name: otelcol
+          static_configs:
+            - targets: [127.0.0.1:8888]
+          metric_relabel_configs:
+            - source_labels: [__name__]
+              regex: otelcol_exporter_.*failed.*|otelcol_receiver_(refused|failed)_.*|otelcol_exporter_queue_(size|capacity)
+              action: keep
 
   # Traces of nginx and Garage. Only on the loopback address.
   otlp:
@@ -195,11 +208,39 @@ processors:
     logs:
       log_record:
         - IsMap(log.body) and log.body["_SYSTEMD_UNIT"] == "otelcol.service"
+  # The journal receiver puts the whole entry in the body. Keep the text as the
+  # body, keep a few fields as attributes, and set the severity from the syslog
+  # priority. An entry without a text message keeps the full entry as the body.
+  # The body statement must be the last, because the others read the entry.
+  # This runs after filter/self, which reads _SYSTEMD_UNIT from the entry, and
+  # before transform/query, so the redaction also covers the new body.
+  transform/journal:
+    error_mode: ignore
+    log_statements:
+      - set(log.attributes["syslog.identifier"], log.body["SYSLOG_IDENTIFIER"]) where IsMap(log.body) and log.body["SYSLOG_IDENTIFIER"] != nil
+      - set(log.attributes["systemd.unit"], log.body["_SYSTEMD_UNIT"]) where IsMap(log.body) and log.body["_SYSTEMD_UNIT"] != nil
+      - set(log.attributes["process.pid"], Int(log.body["_PID"])) where IsMap(log.body) and log.body["_PID"] != nil
+      - set(log.severity_number, SEVERITY_NUMBER_FATAL) where IsMap(log.body) and (log.body["PRIORITY"] == "0" or log.body["PRIORITY"] == "1")
+      - set(log.severity_number, SEVERITY_NUMBER_ERROR2) where IsMap(log.body) and log.body["PRIORITY"] == "2"
+      - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMap(log.body) and log.body["PRIORITY"] == "3"
+      - set(log.severity_number, SEVERITY_NUMBER_WARN) where IsMap(log.body) and log.body["PRIORITY"] == "4"
+      - set(log.severity_number, SEVERITY_NUMBER_INFO2) where IsMap(log.body) and log.body["PRIORITY"] == "5"
+      - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMap(log.body) and log.body["PRIORITY"] == "6"
+      - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where IsMap(log.body) and log.body["PRIORITY"] == "7"
+      - set(log.body, log.body["MESSAGE"]) where IsMap(log.body) and IsString(log.body["MESSAGE"])
   # The unit stops the agent at 256M
   memory_limiter:
     check_interval: 1s
     limit_mib: 200
     spike_limit_mib: 40
+  # Garage puts the number of the lock in the span name, for example
+  # "Acquire mutation_lock #51". Each number makes its own span metrics in the
+  # cluster, so remove the number. The single quotes are needed: without them
+  # YAML reads " #" as the start of a comment.
+  transform/spanname:
+    error_mode: ignore
+    trace_statements:
+      - 'replace_pattern(span.name, "^Acquire mutation_lock #[0-9]+$", "Acquire mutation_lock")'
   # Hide secrets in query strings before they leave the NAS: the signature and
   # the key of S3 presigned URLs, and the session id of Pi-hole. The nginx spans
   # (http.target), the Garage spans (uri), the nginx access log and the Garage
@@ -255,6 +296,7 @@ service:
       processors:
         - filter/self
         - memory_limiter
+        - transform/journal
         - transform/query
         - resource_detection
         - resource
@@ -275,6 +317,7 @@ service:
         - otlp
       processors:
         - memory_limiter
+        - transform/spanname
         - transform/query
         - resource_detection
         - resource
