@@ -1,0 +1,28 @@
+[Unit]
+Description=OpenTelemetry Collector agent
+After=network-online.target
+Wants=network-online.target
+# The user tofu installs these later. Until then the unit does not start.
+ConditionPathExists=/opt/otelcol/bin/otelcol-contrib
+ConditionPathExists=/etc/otelcol/config.yaml
+
+[Service]
+User=otelcol
+Group=otelcol
+# Read the journal and the log files of nginx and Pi-hole
+SupplementaryGroups=systemd-journal adm pihole
+ExecStart=/opt/otelcol/bin/otelcol-contrib --config=/etc/otelcol/config.yaml
+Restart=on-failure
+RestartSec=10
+MemoryMax=256M
+CPUQuota=50%
+# The agent writes nowhere, so the eMMC gets no extra writes
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

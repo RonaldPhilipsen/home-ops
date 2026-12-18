@@ -1,0 +1,6 @@
+# nginx and its OpenTelemetry module from the stable packages of nginx.org
+Types: deb
+URIs: https://nginx.org/packages/debian
+Suites: trixie
+Components: nginx
+Signed-By: /usr/share/keyrings/nginx-org.gpg

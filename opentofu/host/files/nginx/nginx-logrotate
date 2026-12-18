@@ -8,6 +8,7 @@
 	create 0640 nginx adm
 	sharedscripts
 	postrotate
-		invoke-rc.d nginx rotate >/dev/null 2>&1
+		# nginx opens new log files on USR1. The init script of nginx.org has no rotate.
+		[ ! -f /run/nginx/nginx.pid ] || kill -USR1 "$(cat /run/nginx/nginx.pid)"
 	endscript
 }

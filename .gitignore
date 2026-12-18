@@ -1,6 +1,7 @@
 # Secrets
 *.pub
 *.key
+!opentofu/host/files/nginx/nginx-org-signing.key
 *.decrypted~*.yaml
 /talos/talsecret.yaml
 /age.key

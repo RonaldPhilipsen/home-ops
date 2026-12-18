@@ -1,0 +1,7 @@
+// The nginx.org package does not restart nginx after an update, and a reload
+// keeps the old program and modules. Restart nginx when its program file or a
+// module file was replaced, so that each update takes effect, as with the
+// Debian package.
+DPkg::Post-Invoke {
+        "pid=$(cat /run/nginx/nginx.pid 2>/dev/null) || exit 0; if grep -q -e '/usr/sbin/nginx (deleted)$' -e '/usr/lib/nginx/modules/.* (deleted)$' /proc/$pid/maps; then systemctl restart nginx.service || true; fi";
+};

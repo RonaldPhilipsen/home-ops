@@ -1,0 +1,4 @@
+# Take nginx and its module from nginx.org, also over the Debian version
+Package: nginx nginx-module-otel
+Pin: origin nginx.org
+Pin-Priority: 1001

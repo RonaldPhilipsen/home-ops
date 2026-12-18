@@ -32,8 +32,11 @@ install -d -m 0750 -o zot -g zot /mnt/storage/zot
 install -d -m 0755 -o root -g root /opt/zot
 install -d -m 0755 -o tofu -g tofu /opt/zot/bin
 install -d -m 2750 -o tofu -g zot /etc/zot
-touch /etc/zot/htpasswd
-find /etc/zot -maxdepth 1 -type f -exec chown tofu:zot {} + -exec chmod 0640 {} +
+# Zot needs the file, even when it is empty. tofu creates it, because root must
+# never change a path in a directory that tofu can write.
+if [[ ! -e /etc/zot/htpasswd && ! -L /etc/zot/htpasswd ]]; then
+    runuser -u tofu -- install -m 0640 /dev/null /etc/zot/htpasswd
+fi
 
 rollback() {
     trap - ERR

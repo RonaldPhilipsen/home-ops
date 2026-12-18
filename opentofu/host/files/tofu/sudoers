@@ -2,6 +2,7 @@
 # command that reads or runs a file that tofu can write.
 tofu ALL=(root) NOPASSWD: /usr/bin/systemctl restart zot.service
 tofu ALL=(root) NOPASSWD: /usr/bin/systemctl restart garage.service
+tofu ALL=(root) NOPASSWD: /usr/bin/systemctl restart otelcol.service
 tofu ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx.service
 tofu ALL=(root) NOPASSWD: /usr/bin/systemctl start certbot.service
 tofu ALL=(root) NOPASSWD: /usr/local/bin/pihole -up

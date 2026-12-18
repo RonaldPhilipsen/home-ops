@@ -34,7 +34,9 @@ install -d -m 2750 -o tofu -g certbot /etc/certbot
 # certbot owns the certificates of nginx. New files get the group nginx.
 install -d -m 2750 -o certbot -g nginx /etc/nginx/tls
 chown -R -h certbot:nginx /etc/nginx/tls
-find /etc/nginx/tls -mindepth 1 -type d -exec chmod 2750 {} +
+# certbot runs a program that tofu installs, so it can swap a directory for a link.
+# chmod follows links, so it runs as certbot. The group nginx keeps the setgid bit.
+runuser -u certbot -g nginx -- find /etc/nginx/tls -mindepth 1 -type d -exec chmod 2750 {} +
 
 install -m 0755 certbot-sites /usr/local/lib/certbot-sites
 install -m 0644 certbot.service certbot.timer /etc/systemd/system/

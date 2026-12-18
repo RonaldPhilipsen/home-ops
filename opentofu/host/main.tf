@@ -89,6 +89,18 @@ module "log2ram" {
   depends_on = [module.pihole]
 }
 
+# The root part of the OpenTelemetry agent, and the node exporter for the RAID
+# state. The user tofu installs the agent itself.
+module "otelcol" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/otelcol"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.log2ram]
+}
+
 # Last, because a mistake here stops the SSH login of the other modules
 module "sshd" {
   source = "./service"
@@ -97,7 +109,7 @@ module "sshd" {
   files         = "${path.module}/files/sshd"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.log2ram]
+  depends_on = [module.otelcol]
 }
 
 moved {

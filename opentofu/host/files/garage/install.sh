@@ -94,8 +94,11 @@ ln -sfn "${data}/meta" /var/lib/garage/meta
 chown -R -h garage:garage "${data}"
 [[ ${installed} == false ]] || systemctl stop garage.service
 chown -R -h garage:garage "${data}"
-chmod 0750 "${data}" "${data}/data"
-chmod 0700 "${data}/meta"
+# Garage runs a program that tofu installs, so it can swap these directories for
+# links. chmod follows links, so it runs as garage.
+chmod 0750 "${data}"
+runuser -u garage -- chmod 0750 "${data}/data"
+runuser -u garage -- chmod 0700 "${data}/meta"
 
 install -m 0644 garage.service "${unit}"
 systemctl daemon-reload

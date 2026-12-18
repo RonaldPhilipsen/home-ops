@@ -1,0 +1,5 @@
+// Let unattended-upgrades update nginx and its module from nginx.org.
+// The Release file of the repository has "Origin: nginx" and "Label: nginx".
+Unattended-Upgrade::Origins-Pattern {
+        "origin=nginx,codename=${distro_codename},label=nginx";
+};
