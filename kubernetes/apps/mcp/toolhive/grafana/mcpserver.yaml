@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: grafana
 spec:
-  image: grafana/mcp-grafana:2.8.0@sha256:5af02929876fa1d448de12fe222c43205acb5e3bb026fc08942a6225214a283a
+  image: grafana/mcp-grafana:2.9.0@sha256:7ea868cd604150408e6d3b93861aad32fbc52276c426941d57d814c51754f2e2
   transport: stdio
   groupRef:
     name: ai-tools
