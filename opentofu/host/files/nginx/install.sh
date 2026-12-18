@@ -52,8 +52,11 @@ status() {
 }
 
 own() {
-    find /var/lib/nginx -mindepth 1 -maxdepth 1 -type d -exec chown -R "${1}" {} +
-    find /var/log/nginx -maxdepth 1 -name '*.log' -exec chown "${1}:adm" {} +
+    # Root runs this. Change only real files and folders, never the target of
+    # a symbolic link, so that a link in these folders cannot give away the
+    # owner of another file.
+    find /var/lib/nginx -mindepth 1 -maxdepth 1 -type d -exec chown -R -h "${1}" {} +
+    find /var/log/nginx -maxdepth 1 -type f -name '*.log' -exec chown -h "${1}:adm" {} +
 }
 
 # name=version of each installed nginx package, one on each line
