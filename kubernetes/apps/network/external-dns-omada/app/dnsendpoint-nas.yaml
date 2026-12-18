@@ -2,8 +2,14 @@
 # The two OCI registries: Zot on the NAS (see opentofu/) and Zot in the cluster (see
 # storage/zot). Flux must not need a gateway to fetch a fix, so manifests points at
 # the registries themselves. Pi-hole keeps the records when the cluster
-# is down. Pi-hole runs on the NAS, so cloudflare-dns-private also publishes them in
-# the public zone. The nodes ask that zone when the NAS is down.
+# is down. Pi-hole runs on the NAS, so cloudflare-dns-private also publishes some of
+# them in the public zone. The nodes ask that zone when the NAS is down.
+#
+# registry and registry-cluster have no dns.rphilipsen.nl/public label, so only the
+# LAN DNS has them: Pi-hole, the Omada controller and Blocky through k8s-gateway.
+# A public record would show the address plan of the LAN. The NAS must resolve
+# registry-cluster through Pi-hole or a hosts entry, because Zot on the NAS syncs
+# from it.
 #
 # k8s-gateway returns the targets of a whole DNSEndpoint for each name in it, so
 # every DNSEndpoint here holds only names with the same targets.
@@ -12,8 +18,6 @@ apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:
   name: nas
-  labels:
-    dns.rphilipsen.nl/public: "true"
 spec:
   endpoints:
     - dnsName: "registry.rphilipsen.nl"
@@ -24,8 +28,6 @@ apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:
   name: registry-cluster
-  labels:
-    dns.rphilipsen.nl/public: "true"
 spec:
   endpoints:
     - dnsName: "registry-cluster.rphilipsen.nl"
