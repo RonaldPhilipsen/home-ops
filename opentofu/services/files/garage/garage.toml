@@ -30,5 +30,9 @@ add_host_to_metrics = true
 
 [admin]
 api_bind_addr = "127.0.0.1:3903"
+# Garage sends its traces to the OpenTelemetry agent on this host. Garage starts
+# its own traces and ignores the traceparent header, so they do not join the
+# trace of nginx. It also traces its own background RPC calls.
+trace_sink = "http://127.0.0.1:4317"
 admin_token = "__ADMIN_TOKEN__"
 metrics_token = "__METRICS_TOKEN__"

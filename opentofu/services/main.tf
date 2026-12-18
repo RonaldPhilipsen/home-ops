@@ -40,6 +40,13 @@ variable "garage_metrics_token" {
   sensitive   = true
 }
 
+variable "otlp_nas_token" {
+  description = "Bearer token of the NAS for the OTLP receiver in the cluster"
+  type        = string
+  ephemeral   = true
+  sensitive   = true
+}
+
 variable "cloudflare_api_token" {
   description = "Cloudflare token that can change the DNS records of rphilipsen.nl"
   type        = string
@@ -74,6 +81,32 @@ module "zot" {
   secrets = { oidc_client_secret = var.zot_oidc_client_secret }
 }
 
+# Right after Zot, so that the agent runs before nginx and Garage send traces to
+# it. If the agent fails, the chain stops before they start to trace. The agent
+# can start before the other services: a failed scrape or a missing log file does
+# no harm.
+module "otelcol" {
+  source = "./service"
+
+  host  = var.nas_host
+  name  = "otelcol"
+  files = local.files
+
+  settings = {
+    arch             = local.arch
+    secrets_revision = local.secrets_revision
+    # renovate: datasource=github-release-attachments depName=open-telemetry/opentelemetry-collector-releases
+    version = "v0.167.0"
+    sha256  = "2d5c09d39b8bfb3d5d86c6d5646388ffbd59c08262129e1efa0e24a969ee14ad"
+  }
+  secrets = {
+    token                = var.otlp_nas_token
+    garage_metrics_token = var.garage_metrics_token
+  }
+
+  depends_on = [module.zot]
+}
+
 module "garage" {
   source = "./service"
 
@@ -94,7 +127,7 @@ module "garage" {
     metrics_token = var.garage_metrics_token
   }
 
-  depends_on = [module.zot]
+  depends_on = [module.otelcol]
 }
 
 # Before nginx, because the sites need the certificate

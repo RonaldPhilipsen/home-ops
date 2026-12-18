@@ -2,6 +2,10 @@
 server {
     listen 80;
     server_name pihole.rphilipsen.nl;
+
+    # Send a trace of each request to the OpenTelemetry agent on this host
+    otel_trace on;
+    otel_trace_context propagate;
     return 301 https://$host$request_uri;
 }
 
@@ -9,6 +13,10 @@ server {
     http2 on;
     listen 443 ssl;
     server_name pihole.rphilipsen.nl;
+
+    # Send a trace of each request to the OpenTelemetry agent on this host
+    otel_trace on;
+    otel_trace_context propagate;
 
     ssl_certificate /etc/nginx/tls/pihole.rphilipsen.nl/fullchain.pem;
     ssl_certificate_key /etc/nginx/tls/pihole.rphilipsen.nl/privkey.pem;

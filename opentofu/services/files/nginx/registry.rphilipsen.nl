@@ -17,6 +17,10 @@ server {
     listen 443 ssl;
     server_name registry.rphilipsen.nl;
 
+    # Send a trace of each request to the OpenTelemetry agent on this host
+    otel_trace on;
+    otel_trace_context propagate;
+
     ssl_certificate /etc/nginx/tls/registry.rphilipsen.nl/fullchain.pem;
     ssl_certificate_key /etc/nginx/tls/registry.rphilipsen.nl/privkey.pem;
 
@@ -50,6 +54,10 @@ server {
     http2 on;
     listen 8443 ssl;
     server_name registry.rphilipsen.nl;
+
+    # Send a trace of each request to the OpenTelemetry agent on this host
+    otel_trace on;
+    otel_trace_context propagate;
 
     ssl_certificate /etc/nginx/tls/registry.rphilipsen.nl/fullchain.pem;
     ssl_certificate_key /etc/nginx/tls/registry.rphilipsen.nl/privkey.pem;

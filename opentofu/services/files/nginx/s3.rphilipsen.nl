@@ -10,6 +10,10 @@ server {
     listen 443 ssl;
     server_name *.s3.rphilipsen.nl s3.rphilipsen.nl;
 
+    # Send a trace of each request to the OpenTelemetry agent on this host
+    otel_trace on;
+    otel_trace_context propagate;
+
     ssl_certificate /etc/nginx/tls/s3.rphilipsen.nl/fullchain.pem;
     ssl_certificate_key /etc/nginx/tls/s3.rphilipsen.nl/privkey.pem;
 

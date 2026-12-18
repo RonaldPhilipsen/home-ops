@@ -8,6 +8,10 @@ server {
     
     server_name garage.rphilipsen.nl;
 
+    # Send a trace of each request to the OpenTelemetry agent on this host
+    otel_trace on;
+    otel_trace_context propagate;
+
     ssl_certificate /etc/nginx/tls/garage.rphilipsen.nl/fullchain.pem;
     ssl_certificate_key /etc/nginx/tls/garage.rphilipsen.nl/privkey.pem;
 

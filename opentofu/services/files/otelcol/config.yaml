@@ -1,0 +1,293 @@
+# The OpenTelemetry agent of the NAS. It sends the logs, metrics and traces of
+# the NAS to the gateway collector in the cluster. The agent writes no files:
+# the queue is in memory, and the receivers keep no position on disk. After a
+# restart the log receivers start at the end, so they can skip some lines.
+# The tokens are in files next to this file. Never put a secret in this file.
+# The body of each log record is the full line. The parsers only add the time,
+# the severity and a few attributes.
+
+extensions:
+  # Sends "Authorization: Bearer <token>". The extension watches the file.
+  bearertokenauth:
+    filename: /etc/otelcol/token
+
+receivers:
+  host_metrics:
+    collection_interval: 60s
+    scrapers:
+      cpu: {}
+      memory: {}
+      load: {}
+      # /var/log is a tmpfs (log2ram), so it counts as virtual. Only the listed
+      # mount points, because the others give errors in the sandbox of the unit.
+      filesystem:
+        include_virtual_filesystems: true
+        include_mount_points:
+          match_type: strict
+          mount_points:
+            - /
+            - /var/log
+            - /mnt/storage
+      disk:
+        exclude:
+          match_type: regexp
+          devices:
+            - ^(loop|ram)[0-9]+$
+      network: {}
+      paging: {}
+      processes: {}
+
+  journald:
+    priority: info
+    start_at: end
+
+  # The parsers send a line that does not match unchanged, and they log nothing
+  # about it. The operators after them check that the fields exist.
+
+  # nginx writes the "combined" format
+  file_log/nginx_access:
+    include:
+      - /var/log/nginx/access.log
+    start_at: end
+    resource:
+      service.name: nginx
+    operators:
+      - type: regex_parser
+        on_error: send_quiet
+        regex: '^(?P<client_address>\S+) \S+ (?P<user>\S+) \[(?P<timestamp>[^\]]+)\] "(?P<request>[^"]*)" (?P<status>\d{3}) (?P<bytes>\d+) "(?P<referer>[^"]*)" "(?P<user_agent>[^"]*)"'
+        timestamp:
+          parse_from: attributes.timestamp
+          layout: '%d/%b/%Y:%H:%M:%S %z'
+        severity:
+          parse_from: attributes.status
+          mapping:
+            info: [1xx, 2xx, 3xx]
+            warn: 4xx
+            error: 5xx
+      - type: remove
+        if: attributes.timestamp != nil
+        field: attributes.timestamp
+      - type: move
+        if: attributes.client_address != nil
+        from: attributes.client_address
+        to: attributes["client.address"]
+      - type: move
+        if: attributes.status != nil
+        from: attributes.status
+        to: attributes["http.response.status_code"]
+      - type: move
+        if: attributes.user_agent != nil
+        from: attributes.user_agent
+        to: attributes["user_agent.original"]
+
+  # For example: 2026/12/18 00:14:01 [error] 1234#1234: *5 message
+  file_log/nginx_error:
+    include:
+      - /var/log/nginx/error.log
+    start_at: end
+    resource:
+      service.name: nginx
+    operators:
+      - type: regex_parser
+        on_error: send_quiet
+        regex: '^(?P<timestamp>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}) \[(?P<level>[a-z]+)\] '
+        timestamp:
+          parse_from: attributes.timestamp
+          layout: '%Y/%m/%d %H:%M:%S'
+          location: Europe/Amsterdam
+        severity:
+          parse_from: attributes.level
+          mapping:
+            info2: notice
+            error2: crit
+            fatal: [alert, emerg]
+      - type: remove
+        if: attributes.timestamp != nil
+        field: attributes.timestamp
+
+  # The query log of Pi-hole in the format of dnsmasq. It is large, so the
+  # parser reads only the time. The lines have no level, so all are info.
+  # For example: Dec 18 00:30:01 dnsmasq[123]: query[A] example.com from ...
+  file_log/pihole:
+    include:
+      - /var/log/pihole/pihole.log
+    start_at: end
+    resource:
+      service.name: pihole
+    operators:
+      - type: regex_parser
+        on_error: send_quiet
+        regex: '^(?P<timestamp>[A-Z][a-z]{2} [ 0-9][0-9] \d{2}:\d{2}:\d{2}) '
+        timestamp:
+          parse_from: attributes.timestamp
+          layout: '%b %e %H:%M:%S'
+          location: Europe/Amsterdam
+      - type: remove
+        if: attributes.timestamp != nil
+        field: attributes.timestamp
+      - type: add
+        field: attributes.level
+        value: info
+      - type: severity_parser
+        parse_from: attributes.level
+      - type: remove
+        field: attributes.level
+
+  # For example: 2026-12-17 23:53:01.123 CET [1234M] INFO: message
+  file_log/pihole_ftl:
+    include:
+      - /var/log/pihole/FTL.log
+    start_at: end
+    resource:
+      service.name: pihole-ftl
+    operators:
+      - type: regex_parser
+        on_error: send_quiet
+        regex: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})(?: [A-Z]+)? \[[^\]]*\] (?P<level>[A-Z]+): '
+        timestamp:
+          parse_from: attributes.timestamp
+          layout: '%Y-%m-%d %H:%M:%S.%L'
+          location: Europe/Amsterdam
+        severity:
+          parse_from: attributes.level
+          mapping:
+            fatal: crit
+      - type: remove
+        if: attributes.timestamp != nil
+        field: attributes.timestamp
+
+  prometheus:
+    config:
+      global:
+        scrape_interval: 60s
+      scrape_configs:
+        - job_name: zot
+          static_configs:
+            - targets: [127.0.0.1:5000]
+        - job_name: garage
+          authorization:
+            type: Bearer
+            credentials_file: /etc/otelcol/garage-metrics-token
+          static_configs:
+            - targets: [127.0.0.1:3903]
+        # The node exporter runs only for the state of the RAID
+        - job_name: node
+          static_configs:
+            - targets: [127.0.0.1:9100]
+          metric_relabel_configs:
+            - source_labels: [__name__]
+              regex: node_md_.*
+              action: keep
+
+  # Traces of nginx and Garage. Only on the loopback address.
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+      http:
+        endpoint: 127.0.0.1:4318
+
+processors:
+  # The agent does not send its own log lines. When the cluster cannot take the
+  # data, each failure writes a line to the journal, which would fail again.
+  filter/self:
+    error_mode: ignore
+    logs:
+      log_record:
+        - IsMap(log.body) and log.body["_SYSTEMD_UNIT"] == "otelcol.service"
+  # The unit stops the agent at 256M
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+    spike_limit_mib: 40
+  # Hide secrets in query strings before they leave the NAS: the signature and
+  # the key of S3 presigned URLs, and the session id of Pi-hole. The nginx spans
+  # (http.target), the Garage spans (uri), the nginx access log and the Garage
+  # lines in the journal all hold the full query string. The other query
+  # parameters stay. Each statement uses the same pattern. "$$" keeps the
+  # collector from reading ${1} as an environment variable.
+  transform/query:
+    error_mode: ignore
+    trace_statements:
+      - replace_all_patterns(span.attributes, "value", "(?i)([?&](x-amz-signature|x-amz-credential|x-amz-security-token|sid)=)[^&#\" ]*", "$${1}REDACTED")
+    log_statements:
+      - replace_pattern(log.body, "(?i)([?&](x-amz-signature|x-amz-credential|x-amz-security-token|sid)=)[^&#\" ]*", "$${1}REDACTED") where IsString(log.body)
+      - replace_all_patterns(log.body, "value", "(?i)([?&](x-amz-signature|x-amz-credential|x-amz-security-token|sid)=)[^&#\" ]*", "$${1}REDACTED") where IsMap(log.body)
+      - replace_all_patterns(log.attributes, "value", "(?i)([?&](x-amz-signature|x-amz-credential|x-amz-security-token|sid)=)[^&#\" ]*", "$${1}REDACTED")
+  # Sets host.name to cm3588
+  resource_detection:
+    detectors:
+      - system
+    system:
+      hostname_sources:
+        - os
+  resource:
+    attributes:
+      - key: service.namespace
+        value: nas
+        action: upsert
+
+exporters:
+  otlp_http:
+    endpoint: https://otlp-internal.rphilipsen.nl
+    compression: gzip
+    auth:
+      authenticator: bearertokenauth
+    # In memory only. When the cluster cannot take the data for longer than
+    # the retries, the agent drops it. The batch processor is deprecated, so
+    # the queue makes the batches.
+    sending_queue:
+      enabled: true
+      queue_size: 1000
+      batch: {}
+
+service:
+  extensions:
+    - bearertokenauth
+  pipelines:
+    logs:
+      receivers:
+        - journald
+        - file_log/nginx_access
+        - file_log/nginx_error
+        - file_log/pihole
+        - file_log/pihole_ftl
+      processors:
+        - filter/self
+        - memory_limiter
+        - transform/query
+        - resource_detection
+        - resource
+      exporters:
+        - otlp_http
+    metrics:
+      receivers:
+        - host_metrics
+        - prometheus
+      processors:
+        - memory_limiter
+        - resource_detection
+        - resource
+      exporters:
+        - otlp_http
+    traces:
+      receivers:
+        - otlp
+      processors:
+        - memory_limiter
+        - transform/query
+        - resource_detection
+        - resource
+      exporters:
+        - otlp_http
+  telemetry:
+    logs:
+      level: warn
+    # Only for the check of the deployment script, on the loopback address
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 127.0.0.1
+                port: 8888
