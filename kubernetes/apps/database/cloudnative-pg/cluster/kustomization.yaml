@@ -9,7 +9,6 @@ resources:
   - ./objectstore.yaml
   - ./prometheusrule.yaml
   - ./scheduledbackup.yaml
-  - ./externalsecret.yaml
   - ./externalsecret-backup.yaml
   - ./pooler.yaml
 

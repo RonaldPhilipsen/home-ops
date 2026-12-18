@@ -1,8 +1,7 @@
 ---
 # yaml-language-server: $schema=https://github.com/datreeio/CRDs-catalog/raw/refs/heads/main/barmancloud.cnpg.io/objectstore_v1.json
 # An ObjectStore must be in the namespace of its cluster. The bucket is only
-# for pg-memini, and its key opens no other bucket. Backups from before the
-# move are in the bucket pg-backup, see Disaster-recovery.md.
+# for pg-memini, and its key opens no other bucket.
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:
