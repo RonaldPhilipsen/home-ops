@@ -112,6 +112,18 @@ module "hosts" {
   depends_on = [module.otelcol]
 }
 
+# Only the cluster nodes and the management VLAN reach the Garage RPC port. After
+# garage, because the script checks that Garage stays healthy.
+module "firewall" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/firewall"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.hosts]
+}
+
 # Last, because a mistake here stops the SSH login of the other modules
 module "sshd" {
   source = "./service"
@@ -120,7 +132,7 @@ module "sshd" {
   files         = "${path.module}/files/sshd"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.hosts]
+  depends_on = [module.firewall]
 }
 
 moved {

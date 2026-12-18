@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, and fo
 
 | Directory | Content | Access |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the firewall rule for the Garage RPC port | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
@@ -115,6 +115,8 @@ logrotate notes a failed log as rotated, so it waits for the next day or week. T
 ## Garage
 
 The NAS is one of three Garage nodes, and the other two are pods in the cluster. The scripts stop before any change if a node is not healthy.
+
+Garage listens for the other nodes on port 3901. Only the three Kubernetes nodes, 172.16.20.4 to 172.16.20.6, and the management VLAN, 192.168.99.0/24, can reach it. The pods connect from the address of their node. The module `firewall` in `host` loads the rule at boot, with the unit `garage-rpc-firewall.service`. It uses its own nftables table, `inet garage_rpc`, and does not block other ports. To see how many connections it dropped, run `sudo nft list table inet garage_rpc`. To open the port again, run `sudo systemctl stop garage-rpc-firewall`.
 
 `services` takes the binary from the container image of Garage. If a patch update fails, the script restores the previous version. After a failed minor update, it does not go back, because the metadata format can differ. It refuses a major update. For that, follow the migration guide of Garage.
 
