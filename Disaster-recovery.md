@@ -119,7 +119,18 @@ Do not create a new array or a new file system. Both commands destroy the data.
 
     The clients are the three Kubernetes nodes and the management VLAN (Mgmt, VLAN 99, 192.168.99.0/24), where the admin workstation is. Home Assistant (172.16.10.24) gets only its backups and read-only Media. Do not add the default LAN, `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files. The Garage data is in `/mnt/storage/garage`, outside the exports, so no share shows it. A client with root can still reach it through an export of the array that has `no_subtree_check`.
 
-2. Create the user and the folder for the Home Assistant backups. The backups are in an image with its own file system, because an NFS export is no boundary inside a file system.
+2. Close the folders below the bind mounts of `data`, `config`, `Photos` and `Volsync`. Home Assistant mounts the NFSv4 root `/exports`. Without `crossmnt`, the NFS server shows Home Assistant the folders below these mounts, not the mounts. With mode 000 and no content, those folders show nothing. A bind mount of `/` shows the folders below the mounts:
+
+    ```sh
+    sudo mkdir -p /mnt/root-view && sudo mount --bind / /mnt/root-view
+    ls -A /mnt/root-view/exports/{data,config,Photos,Volsync}
+    sudo chmod 000 /mnt/root-view/exports/{data,config,Photos,Volsync}
+    sudo umount /mnt/root-view
+    ```
+
+    If `ls` shows a file, move it to the array before the `chmod`. Never add `crossmnt` or `nohide` to the line of 172.16.10.24, because then Home Assistant can enter the four shares.
+
+3. Create the user and the folder for the Home Assistant backups. The backups are in an image with its own file system, because an NFS export is no boundary inside a file system.
 
     ```sh
     sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin ha-backup
@@ -127,14 +138,14 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo mkdir -p /exports/home-assistant
     ```
 
-3. If `/mnt/storage/home-assistant/backups.img` does not exist, create an empty image. These commands destroy an image that exists.
+4. If `/mnt/storage/home-assistant/backups.img` does not exist, create an empty image. These commands destroy an image that exists.
 
     ```sh
     sudo truncate -s 1T /mnt/storage/home-assistant/backups.img
     sudo mkfs.ext4 -m 0 -T largefile -L ha-backups /mnt/storage/home-assistant/backups.img
     ```
 
-4. Mount the image and export it.
+5. Mount the image and export it.
 
     ```sh
     echo "/mnt/storage/home-assistant/backups.img /exports/home-assistant ext4 loop,nofail,nosuid,nodev,noexec,noatime,discard,x-systemd.requires-mounts-for=/mnt/storage,x-systemd.before=nfs-server.service 0 0" | sudo tee -a /etc/fstab
@@ -146,9 +157,9 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo exportfs -ra
     ```
 
-5. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
-6. Restart rpcbind with `sudo systemctl restart rpcbind`.
-7. On your workstation, run `showmount -e 172.16.20.7`. The list must show `/exports`, the five shares and `/exports/home-assistant`.
+6. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
+7. Restart rpcbind with `sudo systemctl restart rpcbind`.
+8. On your workstation, run `showmount -e 172.16.20.7`. The list must show `/exports`, the five shares and `/exports/home-assistant`.
 
 ### Install Pi-hole
 
