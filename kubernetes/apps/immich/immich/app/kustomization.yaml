@@ -9,8 +9,10 @@ resources:
   - ./pvc.yaml
   - ./externalsecret.yaml
   - ./httproute.yaml
+# The config file holds no secrets: the server reads those from IMMICH_CONFIG_*
+# env vars (secret immich-config-env).
 configMapGenerator:
-  - name: immich-config-tpl
+  - name: immich-config
     files:
       - immich-config.yaml=./config/immich-config.yaml
     options:

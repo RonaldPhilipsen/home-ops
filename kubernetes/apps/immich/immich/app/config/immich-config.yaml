@@ -146,20 +146,16 @@ notifications:
     enabled: true
     from: Immich@rphilipsen.nl
     replyTo: "Webmaster@rphilipsen.nl"
+    # host, port, username and password: IMMICH_CONFIG_* env (helmrelease.yaml)
     transport:
-      host: "{{ .SMTP_HOST }}"
       ignoreCert: false
-      password: "{{ .SMTP_PASSWORD }}"
-      port: {{ .SMTP_PORT }}
       secure: true
-      username: "{{ .SMTP_USERNAME }}"
 
 oauth:
   autoLaunch: true
   autoRegister: true
   buttonText: Login with OAuth
-  clientId: "{{ .IMMICH_OAUTH_CLIENT_ID }}"
-  clientSecret: "{{ .IMMICH_OAUTH_CLIENT_SECRET }}"
+  # clientId and clientSecret: IMMICH_CONFIG_* env (helmrelease.yaml)
   defaultStorageQuota: null
   enabled: true
   issuerUrl: https://auth.rphilipsen.nl
@@ -174,6 +170,9 @@ oauth:
   timeout: 30000
   tokenEndpointAuthMethod: client_secret_post
 
+# Logins go through Authelia (OAuth) only. A passkey would skip it.
+passkey:
+  enabled: false
 passwordLogin:
   enabled: false
 reverseGeocoding:
@@ -186,7 +185,7 @@ server:
 storageTemplate:
   enabled: true
   hashVerificationEnabled: true
-  template: '{{ "{{" }}y{{ "}}" }}/{{ "{{" }}y{{ "}}" }}-{{ "{{" }}MM{{ "}}" }}-{{ "{{" }}dd{{ "}}" }}/{{ "{{" }}filename{{ "}}" }}'
+  template: '{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}'
 
 templates:
   email:

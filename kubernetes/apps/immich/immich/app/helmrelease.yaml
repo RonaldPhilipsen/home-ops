@@ -70,6 +70,10 @@ spec:
       main:
         containers:
           main:
+            env:
+              # Deprecated in v4. The config file sets machineLearning.urls,
+              # and null removes the chart default.
+              IMMICH_MACHINE_LEARNING_URL: null
             envFrom:
               - secretRef:
                   name: immich-db-config
@@ -173,7 +177,7 @@ spec:
               image:
                 repository: ghcr.io/immich-app/immich-server
                 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
-                tag: v3.4.3@sha256:28d427a66d98fd2812211fb596639eab213d3450472b458601cf8de8d2e81440
+                tag: v4.0.0@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
               env:
                 # Immich defaults the host to "::". The OpenTelemetry
                 # Prometheus exporter then builds the base URL
@@ -185,6 +189,39 @@ spec:
                     secretKeyRef:
                       name: immich-valkey-auth
                       key: password
+                # System config values kept out of the config file. One
+                # entry per key: a server envFrom list would replace the
+                # shared one (immich-db-config), not add to it.
+                IMMICH_CONFIG_OAUTH_CLIENT_ID:
+                  valueFrom:
+                    secretKeyRef:
+                      name: immich-config-env
+                      key: IMMICH_CONFIG_OAUTH_CLIENT_ID
+                IMMICH_CONFIG_OAUTH_CLIENT_SECRET:
+                  valueFrom:
+                    secretKeyRef:
+                      name: immich-config-env
+                      key: IMMICH_CONFIG_OAUTH_CLIENT_SECRET
+                IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_HOST:
+                  valueFrom:
+                    secretKeyRef:
+                      name: immich-config-env
+                      key: IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_HOST
+                IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_PORT:
+                  valueFrom:
+                    secretKeyRef:
+                      name: immich-config-env
+                      key: IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_PORT
+                IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_USERNAME:
+                  valueFrom:
+                    secretKeyRef:
+                      name: immich-config-env
+                      key: IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_USERNAME
+                IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_PASSWORD:
+                  valueFrom:
+                    secretKeyRef:
+                      name: immich-config-env
+                      key: IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_PASSWORD
               # Observed: ~0.006 cores / 1.3Gi idle, ~0.5 cores / 1.5Gi
               # during the nightly jobs. No CPU limit, so large imports and
               # thumbnail runs can burst; the memory limit leaves headroom
@@ -195,13 +232,22 @@ spec:
                   memory: 1536Mi
                 limits:
                   memory: 4Gi
+      persistence:
+        # Immich v4 cache folder: data the server can download again (first
+        # user: reverse geocoding). Kept on the node, lost on a pod restart.
+        cache:
+          enabled: true
+          type: emptyDir
+          sizeLimit: 2Gi
+          globalMounts:
+            - path: /cache
     immich:
       metrics:
         enabled: true
       persistence:
         library:
           existingClaim: photos-nfs
-      configurationKind: Secret
+      configurationKind: ConfigMap
       existingConfiguration: immich-config
     machine-learning:
       controllers:
@@ -211,7 +257,7 @@ spec:
               image:
                 repository: ghcr.io/immich-app/immich-machine-learning
                 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-machine-learning
-                tag: v3.4.3@sha256:a8a8c972335745250e80b45d4bbaa5f011c3d66f17729f4ecb0ce9147d07525d
+                tag: v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
               # Processes uploaded photos. The limit keeps a bad upload from
               # taking the node down. The peak in 30 days was 1.5Gi.
               resources:
