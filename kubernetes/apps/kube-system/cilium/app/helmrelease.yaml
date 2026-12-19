@@ -101,12 +101,20 @@ spec:
                       - destination_namespace
                       - destination_workload
                       - traffic_direction
-                # Each Trivy scan is a Job with a unique name, and so a new
-                # workload label. The agent never drops those series, until
-                # the response is too large to scrape. httpV2 counts the HTTP
-                # responses, so the scan pod is the destination.
+                # Each Trivy scan, Forgejo Actions task and Renovate run is a
+                # Job with a unique name, and so a new workload label. The
+                # agent never drops those series, until the response is too
+                # large to scrape. A Trivy scan pod is the destination of the
+                # requests, a task or Renovate pod is the source.
                 excludeFilters:
                   - destination_pod: ["trivy-system/scan-"]
+                  - source_pod:
+                      - forgejo-runner/forgejo-runner-task-
+                      - forgejo-runner-docker/forgejo-runner-task-
+                      - forgejo-runner-home-ops/forgejo-runner-task-
+                      - forgejo-runner-light/forgejo-runner-task-
+                      - forgejo-runner-omada/forgejo-runner-task-
+                      - renovate/renovate-forgejo-
         serviceMonitor:
           enabled: true
         # ConfigMaps only: grafanadashboard.yaml imports them into Grafana.
