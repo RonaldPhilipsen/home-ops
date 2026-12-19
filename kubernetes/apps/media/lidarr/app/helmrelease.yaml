@@ -195,6 +195,16 @@ spec:
                   timeoutSeconds: 1
                   failureThreshold: 3
               readiness: *probes
+            resources:
+              requests:
+                cpu: 20m
+                memory: 384Mi
+              limits:
+                # without these, the namespace LimitRange sets 100m and 256Mi:
+                # the CPU limit throttles the .NET startup and the kernel
+                # kills the app at the memory limit every few minutes
+                cpu: "1"
+                memory: 2Gi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
