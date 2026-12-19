@@ -29,6 +29,15 @@ spec:
       minDuration: 6h
   maintenance:
     enabled: true
+    # Without this, a namespace with a LimitRange (media, default, games) gives
+    # the job its default limit of 256Mi, and a full run of a large repository
+    # is OOMKilled.
+    mover:
+      resources:
+        requests:
+          memory: 256Mi
+        limits:
+          memory: 1Gi
     schedule:
       quick:
         cron: "0 */6 * * *"
