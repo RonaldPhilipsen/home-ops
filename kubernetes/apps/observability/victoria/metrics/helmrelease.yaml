@@ -320,7 +320,7 @@ spec:
           rules:
             - apiGroups: [""]
               resources: [secrets]
-              resourceNames: [garage-secret]
+              resourceNames: [garage-secret, zot-metrics-auth]
               verbs: [get]
         - apiVersion: rbac.authorization.k8s.io/v1
           kind: RoleBinding
