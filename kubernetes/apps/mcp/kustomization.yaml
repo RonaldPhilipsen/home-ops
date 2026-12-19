@@ -12,6 +12,7 @@ resources:
   - ./spire-bundle-publisher.yaml
   - ./toolhive/crds/ks.yaml
   - ./toolhive/operator/ks.yaml
+  - ./toolhive/valkey/ks.yaml
   - ./toolhive/config/ks.yaml
   - ./toolhive/grafana/ks.yaml
   - ./toolhive/github/secret/ks.yaml

@@ -29,3 +29,9 @@ spec:
       backendRefs:
         - name: vmcp-ai-mcp
           port: 4483
+      # Without a timeout, Envoy ends a request after 15 seconds. A tool call
+      # or the first find_tool of a session can take longer, and the MCP event
+      # streams stay open. The idle timeout of the listener (300s) still
+      # applies.
+      timeouts:
+        request: 0s

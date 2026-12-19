@@ -1,0 +1,15 @@
+---
+# The append-only file of Valkey, so that logins and MCP sessions survive a
+# restart. No backup: if it is lost, clients log in again and the vMCP
+# embeds its tools again.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: toolhive-valkey
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: linstor-replicated

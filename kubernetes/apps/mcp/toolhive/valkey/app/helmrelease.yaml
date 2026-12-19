@@ -1,0 +1,127 @@
+---
+# Valkey for the vMCP ai-mcp: its OAuth server (registered clients, refresh
+# tokens), its MCP sessions and the tool embeddings of its optimizer. With
+# memory storage, every restart of ai-mcp logged all clients out, and every
+# new session embedded all tools again. Discus cannot serve this: ToolHive
+# uses Lua scripts, WATCH and MULTI/EXEC.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: toolhive-valkey
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  maxHistory: 2
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 5
+  values:
+    defaultPodOptions:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        runAsNonRoot: true
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      toolhive-valkey:
+        annotations:
+          # A renewed certificate needs a restart
+          secret.reloader.stakater.com/reload: toolhive-valkey-tls
+        # The volume is ReadWriteOnce
+        strategy: Recreate
+        containers:
+          main:
+            image:
+              repository: docker.io/valkey/valkey
+              tag: 9.1.2-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+            command:
+              - valkey-server
+            # TLS only, and a password for the user "default". The
+            # append-only file keeps the data over a restart. noeviction: a
+            # full Valkey refuses writes instead of dropping refresh tokens.
+            args:
+              - --port
+              - "0"
+              - --tls-port
+              - "6379"
+              - --tls-cert-file
+              - /tls/tls.crt
+              - --tls-key-file
+              - /tls/tls.key
+              - --tls-ca-cert-file
+              - /tls/ca.crt
+              - --tls-auth-clients
+              - "no"
+              - --requirepass
+              - $(REDISCLI_AUTH)
+              - --dir
+              - /data
+              - --appendonly
+              - "yes"
+              - --maxmemory
+              - 192mb
+              - --maxmemory-policy
+              - noeviction
+            env:
+              # valkey-cli of the probes reads the password from here
+              REDISCLI_AUTH:
+                valueFrom:
+                  secretKeyRef:
+                    name: toolhive-valkey-auth
+                    key: password
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    # The certificate has no name for localhost
+                    command: [valkey-cli, --tls, --insecure, ping]
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 6
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+    service:
+      app:
+        controller: toolhive-valkey
+        ports:
+          redis:
+            port: 6379
+    persistence:
+      data:
+        existingClaim: toolhive-valkey
+        globalMounts:
+          - path: /data
+      tls:
+        type: secret
+        name: toolhive-valkey-tls
+        globalMounts:
+          - path: /tls
+            readOnly: true

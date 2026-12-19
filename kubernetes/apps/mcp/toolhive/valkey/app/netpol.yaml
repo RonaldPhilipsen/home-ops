@@ -1,0 +1,23 @@
+---
+# Valkey, on top of the default deny of the namespace
+# (kubernetes/apps/mcp/netpol.yaml). Only the vMCP ai-mcp uses it. The
+# probes run valkey-cli inside the pod, so the kubelet needs no access.
+# Valkey makes no connections: no egress rule.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: toolhive-valkey
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: toolhive-valkey
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: virtualmcpserver
+            app.kubernetes.io/instance: ai-mcp
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP

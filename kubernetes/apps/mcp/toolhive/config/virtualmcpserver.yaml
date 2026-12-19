@@ -13,6 +13,24 @@ spec:
       conflictResolutionConfig:
         priorityOrder:
           - memini
+      # With priority, a tool name that two backends outside priorityOrder
+      # share disappears for both. The Victoria backends all have query and
+      # documentation, so give those tools unique names.
+      tools:
+        - workload: victoriametrics
+          overrides:
+            query:
+              name: metrics_query
+            documentation:
+              name: metrics_documentation
+        - workload: victorialogs
+          overrides:
+            query:
+              name: logs_query
+        - workload: victoriatraces
+          overrides:
+            documentation:
+              name: traces_documentation
     optimizer:
       embeddingProvider: openai
       # memini's embedding server in namespace ai
@@ -25,10 +43,23 @@ spec:
   telemetryConfigRef:
     name: shared-otel
     serviceName: vmcp
+  # MCP sessions in Valkey (toolhive/valkey), so they survive a restart. The
+  # optimizer also keeps its tool embeddings there, so a new session embeds
+  # only new or changed tools instead of every tool.
+  sessionStorage:
+    provider: redis
+    address: &valkey toolhive-valkey.mcp.svc.cluster.local:6379
+    passwordRef: &valkeyPassword
+      name: toolhive-valkey-auth
+      key: password
+    tls: &valkeyTls
+      caCertSecretRef:
+        name: toolhive-valkey-tls
+        key: ca.crt
   # The vMCP is its own OAuth server for MCP clients (Claude Code registers
   # itself, RFC 7591). Users log in at Authelia (client toolhive, group
-  # lldap_admin only). The keys are in auth.yaml. Storage is in memory, so
-  # after a restart of the pod, clients must log in again.
+  # lldap_admin only). The keys are in auth.yaml. Registered clients and
+  # tokens are in Valkey, so clients stay logged in over a restart.
   # Turnstone does not use this vMCP. It has its own, with read-only tools
   # (toolhive/turnstone).
   authServerConfig:
@@ -39,6 +70,14 @@ spec:
     hmacSecretRefs:
       - name: toolhive-authserver-hmac
         key: hmac
+    storage:
+      type: redis
+      redis:
+        addr: *valkey
+        # No username: the password of the Valkey user "default"
+        aclUserConfig:
+          passwordSecretRef: *valkeyPassword
+        tls: *valkeyTls
     upstreamProviders:
       - name: authelia
         type: oidc

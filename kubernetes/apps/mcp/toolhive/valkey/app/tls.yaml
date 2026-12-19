@@ -1,0 +1,24 @@
+---
+# Valkey serves TLS only. The vMCP verifies the server against ca.crt of
+# this Secret. Reloader restarts Valkey when cert-manager renews it.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: toolhive-valkey-tls
+spec:
+  secretName: toolhive-valkey-tls
+  dnsNames:
+    - toolhive-valkey.mcp.svc.cluster.local
+    - toolhive-valkey.mcp.svc
+    - toolhive-valkey.mcp
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca

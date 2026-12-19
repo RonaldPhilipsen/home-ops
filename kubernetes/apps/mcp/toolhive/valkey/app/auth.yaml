@@ -1,0 +1,36 @@
+---
+# Password of the Valkey user "default". Generated in-cluster once
+# (refreshInterval "0": never regenerated), so it is not in git or
+# 1Password. Valkey requires it with --requirepass, and the vMCP ai-mcp reads
+# it for its session storage and for its OAuth server (virtualmcpserver.yaml).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/generators.external-secrets.io/password_v1alpha1.json
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: toolhive-valkey
+spec:
+  length: 40
+  digits: 8
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: toolhive-valkey-auth
+spec:
+  refreshInterval: "0"
+  target:
+    name: toolhive-valkey-auth
+    template:
+      engineVersion: v2
+      data:
+        password: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: toolhive-valkey

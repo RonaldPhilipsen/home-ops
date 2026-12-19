@@ -12,6 +12,9 @@ spec:
       namespace: external-secrets
     - name: toolhive-operator
       namespace: mcp
+    # Storage of the vMCP
+    - name: toolhive-valkey
+      namespace: mcp
     # memini in namespace ai, a backend of the vMCP
     - name: memini
       namespace: ai

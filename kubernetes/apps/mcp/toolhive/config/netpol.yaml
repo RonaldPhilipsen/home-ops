@@ -86,6 +86,14 @@ spec:
         - ports:
             - port: "8000"
               protocol: TCP
+    # Valkey: sessions, OAuth data and tool embeddings (toolhive/valkey)
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: toolhive-valkey
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
     # Traces and metrics to the OTel gateway collector (MCPTelemetryConfig
     # shared-otel)
     - toEndpoints:

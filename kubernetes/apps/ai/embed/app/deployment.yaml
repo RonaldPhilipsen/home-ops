@@ -45,10 +45,15 @@ spec:
             - --embedding
             - --pooling
             - last
+            # Eight requests at once share one context of 8192 tokens
+            # (--kv-unified), so one long text still gets the full context.
+            # A local test with 300 tool descriptions: 12.1s with two slots,
+            # 10.7s with eight, at the same memory.
             - --ctx-size
             - "8192"
             - --parallel
-            - "2"
+            - "8"
+            - --kv-unified
             - --batch-size
             - "4096"
             - --ubatch-size
