@@ -1,6 +1,7 @@
 ---
 # Zot in the cluster. The target is a pod IP, so serverName names the
-# certificate. Zot on the NAS is scraped by the OpenTelemetry agent on the NAS.
+# certificate. Zot shows the metrics only to the cache login. Zot on the NAS is
+# scraped by the OpenTelemetry agent on the NAS.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmservicescrape_v1beta1.json
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
@@ -17,3 +18,10 @@ spec:
       path: /metrics
       tlsConfig:
         serverName: registry-cluster.rphilipsen.nl
+      basicAuth:
+        username:
+          name: zot-metrics-auth
+          key: username
+        password:
+          name: zot-metrics-auth
+          key: password

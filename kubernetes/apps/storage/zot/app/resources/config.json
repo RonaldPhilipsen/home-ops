@@ -106,8 +106,8 @@
     },
     "accessControl": {
       "metrics": {
-        "anonymousPolicy": [
-          "read"
+        "users": [
+          "cache"
         ]
       },
       "repositories": {

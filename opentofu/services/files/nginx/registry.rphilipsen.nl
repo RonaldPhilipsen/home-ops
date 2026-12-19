@@ -12,6 +12,15 @@ map $arg_ns $image_cache {
     registry.erwanleboucher.dev registry.erwanleboucher.dev;
 }
 
+# Zot in the cluster copies the manifests from here, and it finds them in the
+# list of repositories. Only the Kubernetes nodes get that list.
+geo $registry_catalog_client {
+    default     0;
+    172.16.20.4 1;
+    172.16.20.5 1;
+    172.16.20.6 1;
+}
+
 server {
     http2 on;
     listen 443 ssl;
@@ -43,8 +52,22 @@ server {
         rewrite ^/v2/(.+)$ /v2/$image_cache/$1 break;
     }
 
-    location / {
+    # Only the registry API that clients use to pull and push images. The web
+    # interface, the metrics and the extensions of Zot get a 404.
+    location = /v2/ {
         proxy_pass http://127.0.0.1:5000;
+    }
+    location ~ ^/v2/[^_/][^?]*/(manifests|blobs|tags|referrers)/ {
+        proxy_pass http://127.0.0.1:5000;
+    }
+    location = /v2/_catalog {
+        if ($registry_catalog_client = 0) {
+            return 404;
+        }
+        proxy_pass http://127.0.0.1:5000;
+    }
+    location / {
+        return 404;
     }
 }
 
