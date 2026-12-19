@@ -13,7 +13,7 @@ spec:
       sectionName: https
   rules:
     # Forward auth at the gateway (see default/restfox). Only lldap_admin gets in.
-    # The webhook route below stays open: GitHub calls it.
+    # The webhook route below stays open: Forgejo calls it with a bearer token.
     - filters:
         - type: ExternalAuth
           externalAuth:

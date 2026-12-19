@@ -65,6 +65,9 @@ spec:
         - renovate-job
     webhook:
       enabled: true
+      # The address that the operator writes into the webhooks that it creates
+      # (httproute.yaml). The chart also adds this host to the allowed hosts.
+      baseUrl: https://renovate-webhook.rphilipsen.nl
 
     # The Discus cluster in discus.yaml. The operator connects to the cluster
     # client port, reads the slot table, and then talks to each node directly.

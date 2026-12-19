@@ -135,6 +135,15 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # The webhook to the Renovate operator, through the external gateway above
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: renovate
+            k8s:app: renovate-operator
+      toPorts:
+        - ports:
+            - port: "8082"
+              protocol: TCP
     - toFQDNs:
         - matchName: auth.rphilipsen.nl
       toPorts:

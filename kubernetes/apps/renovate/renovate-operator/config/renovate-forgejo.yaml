@@ -24,6 +24,26 @@ spec:
     name: renovate-job
     automountServiceAccountToken: false
   skipForks: true
+  # Forgejo sends its pull request and issue events to
+  # https://renovate-webhook.rphilipsen.nl/webhook/v1/forgejo, and the operator
+  # then starts a run for that repository. After each discovery the operator
+  # creates or repairs this webhook on every repository that it found. The
+  # webhook sends "Bearer <WEBHOOK_TOKEN>" in its Authorization header.
+  webhook:
+    enabled: true
+    authentication:
+      enabled: true
+      secretRef:
+        name: renovate-webhook
+        key: WEBHOOK_TOKEN
+    # Forgejo lets only a repository admin change webhooks, and the account
+    # "renovate" has write access. So the operator uses a token of the owner
+    # for this (externalsecret.yaml). The Renovate jobs do not get that token.
+    sync:
+      enabled: true
+      secretRef:
+        name: renovate-forgejo-webhook-sync
+        key: token
   provider:
     name: forgejo
     endpoint: https://git.rphilipsen.nl
