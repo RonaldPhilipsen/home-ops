@@ -112,8 +112,20 @@ module "hosts" {
   depends_on = [module.otelcol]
 }
 
-# Only the cluster nodes and the management VLAN reach the Garage RPC port. After
-# garage, because the script checks that Garage stays healthy.
+# Fixed ports for the NFSv3 helpers, so that the firewall can allow them
+module "nfs" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/nfs"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.hosts]
+}
+
+# Only the ports in use, each from the networks that need it. After garage and
+# nfs, because the script checks that Garage stays healthy and that NFS uses
+# the fixed ports.
 module "firewall" {
   source = "./service"
 
@@ -121,7 +133,7 @@ module "firewall" {
   files         = "${path.module}/files/firewall"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.hosts]
+  depends_on = [module.nfs]
 }
 
 # Last, because a mistake here stops the SSH login of the other modules

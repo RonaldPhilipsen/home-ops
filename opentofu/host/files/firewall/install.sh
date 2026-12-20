@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Limit the Garage RPC port 3901 to the cluster nodes and the management VLAN.
-# The script loads only its own nftables table, so the other ports stay open.
-# OpenTofu runs this as root. Safe to run again. If a step fails, the script
-# restores the previous rules.
+# Allow only the ports in use on the NAS, each from the networks that need it.
+# The script loads only its own nftables table, so other tables stay as they are.
+# It also removes the older table that limited only the Garage RPC port, because
+# the new table contains that rule. OpenTofu runs this as root. Safe to run
+# again. If a step fails, the script restores the previous rules.
 set -Eeuo pipefail
 
 # stdin can still hold the sudo password
@@ -11,9 +12,12 @@ exec </dev/null
 [[ ${EUID} -eq 0 ]] || { echo "run this script as root" >&2; exit 1; }
 cd "$(dirname "$(readlink -f "${0}")")"
 
-rules=/etc/nftables.d/garage-rpc.nft
-unit=/etc/systemd/system/garage-rpc-firewall.service
-backup=/var/backups/opentofu-garage-rpc
+rules=/etc/nftables.d/nas-firewall.nft
+unit=/etc/systemd/system/nas-firewall.service
+backup=/var/backups/opentofu-nas-firewall
+old_rules=/etc/nftables.d/garage-rpc.nft
+old_unit=/etc/systemd/system/garage-rpc-firewall.service
+old_backup=/var/backups/opentofu-garage-rpc
 
 # Garage says "fully operational" only when all three nodes are up
 healthy() {
@@ -27,32 +31,63 @@ healthy() {
     return 1
 }
 
-# The addresses that the rules accept. Keep this in step with garage-rpc.nft.
+# The sources that the rules accept for each port. Keep this in step with
+# nas-firewall.nft.
+nodes_and_management='^(172\.16\.20\.[4-6]|192\.168\.99\.[0-9]+)$'
+nfs_clients='^(172\.16\.20\.[4-6]|192\.168\.99\.[0-9]+|172\.16\.10\.24)$'
+lan='^(10\.[0-9.]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9.]+|192\.168\.[0-9.]+)$'
+nfs_ports='^(111|2049|4045|20048|32765)$'
 allowed() {
-    [[ ${1} =~ ^(127\.0\.0\.1|::1|172\.16\.20\.[4-6]|192\.168\.99\.[0-9]+)$ ]]
+    local port=${1} address=${2}
+    case ${port} in
+        22 | 8443 | 3901) [[ ${address} =~ ${nodes_and_management} ]] ;;
+        53 | 80 | 443) [[ ${address} =~ ${lan} ]] ;;
+        *) [[ ${port} =~ ${nfs_ports} && ${address} =~ ${nfs_clients} ]] ;;
+    esac
 }
 
 dpkg-query -W -f '${Status}' nftables 2>/dev/null | grep -q 'install ok installed' \
     || DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nftables
 
 # A syntax error must not change anything
-nft -c -f garage-rpc.nft
+nft -c -f nas-firewall.nft
 
-# Each node that is connected now must stay connected. A node outside the list,
-# for example a pod without the address of its node, would lose Garage.
-while read -r peer; do
-    [[ -z ${peer} ]] && continue
+# NFSv3 finds mountd, statd and lockd through rpcbind. Each of them must use a
+# port that the rules allow. The module nfs fixes the ports, but they change only
+# when the NFS server starts again.
+registered=$(rpcinfo -p)
+wrong=$(awk 'NR > 1 && $4 !~ /^(111|2049|4045|20048|32765)$/ { print $5 "/" $3 " on port " $4 }' <<<"${registered}" | sort -u)
+if [[ -n ${wrong} ]]; then
+    echo "These RPC services use ports that the rules would drop. Nothing changed." >&2
+    echo "${wrong}" >&2
+    echo "Reboot the NAS, or restart the NFS server, so that they use the ports in /etc/nfs.conf.d. Then apply again." >&2
+    exit 1
+fi
+
+# Each client that is connected now must stay connected. A client outside the
+# rules, for example on an unknown network, would lose its service. Traffic from
+# the NAS to its own addresses goes through the loopback interface, which the
+# rules accept.
+own=$(ip -o addr show | awk '{ print $4 }' | cut -d/ -f1)
+listening=$(ss -Hltn | awk '{ print $4 }' | sed -E 's/.*:([0-9]+)$/\1/' | sort -u)
+while read -r local peer; do
+    [[ -z ${local} ]] && continue
+    port=${local##*:}
+    grep -qx "${port}" <<<"${listening}" || continue
     address=$(sed -E 's/^\[(::ffff:)?//; s/\]?:[0-9]+$//' <<<"${peer}")
-    allowed "${address}" || { echo "${address} uses Garage RPC now, but the rules would drop it. Nothing changed." >&2; exit 1; }
-done < <(ss -Htn state established '( sport = :3901 )' | awk '{ print $4 }')
+    grep -qxF "${address}" <<<"${own}" && continue
+    allowed "${port}" "${address}" \
+        || { echo "${address} uses port ${port} now, but the rules would drop it. Nothing changed." >&2; exit 1; }
+done < <(ss -Htn state established | awk '{ print $3, $4 }')
 
 garage=false
 if healthy 1; then garage=true; fi
 
-if cmp -s garage-rpc.nft "${rules}" && cmp -s garage-rpc-firewall.service "${unit}" \
-    && systemctl is-enabled --quiet garage-rpc-firewall.service \
-    && systemctl is-active --quiet garage-rpc-firewall.service; then
-    echo "the Garage RPC port is limited, nothing changed"
+if cmp -s nas-firewall.nft "${rules}" && cmp -s nas-firewall.service "${unit}" \
+    && systemctl is-enabled --quiet nas-firewall.service \
+    && systemctl is-active --quiet nas-firewall.service \
+    && [[ ! -e ${old_unit} ]]; then
+    echo "the firewall allows only the ports in use, nothing changed"
     exit 0
 fi
 
@@ -60,17 +95,25 @@ rollback() {
     trap - ERR
     set +e
     echo "failed, restoring the previous rules" >&2
+    # First the old Garage rule, so that port 3901 is never open to all
+    if [[ -f ${old_backup}.service && ! -e ${old_unit} ]]; then
+        install -m 0644 "${old_backup}.nft" "${old_rules}"
+        install -m 0644 "${old_backup}.service" "${old_unit}"
+        systemctl daemon-reload
+        systemctl enable --quiet garage-rpc-firewall.service
+        systemctl start garage-rpc-firewall.service
+    fi
     if [[ -f ${backup}.nft ]]; then
         install -m 0644 "${backup}.nft" "${rules}"
         nft -f "${rules}"
     else
         rm -f "${rules}"
-        nft delete table inet garage_rpc 2>/dev/null
+        nft delete table inet nas_firewall 2>/dev/null
     fi
     if [[ -f ${backup}.service ]]; then
         install -m 0644 "${backup}.service" "${unit}"
     else
-        systemctl disable --quiet garage-rpc-firewall.service 2>/dev/null
+        systemctl disable --quiet nas-firewall.service 2>/dev/null
         rm -f "${unit}"
     fi
     systemctl daemon-reload
@@ -78,28 +121,46 @@ rollback() {
 }
 
 install -d -m 0755 -o root -g root /var/backups
-rm -f "${backup}.nft" "${backup}.service"
+rm -f "${backup}.nft" "${backup}.service" "${old_backup}.nft" "${old_backup}.service"
 if [[ -f ${rules} ]]; then install -m 0644 "${rules}" "${backup}.nft"; fi
 if [[ -f ${unit} ]]; then install -m 0644 "${unit}" "${backup}.service"; fi
+# Keep the old Garage rule until the new table works
+if [[ -f ${old_unit} && -f ${old_rules} ]]; then
+    install -m 0644 "${old_rules}" "${old_backup}.nft"
+    install -m 0644 "${old_unit}" "${old_backup}.service"
+fi
 trap rollback ERR
 
 install -d -m 0755 -o root -g root /etc/nftables.d
-install -m 0644 -o root -g root garage-rpc.nft "${rules}"
-install -m 0644 -o root -g root garage-rpc-firewall.service "${unit}"
+install -m 0644 -o root -g root nas-firewall.nft "${rules}"
+install -m 0644 -o root -g root nas-firewall.service "${unit}"
 systemctl daemon-reload
-systemctl enable --quiet garage-rpc-firewall.service
-# One nft transaction replaces the table, so the port is never open in between
-if systemctl is-active --quiet garage-rpc-firewall.service; then
-    systemctl reload garage-rpc-firewall.service
+systemctl enable --quiet nas-firewall.service
+# One nft transaction replaces the table, so the ports are never open in between
+if systemctl is-active --quiet nas-firewall.service; then
+    systemctl reload nas-firewall.service
 else
-    systemctl start garage-rpc-firewall.service
+    systemctl start nas-firewall.service
 fi
 
 # Not with a pipe: grep -q stops early, and then nft fails with SIGPIPE
-loaded=$(nft list table inet garage_rpc)
-grep -q 'tcp dport 3901 counter packets [0-9]* bytes [0-9]* drop' <<<"${loaded}"
+loaded=$(nft list table inet nas_firewall)
+grep -q 'policy drop;' <<<"${loaded}"
+grep -q 'tcp dport 3901 ip saddr @nodes_and_management accept' <<<"${loaded}"
+
+# The new table limits port 3901 too, so the old table can go. Stop deletes it.
+if [[ -e ${old_unit} ]]; then
+    systemctl disable --quiet --now garage-rpc-firewall.service
+    rm -f "${old_unit}" "${old_rules}"
+    systemctl daemon-reload
+fi
+
 # The rules must not cut Garage off from the pods
 [[ ${garage} == false ]] || healthy 30
+for service in ssh nginx pihole-FTL nfs-server; do
+    systemctl is-active --quiet "${service}.service"
+done
 
 trap - ERR
-echo "only the nodes and the management VLAN reach the Garage RPC port"
+rm -f "${old_backup}.nft" "${old_backup}.service"
+echo "the firewall allows only the ports in use"

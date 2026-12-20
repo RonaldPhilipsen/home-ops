@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, and fo
 
 | Directory | Content | Access |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the firewall rule for the Garage RPC port | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the fixed NFS ports, the firewall | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
@@ -116,9 +116,76 @@ logrotate notes a failed log as rotated, so it waits for the next day or week. T
 
 The NAS is one of three Garage nodes, and the other two are pods in the cluster. The scripts stop before any change if a node is not healthy.
 
-Garage listens for the other nodes on port 3901. Only the three Kubernetes nodes, 172.16.20.4 to 172.16.20.6, and the management VLAN, 192.168.99.0/24, can reach it. The pods connect from the address of their node. The module `firewall` in `host` loads the rule at boot, with the unit `garage-rpc-firewall.service`. It uses its own nftables table, `inet garage_rpc`, and does not block other ports. To see how many connections it dropped, run `sudo nft list table inet garage_rpc`. To open the port again, run `sudo systemctl stop garage-rpc-firewall`.
+Garage listens for the other nodes on port 3901. Only the three Kubernetes nodes, 172.16.20.4 to 172.16.20.6, and the management VLAN, 192.168.99.0/24, can reach it. The pods connect from the address of their node. The firewall of the NAS has this rule, see "Firewall".
 
 `services` takes the binary from the container image of Garage. If a patch update fails, the script restores the previous version. After a failed minor update, it does not go back, because the metadata format can differ. It refuses a major update. For that, follow the migration guide of Garage.
+
+## Firewall
+
+The module `firewall` in `host` lets only the ports in use into the NAS. It uses its own nftables table, `inet nas_firewall`, in `/etc/nftables.d/nas-firewall.nft`. The unit `nas-firewall.service` loads it at boot, before the network starts. Outgoing traffic stays open, and other tables, for example the DNS redirect in `ip nat`, stay as they are. The table replaces the older table `inet garage_rpc` and its unit `garage-rpc-firewall.service`, and the script removes them.
+
+| Port | Service | From |
+| --- | --- | --- |
+| 22/tcp | SSH | The nodes and the management VLAN |
+| 53/tcp+udp | Pi-hole | All private networks |
+| 80/tcp, 443/tcp | nginx | All private networks |
+| 123/udp | ntpsec | All private networks |
+| 3901/tcp | Garage RPC | The nodes and the management VLAN |
+| 8443/tcp | Registry pushes | The nodes and the management VLAN |
+| 111, 2049, 4045, 20048, 32765 tcp+udp | rpcbind, NFS, lockd, mountd, statd | The clients in `/etc/exports` |
+
+The rules also accept ping, IPv6 neighbor discovery, DHCP answers, the loopback interface and the answers to connections that the NAS opened. All private networks means 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16, because devices on several VLANs use DNS and the time server of the NAS. The NAS has only a link-local IPv6 address, so the rules drop all other IPv6.
+
+The kopiur repositories mount paths such as `/exports/Volsync/kopia`, and only NFSv3 finds those paths. NFSv3 needs mountd, statd and lockd, and these get a new port at each start. The module `nfs` gives them fixed ports in `/etc/nfs.conf.d/10-home-ops-ports.conf` and `/etc/modprobe.d/lockd-ports.conf`. The script restarts nothing, because a restart of mountd also restarts the NFS server, and then all clients wait about 90 seconds. The new ports apply at the next start of the NFS server. Until then, the module `firewall` refuses to load the rules. To add an NFS client, change `/etc/exports` and the set `nfs_clients`.
+
+Before it changes anything, the script checks the RPC ports and each open connection to the NAS. It stops and names a port or a client that the rules drop. After the change, it checks that Garage is still healthy. If Garage is not healthy, the script restores the previous rules.
+
+### Apply the firewall for the first time
+
+A mistake in the rules can stop your SSH login, so a timer opens all ports again after 10 minutes.
+
+1. Apply `host` from your workstation. The module `nfs` adds the fixed ports. The module `firewall` stops and names the RPC services that still use other ports.
+2. At a quiet time, restart statd and the NFS server on the NAS, or reboot the NAS. The NFS clients wait for up to about 90 seconds. Then make sure that `rpcinfo -p` shows only the ports in the table above.
+
+    ```sh
+    sudo systemctl restart rpc-statd.service nfs-server.service
+    rpcinfo -p
+    ```
+
+3. Start the timer on the NAS:
+
+    ```sh
+    sudo systemd-run --on-active=10min --unit=nas-firewall-undo systemctl stop nas-firewall.service
+    ```
+
+4. Apply `host` again from your workstation.
+5. Open a new SSH session to the NAS and check the services.
+6. Stop the timer:
+
+    ```sh
+    sudo systemctl stop nas-firewall-undo.timer
+    ```
+
+If you cannot log in, wait for the timer. The unit stays enabled, so the rules return at the next boot. Correct the rules before then.
+
+### See what the rules drop
+
+```sh
+sudo nft list table inet nas_firewall
+sudo journalctl -k -g 'nas-firewall drop' --since -1h
+```
+
+The table shows a counter for each kind of dropped packet. The kernel log has at most 10 lines per minute. Broadcasts and multicasts get no log line.
+
+### Open all ports again
+
+```sh
+sudo systemctl stop nas-firewall.service
+```
+
+Stop deletes only the table, and all ports are open. At the next boot, or with `sudo systemctl start nas-firewall.service`, the rules return. To remove the firewall, also run `sudo systemctl disable nas-firewall.service`.
+
+To go back to the older rule for only the Garage port, first stop and disable `nas-firewall.service`. Then revert the commit and apply `host` again.
 
 ## Pi-hole
 
