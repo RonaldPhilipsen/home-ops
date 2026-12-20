@@ -46,8 +46,10 @@ spec:
       tag: 13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
     plugin:
       image:
-        repository: registry.erwanleboucher.dev/eleboucher/runner-k8s-plugin
-        tag: 13.3.1@sha256:efb3dedcdd60ce99243dd3d560bf1fad2a06bb1f27a689feb9a220b84e3497e2
+        # Own build of the upstream plugin, signed with cosign. It sends the job
+        # environment through stdin, so the exec request URL holds no secrets.
+        repository: ghcr.io/ronaldphilipsen/runner-k8s-plugin
+        tag: 13.3.1.2@sha256:09bb1562e002dcf16a58cb20fbad9a4ccf72ad3f439c605cb351f8fa2bc07574
       resources:
         requests:
           cpu: 5m
