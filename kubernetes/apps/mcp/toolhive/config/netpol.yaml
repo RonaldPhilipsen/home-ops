@@ -125,13 +125,6 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
-    # ha-mcp server inside Home Assistant (hass.rphilipsen.nl), plain HTTP
-    - toCIDR:
-        - 172.16.10.24/32
-      toPorts:
-        - ports:
-            - port: "9584"
-              protocol: TCP
 ---
 # The MCP proxies (one Deployment per MCPServer, label
 # app.kubernetes.io/name=mcpserver). They have no authentication of their

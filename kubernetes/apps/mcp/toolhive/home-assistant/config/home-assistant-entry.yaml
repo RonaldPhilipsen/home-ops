@@ -1,4 +1,6 @@
 ---
+# The MCP server that is built into Home Assistant (integration "Model
+# Context Protocol Server").
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1beta1.json
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPServerEntry
@@ -6,6 +8,10 @@ metadata:
   name: home-assistant
 spec:
   groupRef:
-    name: configured-disabled-tools
+    name: ai-tools
   remoteUrl: https://hass.rphilipsen.nl/api/mcp
   transport: streamable-http
+  # hass.rphilipsen.nl resolves to a LAN address.
+  allowPrivateEndpoint: true
+  externalAuthConfigRef:
+    name: home-assistant-auth
