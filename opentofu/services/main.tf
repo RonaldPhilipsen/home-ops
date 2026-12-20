@@ -168,11 +168,11 @@ module "pihole" {
 
   settings = {
     # renovate: datasource=github-releases depName=pi-hole/pi-hole
-    core = "v6.6"
+    core = "v6.7"
     # renovate: datasource=github-releases depName=pi-hole/web
-    web = "v6.6.1"
+    web = "v6.6.2"
     # renovate: datasource=github-releases depName=pi-hole/FTL
-    ftl = "v6.9"
+    ftl = "v6.9.1"
   }
 
   depends_on = [module.nginx]
