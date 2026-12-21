@@ -430,7 +430,7 @@ spec:
         image:
           repository: victoriametrics/vmalert
           # renovate: datasource=docker depName=victoriametrics/vmalert
-          tag: v1.158.0@sha256:1c6ba1e3f3e627f8220f5e694ee15882958c0369b14bf2affc0d5058479950f1
+          tag: v1.159.0@sha256:def50f99c54475118ef0d03f0f06e0675fed67a90e7eb5bcf9ead2f12a0c795c
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # trust store = public CAs + internal CA, for HTTPS to the other
@@ -499,7 +499,7 @@ spec:
         image:
           repository: victoriametrics/victoria-metrics
           # renovate: datasource=docker depName=victoriametrics/victoria-metrics
-          tag: v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af
+          tag: v1.159.0@sha256:96d3d5b7f49e031b9fab57f4972ac792486fa0efa562bcc3b3113dffb6e1ea14
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # trust store = public CAs + internal CA, for HTTPS to the other
@@ -749,7 +749,7 @@ spec:
           image:
             repository: victoriametrics/vmauth
             # renovate: datasource=docker depName=victoriametrics/vmauth
-            tag: v1.158.0@sha256:40858d99ad669061db5ef48863f78d13e02edce45c53dcad0e4101ca8a7b3661
+            tag: v1.159.0@sha256:67f64c6321c1703cb9c0f80e65c5ba337ff620c2b995c9feb3ccf75281ae3666
           # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
           disableSelfServiceScrape: true
           # trust store = public CAs + internal CA, for HTTPS to the other
@@ -783,7 +783,7 @@ spec:
         image:
           repository: victoriametrics/vmagent
           # renovate: datasource=docker depName=victoriametrics/vmagent
-          tag: v1.158.0@sha256:3eeb7e7607687d926a2d70379575e0e087715a61a1d779c5e808ab7ca87c69d3
+          tag: v1.159.0@sha256:0ee1ecd8af77abec18f81a3905ea92f8dca3480bdbc4d85f178bab3ad4ac621e
         # self-scrape over HTTPS instead (VMServiceScrapes in tls.yaml)
         disableSelfServiceScrape: true
         # HTTPS to vmsingle (merged over the chart's generated remote write)
