@@ -12,7 +12,7 @@ spec:
   # Pin the OS variant: an in-place major upgrade needs the same Debian
   # release on the old and the new image. All databases use the C collation,
   # so a change of the base OS does not change index sort order.
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:bd26815770c863bc4b93365fa90a978b7c82003e4795bd371250cecc5de6637b
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:fadec19fa20bff42f0bdeeb340b990b1f82fcd15510b8dcc942f9f362a893206
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname
