@@ -12,8 +12,8 @@ spec:
     spec:
       interval: 5m
       ref:
-        tag: v0.7.47
-        digest: sha256:e81dca54f2997d8dab6e6dace034e3c8bab935722e787f06821e05fd6d3764ad
+        tag: v0.7.48
+        digest: sha256:5f0ac4b5885bd10f9b7f4b0f93ff72f1206c8405c235312a739b343aee49e418
       url: oci://ghcr.io/eleboucher/charts/memini
   upgrade:
     force: true
