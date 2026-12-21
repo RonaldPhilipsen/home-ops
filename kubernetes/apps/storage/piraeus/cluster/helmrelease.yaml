@@ -21,6 +21,27 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
+  # A backup deletes its clone volume right after use. The LVM scan of the
+  # Talos host can hold the DRBD device open at that moment, so the first
+  # "drbdsetup down" fails with one error report, and LINSTOR tries again
+  # with success. The chart alerts on one report. A real fault makes a report
+  # on each new try, so alert only on more than two. The "test" operations
+  # make the upgrade fail if the chart moves the rule.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: monitoring.coreos.com
+              version: v1
+              kind: PrometheusRule
+              name: piraeus-datastore
+            patch: |
+              - op: test
+                path: /spec/groups/0/rules/1/alert
+                value: linstorSatelliteErrorRate
+              - op: replace
+                path: /spec/groups/0/rules/1/expr
+                value: increase(linstor_error_reports_count{module="SATELLITE"}[15m]) > 2
   # Two data copies on alpha and beta (raw partition r-linstor from
   # talos/patches/volumes/rawvolume-linstor.yaml). Charlie has no pool and
   # gets the diskless tiebreaker.
