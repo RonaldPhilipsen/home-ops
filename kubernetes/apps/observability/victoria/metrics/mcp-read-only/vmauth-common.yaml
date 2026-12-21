@@ -7,7 +7,7 @@ spec:
   image:
     repository: victoriametrics/vmauth
     # renovate: datasource=docker depName=victoriametrics/vmauth
-    tag: v1.158.0@sha256:40858d99ad669061db5ef48863f78d13e02edce45c53dcad0e4101ca8a7b3661
+    tag: v1.159.0@sha256:67f64c6321c1703cb9c0f80e65c5ba337ff620c2b995c9feb3ccf75281ae3666
   # self-scrape over HTTPS instead (tls.yaml)
   disableSelfServiceScrape: true
   # trust store = public CAs + internal CA, for HTTPS to the databases
