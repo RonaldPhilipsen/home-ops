@@ -26,7 +26,7 @@ spec:
       containers:
         - name: pgbouncer
           # The operator default has no digest, so the tag could be moved.
-          image: ghcr.io/cloudnative-pg/pgbouncer:1.26.2@sha256:8f0205cc5aa3d5ee98a28183f41459a4d47cf83c7fa1a9b93ee19734d5c3e18d
+          image: ghcr.io/cloudnative-pg/pgbouncer:1.26.2@sha256:8de393efefa500815547af9008474a8af5ae7b1d50ef2197a027443c345d7b28
           resources:
             requests:
               cpu: 50m
