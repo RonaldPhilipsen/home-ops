@@ -235,6 +235,14 @@ identity_providers:
           - preferred_username
           - name
     scopes: {}
+    lifespans:
+      custom:
+        # The default refresh token lives 90 minutes. The ToolHive vMCP uses
+        # this token only when an MCP client refreshes its own token, so a
+        # client that was idle for longer had to log in again. 7 days is the
+        # life of the refresh token that the vMCP gives to its clients.
+        toolhive:
+          refresh_token: 7d
     # For clients that only lldap_admin members may use
     authorization_policies:
       lldap_admin_only:
@@ -415,6 +423,7 @@ identity_providers:
         authorization_policy: lldap_admin_only
         pre_configured_consent_duration: 1y
         claims_policy: default
+        lifespan: toolhive
         require_pkce: true
         pkce_challenge_method: "S256"
         scopes:
