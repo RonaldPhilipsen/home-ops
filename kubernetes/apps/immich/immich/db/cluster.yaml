@@ -42,7 +42,7 @@ spec:
     extensions:
       - name: pgvector
         image:
-          reference: ghcr.io/cloudnative-pg/pgvector:1.0.0-19-trixie@sha256:50a9435a055134412d911c11f678f5dc2707d72b40c43ea74d424608101c0132
+          reference: ghcr.io/cloudnative-pg/pgvector:1.0.0-19-trixie@sha256:6a579d39a92ac29e0afa52966c4cd1595b5cb675b503f65ca412738290dce4ec
       - name: vchord
         image:
           reference: ghcr.io/ronaldphilipsen/vchord:1.5.0.1-19-trixie@sha256:d6a928d256e7d59e83905da2441021f9f0f563a455641d5159c8be0af72aa723
