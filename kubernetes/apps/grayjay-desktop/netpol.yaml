@@ -75,6 +75,9 @@ spec:
     # ciphertext.
     - toFQDNs:
         - matchName: relay.grayjay.app
+        # The autopath plugin of CoreDNS answers the first name that a pod
+        # asks, with the search domain at the end. Cilium sees only that name.
+        - matchName: relay.grayjay.app.grayjay-desktop.svc.cluster.local
       toPorts:
         - ports:
             - port: "9000"
