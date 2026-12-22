@@ -56,7 +56,7 @@ spec:
         registry: ghcr.io
         repository: spiffe/spire-agent
         # renovate: datasource=docker depName=ghcr.io/spiffe/spire-agent
-        tag: 1.16.1@sha256:9b3cc5ecf69dfb4ae942a5910614600d5ec6aff4a86e1eb71662949bf9a80c7a
+        tag: 1.17.0@sha256:c4d41fa99d607d9dfc9c176fc461bbdf4afc980252a15958bb666ba477ac5221
     global:
       spire:
         trustDomain: spiffe.rphilipsen.nl
@@ -86,7 +86,7 @@ spec:
         registry: ghcr.io
         repository: spiffe/spire-server
         # renovate: datasource=docker depName=ghcr.io/spiffe/spire-server
-        tag: 1.16.1@sha256:8b10b89e4bde50ffb6ea9c0881e0a9de43d44cbfab597ef438c864801a2bafff
+        tag: 1.17.0@sha256:1bce841998c45ed3a826056f4d388aa3efa51bd199a5ccf783d337c75ffa2778
       # The server publishes its trust bundle into more ConfigMaps
       # itself, so no other workload needs access to the SPIRE bundle:
       #   cert-manager/spire-x509-bundle (PEM, key ca.crt): source of the
