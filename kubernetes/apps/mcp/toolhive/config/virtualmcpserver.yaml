@@ -107,3 +107,31 @@ spec:
       resourceUrl: *resource
   outgoingAuth:
     source: discovered
+  podTemplateSpec:
+    spec:
+      initContainers:
+        # The vMCP reads the OIDC metadata of Authelia once at start and exits
+        # when Authelia does not answer. Wait here instead, so a pod that
+        # starts while Authelia moves to another node does not go into a
+        # restart loop.
+        - name: wait-for-authelia
+          image: docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+          command:
+            - sh
+            - -c
+            - |
+              until wget -q -T 5 -O /dev/null https://auth.rphilipsen.nl/.well-known/openid-configuration; do
+                echo "Authelia does not answer, next try in 5 seconds"
+                sleep 5
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi

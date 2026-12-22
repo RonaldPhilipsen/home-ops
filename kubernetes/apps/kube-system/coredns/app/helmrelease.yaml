@@ -35,7 +35,9 @@ spec:
     service:
       name: kube-dns
       clusterIP: "10.43.0.10"
-    replicaCount: 1
+    # Two replicas on different nodes, so cluster DNS stays up while a node
+    # drains or reboots. The budget lets a drain move one replica at a time.
+    replicaCount: 2
     servers:
       - zones:
           - zone: .
@@ -69,13 +71,16 @@ spec:
           - name: log
             configBlock: |-
               class error
-    affinity:
-      nodeAffinity:
-        requiredDuringSchedulingIgnoredDuringExecution:
-          nodeSelectorTerms:
-            - matchExpressions:
-                - key: node-role.kubernetes.io/control-plane
-                  operator: Exists
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/instance: coredns
+            k8s-app: kube-dns
+    podDisruptionBudget:
+      maxUnavailable: 1
     tolerations:
       - key: CriticalAddonsOnly
         operator: Exists

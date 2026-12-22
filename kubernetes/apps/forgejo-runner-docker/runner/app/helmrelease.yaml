@@ -38,6 +38,24 @@ spec:
     forgejo:
       url: https://git.rphilipsen.nl
       existingSecret: runner-secret
+    # The runner exits when Forgejo does not answer, for example while Forgejo
+    # or the cluster DNS moves to another node. Wait in the start command, so
+    # that it also holds for a restart of the container in the same pod. The
+    # last command is the default command of the chart.
+    command:
+      - sh
+      - -ec
+      - |
+        trap 'exit 0' TERM
+        until wget -q -T 5 -O /dev/null https://git.rphilipsen.nl/api/v1/version; do
+          echo "Forgejo does not answer, next try in 5 seconds"
+          sleep 5
+        done
+        exec /bin/forgejo-runner daemon \
+          --config /config/runner.yaml \
+          --url "https://git.rphilipsen.nl" \
+          --uuid "$(cat /etc/forgejo-runner-secret/uuid)" \
+          --token-url file:///etc/forgejo-runner-secret/token
     image:
       repository: data.forgejo.org/forgejo/runner
       tag: 13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015

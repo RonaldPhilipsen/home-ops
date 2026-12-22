@@ -14,6 +14,41 @@ spec:
         tag: 1.24.0
         digest: sha256:1273036048cd516dfd077a27b653c15c28aba69b676ec3b081e00be90abec8a5
       url: oci://registry.k8s.io/external-dns/charts/external-dns
+  # The chart puts the webhook next to external-dns as a normal container, so
+  # both start at the same time and external-dns exits when the webhook does
+  # not listen yet. As a native sidecar, the webhook starts first, and
+  # external-dns starts only after the startup probe passes. The webhook
+  # serves /healthz only after it reached the Omada controller. Until then
+  # the startup probe also holds back the liveness probe, which used to stop
+  # the webhook while it still waited for the controller.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: external-dns-omada
+            patch: |
+              - op: test
+                path: /spec/template/spec/containers/1/name
+                value: webhook
+              - op: add
+                path: /spec/template/spec/initContainers
+                value: []
+              - op: move
+                from: /spec/template/spec/containers/1
+                path: /spec/template/spec/initContainers/0
+              - op: add
+                path: /spec/template/spec/initContainers/0/restartPolicy
+                value: Always
+              - op: add
+                path: /spec/template/spec/initContainers/0/startupProbe
+                value:
+                  httpGet:
+                    path: /healthz
+                    port: http-webhook
+                  periodSeconds: 2
+                  timeoutSeconds: 3
+                  failureThreshold: 150
   values:
     # The chart default has no digest, so the tag could be moved.
     image:
