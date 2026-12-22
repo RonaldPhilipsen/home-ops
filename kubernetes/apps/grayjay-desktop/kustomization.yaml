@@ -2,11 +2,11 @@
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: jellyfin-desktop
+namespace: grayjay-desktop
 components:
   - ../../components/common
   - ../../components/flux-alerts
 resources:
   - ./namespace.yaml
   - ./netpol.yaml
-  - ./jellyfin-desktop/ks.yaml
+  - ./grayjay-desktop/ks.yaml

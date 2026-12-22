@@ -2,12 +2,12 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: jellyfin-desktop
+  name: grayjay-desktop
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
-    kustomize.toolkit.fluxcd.io/name: jellyfin-desktop
-    kustomize.toolkit.fluxcd.io/namespace: jellyfin-desktop
+    kustomize.toolkit.fluxcd.io/name: grayjay-desktop
+    kustomize.toolkit.fluxcd.io/namespace: grayjay-desktop
     # privileged: seatd adds CAP_SYS_TTY_CONFIG (for the console VT), which
     # baseline does not allow. No container runs privileged and the pod
     # mounts no hostPath: the device plugins hand out the device nodes.

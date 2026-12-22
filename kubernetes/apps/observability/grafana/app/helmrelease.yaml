@@ -26,7 +26,7 @@ spec:
               group: rbac.authorization.k8s.io
               kind: Role
               name: grafana-operator
-              namespace: ai|cert-manager|default|jellyfin-desktop|kube-system|mcp|network|renovate|trivy-system
+              namespace: ai|cert-manager|default|grayjay-desktop|jellyfin-desktop|kube-system|mcp|network|renovate|trivy-system
             patch: |
               - op: replace
                 path: /rules
@@ -58,7 +58,7 @@ spec:
     # dashboard in a new namespace, add the namespace here and in the patch
     # above. Do not put spaces in the list, the operator does not trim them.
     namespaceScope: true
-    watchNamespaces: ai,cert-manager,default,jellyfin-desktop,kube-system,mcp,network,observability,renovate,trivy-system
+    watchNamespaces: ai,cert-manager,default,grayjay-desktop,jellyfin-desktop,kube-system,mcp,network,observability,renovate,trivy-system
     rbac:
       useClusterRole: false
     # The chart default has no digest, so the tag could be moved.

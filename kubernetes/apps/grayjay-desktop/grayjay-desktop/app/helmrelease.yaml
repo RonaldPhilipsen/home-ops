@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: jellyfin-desktop
+  name: grayjay-desktop
 spec:
   interval: 10m
   chart:
@@ -15,26 +15,27 @@ spec:
         digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
       url: oci://ghcr.io/bjw-s-labs/helm/app-template
   values:
-    # Jellyfin Desktop draws on the HDMI output of every node in the node
+    # Grayjay Desktop draws on the HDMI output of every node in the node
     # affinity below, one pod per node (a StatefulSet with a local PVC per
-    # pod, so each pod keeps its node and its settings):
+    # pod, so each pod keeps its node and its settings).
     #   seatd   - seat manager, hands DRM/input fds to weston and keeps
     #             the console VT in graphics mode with the keyboard off
     #             (root with one capability, not privileged)
     #   weston  - kiosk compositor on the DRM backend (owns the display)
-    #   client  - Jellyfin Desktop, a wayland client, fullscreen in the
-    #             kiosk shell, in TV mode
+    #   client  - Grayjay Desktop, a wayland client, fullscreen in the
+    #             kiosk shell
     # The node needs the siderolabs/i915 and siderolabs/intel-hd-audio
     # Talos extensions for the GPU and HDMI audio drivers.
     controllers:
-      jellyfin-desktop:
+      grayjay-desktop:
         type: statefulset
         # One replica per node in the node affinity below
         replicas: 2
         statefulset:
           podManagementPolicy: Parallel
-          # Settings, the server address and the login (HOME). The local
-          # PVC binds to the node where its pod first runs.
+          # The Grayjay data (HOME, in /config/Grayjay): the database, the
+          # plugins, the logins and the browser profile. The local PVC
+          # binds to the node where its pod first runs.
           volumeClaimTemplates:
             - name: config
               accessMode: ReadWriteOnce
@@ -59,13 +60,16 @@ spec:
               requiredDuringSchedulingIgnoredDuringExecution:
                 - labelSelector:
                     matchLabels:
-                      app.kubernetes.io/name: jellyfin-desktop
+                      app.kubernetes.io/name: grayjay-desktop
                   topologyKey: kubernetes.io/hostname
           securityContext:
             fsGroup: 103
             fsGroupChangePolicy: OnRootMismatch
             supplementalGroups:
               - 18 # audio: owns /dev/snd/* on the host (Talos udev rule)
+          # Grayjay does not stop on SIGTERM. The launcher kills it after 3
+          # seconds, so the pod does not need the default 30.
+          terminationGracePeriodSeconds: 10
         containers:
           seatd:
             image: &weston
@@ -187,31 +191,46 @@ spec:
                 devic.es/udev: 1
           client:
             image:
-              repository: ghcr.io/ronaldphilipsen/jellyfin-desktop
-              tag: 2.1.0-pre2.5@sha256:e70eb1c46e0dd60854e7b3c3d59153a8ac3e817555c9704ffdadfc1a6d79da6f
-            # The image's launcher (PID 1) starts a session bus and runs the
-            # client in TV mode, fullscreen, as its child. Before every
-            # start it waits for a connected display (with the TV off it
-            # waits instead of restarting the client) and for the weston
-            # socket, and writes the server
-            # address and the audio settings into the default profile. For
-            # the audio it finds the HDMI output with a TV or receiver
-            # connected and sets the device, the PCM channels and
-            # passthrough from what that sink reports (its ELD), so another
-            # sink gets its own settings. When the client exits with an
-            # error, the launcher restarts it after 1 to 30 seconds.
+              repository: ghcr.io/ronaldphilipsen/grayjay-desktop
+              tag: 25.1@sha256:910093321c5f9d6b40bde54e950009ad811f3519d5152e979e48d92a74dca7e9
+            # The image's launcher (PID 1) runs Grayjay fullscreen as its
+            # child. Before every start it waits for a connected display
+            # (with the TV off it waits instead of restarting the client)
+            # and for the weston socket, and it makes the HDMI output with
+            # a TV or receiver connected the ALSA default (KIOSK_AUDIO), in
+            # /config/.asoundrc. When weston restarts (HDMI hotplug),
+            # Grayjay loses its display and exits, and the launcher starts
+            # it again. The image sets XDG_SESSION_TYPE=wayland, which
+            # makes the Chromium of Grayjay choose Wayland, and it has no
+            # self-update. Grayjay runs with the DevTools port of its
+            # Chromium open on the loopback address of the pod, for the
+            # program that installs the plugins. The interface needs a
+            # keyboard: Tab, Shift+Tab and Enter, the arrow keys do not
+            # move the focus.
             env:
               XDG_RUNTIME_DIR: /tmp/run
               WAYLAND_DISPLAY: wayland-1
               TZ: Europe/Amsterdam
-              JELLYFIN_SERVER_URL: https://jellyfin.rphilipsen.nl
-              JELLYFIN_AUDIO: hdmi
+              KIOSK_AUDIO: hdmi
+              # The plugins (sources) that every kiosk has. After every
+              # start of Grayjay, a program in the image asks Grayjay to
+              # install and enable the ones that are missing. An installed
+              # plugin keeps its login and its settings, and a plugin that
+              # is not in this list stays. The Jellyfin plugin gets the
+              # server in its address. The Spotify plugin of FUTO
+              # (https://plugins.grayjay.app/Spotify/SpotifyConfig.json) is
+              # not in the list, because it fails its own test at this
+              # time ("unable to find TOTP JS code") and Grayjay refuses it.
+              GRAYJAY_PLUGINS: |-
+                https://rphilipsen.nl/grayjay-jellyfin/plugin/JellyfinConfig.json?server=https%3A%2F%2Fjellyfin.rphilipsen.nl
+                https://plugins.grayjay.app/Nebula/NebulaConfig.json
+                https://plugins.grayjay.app/Crunchyroll/CrunchyrollConfig.json
               # With a TV and an amplifier on separate HDMI ports, list the
               # sink names to prefer, separated by commas (part of the
               # name, case ignored). One list serves both nodes: a node
               # where no name matches uses its first sink. The launcher
               # logs the name of every sink it picks.
-              # JELLYFIN_AUDIO_SINK: marantz
+              # KIOSK_AUDIO_SINK: marantz
               # Metrics (client starts, exits, uptime, the audio sink) and a
               # trace per client start, to the OTLP gateway collector. The
               # collector is optional: without it the kiosk runs the same.
@@ -226,7 +245,7 @@ spec:
                   fieldRef:
                     fieldPath: metadata.name
               OTEL_RESOURCE_ATTRIBUTES:
-                value: k8s.namespace.name=jellyfin-desktop,k8s.node.name=$(NODE_NAME),k8s.pod.name=$(POD_NAME)
+                value: k8s.namespace.name=grayjay-desktop,k8s.node.name=$(NODE_NAME),k8s.pod.name=$(POD_NAME)
                 dependsOn:
                   - NODE_NAME
                   - POD_NAME
@@ -257,7 +276,7 @@ spec:
                 cpu: 500m
                 memory: 768Mi
               limits:
-                memory: 3Gi
+                memory: 4Gi
                 gpu.intel.com/i915: 1
                 devic.es/hdmi-audio: 1
     # Both TVs run at 3840x2160. Scale 2 gives the interface the size of
@@ -278,7 +297,7 @@ spec:
         type: configMap
         identifier: weston
         advancedMounts:
-          jellyfin-desktop:
+          grayjay-desktop:
             weston:
               - path: /etc/weston/weston.ini
                 subPath: weston.ini
@@ -287,7 +306,7 @@ spec:
       seat:
         type: emptyDir
         advancedMounts:
-          jellyfin-desktop:
+          grayjay-desktop:
             seatd:
               - path: /run
             weston:
@@ -296,31 +315,26 @@ spec:
       runtime:
         type: emptyDir
         advancedMounts:
-          jellyfin-desktop:
+          grayjay-desktop:
             weston:
               - path: /tmp/run
             client:
               - path: /tmp/run
-      cache:
-        type: emptyDir
-        advancedMounts:
-          jellyfin-desktop:
-            client:
-              - path: /cache
-      # QtWebEngine (Chromium) needs more than the 64 MiB default /dev/shm
+      # Chromium (CEF in Grayjay) needs more than the 64 MiB default
+      # /dev/shm
       shm:
         type: emptyDir
         medium: Memory
         sizeLimit: 512Mi
         advancedMounts:
-          jellyfin-desktop:
+          grayjay-desktop:
             client:
               - path: /dev/shm
-      # The client's root filesystem is read-only. The launcher writes the
-      # session bus socket and the nss_wrapper files here.
+      # The client's root filesystem is read-only. Grayjay writes its
+      # temporary files here.
       tmp:
         type: emptyDir
         advancedMounts:
-          jellyfin-desktop:
+          grayjay-desktop:
             client:
               - path: /tmp

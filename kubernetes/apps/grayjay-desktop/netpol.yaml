@@ -12,12 +12,12 @@ spec:
         - remote-node
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: jellyfin-desktop
+            k8s:io.kubernetes.pod.namespace: grayjay-desktop
 
   egress:
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: jellyfin-desktop
+            k8s:io.kubernetes.pod.namespace: grayjay-desktop
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -36,6 +36,17 @@ spec:
       toPorts:
         - ports:
             - port: "8920"
+              protocol: TCP
+    # The Jellyfin plugin of Grayjay and its login page are on
+    # https://rphilipsen.nl, a route to nginx-static. The default namespace
+    # allows the gateway as the source.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: default
+            k8s:app.kubernetes.io/name: nginx-static
+      toPorts:
+        - ports:
+            - port: "8443"
               protocol: TCP
     # OTLP/HTTP to the gateway collector (metrics and traces). The
     # observability namespace allows OTLP from every pod.

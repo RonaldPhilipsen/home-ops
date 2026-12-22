@@ -98,16 +98,6 @@
       enabled: false,
     },
     {
-      // Tags are the upstream version and an image build number, such as 2.1.0-pre2.4.
-      // Docker versioning reads "pre2.4" as a prerelease suffix and never offers
-      // 2.1.0-pre2.4 -> 2.1.0-pre2.5. Regex versioning compares the build before the
-      // prerelease: this works because the containers repo never resets BUILD.
-      description: ['Jellyfin Desktop tags: upstream version, prerelease and image build'],
-      matchDatasources: ['docker'],
-      matchPackageNames: ['ghcr.io/ronaldphilipsen/jellyfin-desktop'],
-      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-pre(?<prerelease>\\d+))?\\.(?<build>\\d+)$',
-    },
-    {
       // Tags are the upstream version and an image build number, such as 13.3.1.2.
       // The build number comes last, and the containers repo never resets it.
       description: ['Runner plugin tags: upstream version and image build'],

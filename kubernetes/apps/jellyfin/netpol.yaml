@@ -20,11 +20,11 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
-    # Jellyfin Desktop kiosks on k8s-neo-charlie and k8s-neo-beta, through
+    # Grayjay Desktop kiosks on k8s-neo-charlie and k8s-neo-beta, through
     # the gateway
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: jellyfin-desktop
+            k8s:io.kubernetes.pod.namespace: grayjay-desktop
       toPorts:
         - ports:
             - port: "8920"
