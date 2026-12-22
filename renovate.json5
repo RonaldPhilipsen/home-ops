@@ -315,14 +315,21 @@
       allowedVersions: '<1.38.0',
     },
     {
-      // An upgrade must pass through the latest patch of each minor
-      description: ['Group talosctl with the Talos version of the cluster and the ISO imager'],
+      // An upgrade must pass through the latest patch of each minor.
+      // talosctl in .mise.toml and the imager read the Git tag and the image, which
+      // exist some hours before the GitHub release. talstomize.yaml and the
+      // TalosUpgrade plans of tuppr read the release. Wait until all six parts have
+      // the update: talosctl, the imager, talstomize.yaml and the three plans.
+      // Change the number below when you add or remove a node plan. If the number
+      // is too high, Renovate never opens the pull request.
+      description: ['Group talosctl, the ISO imager, talstomize and the TalosUpgrade plans of tuppr'],
       matchPackageNames: [
         'siderolabs/talos',
         'ghcr.io/siderolabs/imager',
       ],
       groupName: 'Talos',
       separateMinorPatch: true,
+      minimumGroupSize: 6,
     },
     {
       description: ['Group the cloudflared CLI with the tunnel image'],
