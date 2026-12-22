@@ -167,6 +167,39 @@ spec:
             - port: "443"
               protocol: TCP
 ---
+# Push mirrors to GitHub over SSH on port 22. Cilium learns the addresses for
+# toFQDNs from the DNS rule, so that rule must stay.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-ssh-github
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: forgejo
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: github.com
+        # The autopath plugin of CoreDNS answers the first name that a pod
+        # asks, with the search domain at the end. Cilium sees only that name.
+        - matchName: github.com.forgejo.svc.cluster.local
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
+---
 # The kopiur backup jobs (service account kopiur-mover) report their status
 # through the Kubernetes API, on port 6443 only.
 apiVersion: cilium.io/v2
