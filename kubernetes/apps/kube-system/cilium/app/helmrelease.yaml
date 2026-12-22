@@ -114,6 +114,7 @@ spec:
                       - forgejo-runner-home-ops/forgejo-runner-task-
                       - forgejo-runner-light/forgejo-runner-task-
                       - forgejo-runner-omada/forgejo-runner-task-
+                      - forgejo-runner-site/forgejo-runner-task-
                       - renovate/renovate-forgejo-
         serviceMonitor:
           enabled: true
