@@ -39,7 +39,7 @@ jobs:
 
       - name: Calculate the version
         id: semversie
-        uses: RonaldPhilipsen/semVersie@d9fb879058f41166c1b18f7974eaed5620dd596b # v2.3.6
+        uses: RonaldPhilipsen/semVersie@116f5364f5d23706bd5f12bebfad4f6559a028a8 # v2.4.0
 
   tag:
     name: Tag
