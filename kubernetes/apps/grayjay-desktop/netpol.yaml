@@ -18,15 +18,21 @@ spec:
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: grayjay-desktop
+    # DNS. The DNS rule lets Cilium learn the addresses of the names in
+    # toFQDNs below. It allows every name.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
       toPorts:
         - ports:
             - port: "53"
               protocol: UDP
             - port: "53"
               protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
     # Jellyfin via https://jellyfin.rphilipsen.nl: Cilium checks gateway
     # traffic against the backend pod, so this needs the backend port here
     # and a matching ingress rule in the jellyfin namespace.
@@ -63,6 +69,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    # Grayjay Sync: a phone and a kiosk meet through the FUTO relay. The
+    # sync data is end-to-end encrypted, so the relay passes only
+    # ciphertext.
+    - toFQDNs:
+        - matchName: relay.grayjay.app
+      toPorts:
+        - ports:
+            - port: "9000"
               protocol: TCP
 ---
 # The kiosk does not mount a service account token and never calls the
