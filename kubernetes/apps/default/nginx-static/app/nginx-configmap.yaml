@@ -44,6 +44,15 @@ data:
       # Continue the caller's trace and pass the context to the upstream
       otel_trace_context propagate;
 
+      # The Jellyfin plugin for Grayjay: the host of the server argument of
+      # the install link, for allowUrls in the plugin configuration. Only an
+      # https address with a valid host name matches. Without a match, the
+      # placeholder stays and the plugin can reach no server.
+      map $arg_server $jellyfin_server_host {
+        default __SERVER_HOST__;
+        "~*^https(?:%3A|:)(?:%2F|/)(?:%2F|/)(?<jfhost>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?:(?:%3A|:)[0-9]+)?(?:(?:%2F|/).*)?$" $jfhost;
+      }
+
       upstream s3_backend {
         server garage.storage.svc.cluster.local:3902;
       }
@@ -77,6 +86,20 @@ data:
           proxy_set_header Host $http_host;
           # Disable buffering to a temporary file.
           proxy_max_temp_file_size 0;
+        }
+
+        # Puts the server host of the user into allowUrls, so that Grayjay
+        # limits the plugin to that server. Garage must send the file
+        # uncompressed for sub_filter.
+        location = /jellyfin/plugin/JellyfinConfig.json {
+          proxy_pass http://s3_backend;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header Host $http_host;
+          proxy_set_header Accept-Encoding "";
+          proxy_max_temp_file_size 0;
+          sub_filter_types application/json;
+          sub_filter_once on;
+          sub_filter __SERVER_HOST__ $jellyfin_server_host;
         }
       } # end server
     } # end http
