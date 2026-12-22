@@ -38,6 +38,8 @@ register forgejo-runner-light ""
 register forgejo-runner-omada ronald245/omada
 # Its jobs can reach the registries with the Flux manifests
 register forgejo-runner-home-ops ronald245/home-ops
+# Its jobs can reach the S3 API of Garage, to deploy the website
+register forgejo-runner-site ronald245/Site
 
 # The accounts of Renovate and Konflate. They are restricted, so they see only
 # public repositories and those that have them as a collaborator. Nobody needs the

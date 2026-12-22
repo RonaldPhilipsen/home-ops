@@ -292,6 +292,14 @@ spec:
             setup:
               - path: /runners/forgejo-runner-omada
                 readOnly: true
+      forgejo-runner-site:
+        type: secret
+        name: forgejo-runner-site
+        advancedMounts:
+          forgejo:
+            setup:
+              - path: /runners/forgejo-runner-site
+                readOnly: true
       setup:
         type: configMap
         name: forgejo-setup

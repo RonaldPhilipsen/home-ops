@@ -58,6 +58,7 @@ spec:
                 - forgejo-runner-home-ops
                 - forgejo-runner-light
                 - forgejo-runner-omada
+                - forgejo-runner-site
                 - renovate
       toPorts:
         - ports:
