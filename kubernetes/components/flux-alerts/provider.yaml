@@ -6,4 +6,8 @@ metadata:
   name: alertmanager
 spec:
   type: alertmanager
-  address: http://alertmanager-operated.observability.svc.cluster.local:9093/api/v2/alerts/
+  address: https://vmalertmanager-vmetrics.observability.svc.cluster.local:9093/api/v2/alerts/
+  # Alertmanager serves only TLS, with a certificate of the internal CA.
+  # trust-manager writes this Secret (key ca.crt) to every namespace.
+  certSecretRef:
+    name: internal-ca

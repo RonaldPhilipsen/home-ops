@@ -125,6 +125,25 @@ spec:
             - port: "443"
               protocol: TCP
 ---
+# notification-controller sends the Flux alerts to Alertmanager.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-flux-alerts-to-alertmanager
+spec:
+  endpointSelector:
+    matchLabels:
+      app: notification-controller
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/name: vmalertmanager
+      toPorts:
+        - ports:
+            - port: "9093"
+              protocol: TCP
+---
 # Konflate renders the Flux changes of pull requests. It does not mount a
 # service account token and never calls the Kubernetes API. Deny rules win
 # over the allow rules above.

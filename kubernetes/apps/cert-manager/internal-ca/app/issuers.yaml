@@ -125,6 +125,10 @@ spec:
   target:
     configMap:
       key: ca.crt
+    # The same certificates as a Secret, for clients that read a CA only from
+    # a Secret (the Flux Provider in kubernetes/components/flux-alerts).
+    secret:
+      key: ca.crt
 ---
 # Public CAs (trust-manager's default package) plus the internal CA, as
 # ConfigMap internal-ca-bundle (key ca-certificates.crt) in every namespace.

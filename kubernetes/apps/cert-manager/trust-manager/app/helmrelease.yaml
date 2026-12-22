@@ -50,3 +50,7 @@ spec:
       enabled: true
       authorizedSecrets:
         - postgres-client-ca
+        # The Flux Provider reads its CA only from a Secret, so the Bundle
+        # internal-ca (kubernetes/apps/cert-manager/internal-ca) targets a
+        # Secret too.
+        - internal-ca
