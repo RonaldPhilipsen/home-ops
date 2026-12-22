@@ -27,7 +27,7 @@ TALOS_DIR = "{{config_root}}/talos"
 # Writes the lock file of certbot on the NAS
 "aqua:astral-sh/uv" = "0.14.0"
 "aqua:siderolabs/talos" = "1.14.9"
-"aqua:opentofu/opentofu" = "1.13.12"
+"aqua:opentofu/opentofu" = "1.13.13"
 "aqua:terraform-linters/tflint" = "0.66.0"
 "aqua:nklmilojevic/sofka" = "0.44.1"
 "aqua:yannh/kubeconform" = "0.8.0"
