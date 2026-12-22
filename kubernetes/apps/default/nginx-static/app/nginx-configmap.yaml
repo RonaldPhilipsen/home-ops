@@ -53,6 +53,16 @@ data:
         "~*^https(?:%3A|:)(?:%2F|/)(?:%2F|/)(?<jfhost>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?:(?:%3A|:)[0-9]+)?(?:(?:%2F|/).*)?$" $jfhost;
       }
 
+      # The full server address, for the login address in the plugin
+      # configuration, so that the login page shows the server. Only an https
+      # address with letters, digits and .-_~:/ (or %3A and %2F) matches, so
+      # the value cannot end the JSON string. Without a match, the
+      # placeholder stays and the login page ignores it.
+      map $arg_server $jellyfin_server_url {
+        default __SERVER_URL__;
+        "~*^https(?:%3A|:)(?:%2F|/)(?:%2F|/)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?:(?:%3A|:)[0-9]+)?(?:(?:%2F|/)[a-z0-9._~-]*)*$" $arg_server;
+      }
+
       upstream s3_backend {
         server garage.storage.svc.cluster.local:3902;
       }
@@ -117,8 +127,10 @@ data:
           proxy_set_header Accept-Encoding "";
           proxy_max_temp_file_size 0;
           sub_filter_types application/json;
-          sub_filter_once on;
+          # The login address appears twice: for the phone and for Desktop.
+          sub_filter_once off;
           sub_filter __SERVER_HOST__ $jellyfin_server_host;
+          sub_filter __SERVER_URL__ $jellyfin_server_url;
         }
       } # end server
     } # end http
