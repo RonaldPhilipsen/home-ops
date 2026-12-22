@@ -40,6 +40,8 @@ register forgejo-runner-omada ronald245/omada
 register forgejo-runner-home-ops ronald245/home-ops
 # Its jobs can reach the S3 API of Garage, to deploy the website
 register forgejo-runner-site ronald245/Site
+# The same runner as forgejo-runner-site, to upload the pages of the plugin
+register forgejo-runner-jellyfin ronald245/grayjay-jellyfin-plugin
 
 # The accounts of Renovate and Konflate. They are restricted, so they see only
 # public repositories and those that have them as a collaborator. Nobody needs the

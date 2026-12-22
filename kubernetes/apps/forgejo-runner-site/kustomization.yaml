@@ -10,3 +10,4 @@ resources:
   - ./namespace.yaml
   - ./netpol.yaml
   - ./runner/ks.yaml
+  - ./jellyfin/ks.yaml
