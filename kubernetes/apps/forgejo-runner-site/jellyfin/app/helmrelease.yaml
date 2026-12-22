@@ -30,10 +30,11 @@ spec:
       retries: 3
   # The website runner (../../runner) for a second repository. A runner has only
   # one scope, so this is a second registration with the same label, pod spec and
-  # namespace. Its jobs get the same network policies, so they can reach the S3
-  # API of Garage (../../netpol.yaml), to upload the pages of the Jellyfin plugin
-  # to the website bucket. Forgejo gives this runner only jobs of the repository
-  # ronald245/grayjay-jellyfin-plugin: the setup script registers it with that scope.
+  # namespace. Its job pods have their own pod label, forgejo-job-jellyfin, so
+  # that their network policy (../../netpol.yaml) allows only the S3 path of the
+  # bucket grayjay-jellyfin, not the website bucket. Forgejo gives this runner
+  # only jobs of the repository ronald245/grayjay-jellyfin-plugin: the setup
+  # script registers it with that scope.
   values:
     fullnameOverride: forgejo-runner-jellyfin
     # The same name in every runner namespace, for the network policies
@@ -78,7 +79,7 @@ spec:
           options:
             namespace: forgejo-runner-site
             poll_timeout: 10m
-            labels: app.kubernetes.io/name=forgejo-job
+            labels: app.kubernetes.io/name=forgejo-job-jellyfin
             # For containers without resources, such as "services:"
             resources: |
               requests:

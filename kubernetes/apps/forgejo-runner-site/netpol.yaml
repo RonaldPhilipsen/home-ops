@@ -71,6 +71,8 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:app.kubernetes.io/name: forgejo-job
+        - matchLabels:
+            k8s:app.kubernetes.io/name: forgejo-job-jellyfin
       toPorts:
         - ports:
             - port: "8089"
@@ -115,6 +117,43 @@ spec:
             http:
               # The path includes the query, as in "/rphilipsen.nl?list-type=2"
               - path: '/rphilipsen\.nl([/?].*)?'
+  # The jobs have no service account token and never call the Kubernetes API.
+  # Deny rules win over the allow rules.
+  egressDeny:
+    - toEntities:
+        - kube-apiserver
+
+---
+# The job pods of the Jellyfin runner (jellyfin/app/helmrelease.yaml).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-job-jellyfin
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: forgejo-job-jellyfin
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:app.kubernetes.io/name: forgejo-runner
+      toPorts:
+        - ports:
+            - port: "8089"
+              protocol: TCP
+    # Garage, as for the website jobs above, but the path rule keeps the jobs
+    # of the Jellyfin runner in the bucket grayjay-jellyfin.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            k8s:app.kubernetes.io/name: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
+          rules:
+            http:
+              - path: '/grayjay-jellyfin([/?].*)?'
   # The jobs have no service account token and never call the Kubernetes API.
   # Deny rules win over the allow rules.
   egressDeny:

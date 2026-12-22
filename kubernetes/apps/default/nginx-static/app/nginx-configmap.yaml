@@ -88,13 +88,32 @@ data:
           proxy_max_temp_file_size 0;
         }
 
+        # The Jellyfin plugin for Grayjay has its own bucket, grayjay-jellyfin.
+        # Garage web chooses the bucket by the Host header. The proxy_pass
+        # with a slash strips the /grayjay-jellyfin prefix. Garage redirects a
+        # folder without a slash to "/folder/", so proxy_redirect puts the
+        # prefix back.
+        location = /grayjay-jellyfin {
+          absolute_redirect off;
+          return 301 /grayjay-jellyfin/;
+        }
+
+        location /grayjay-jellyfin/ {
+          proxy_pass http://s3_backend/;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header Host grayjay-jellyfin;
+          proxy_redirect / /grayjay-jellyfin/;
+          absolute_redirect off;
+          proxy_max_temp_file_size 0;
+        }
+
         # Puts the server host of the user into allowUrls, so that Grayjay
         # limits the plugin to that server. Garage must send the file
         # uncompressed for sub_filter.
-        location = /jellyfin/plugin/JellyfinConfig.json {
-          proxy_pass http://s3_backend;
+        location = /grayjay-jellyfin/plugin/JellyfinConfig.json {
+          proxy_pass http://s3_backend/plugin/JellyfinConfig.json;
           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-          proxy_set_header Host $http_host;
+          proxy_set_header Host grayjay-jellyfin;
           proxy_set_header Accept-Encoding "";
           proxy_max_temp_file_size 0;
           sub_filter_types application/json;

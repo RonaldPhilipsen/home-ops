@@ -94,12 +94,16 @@ spec:
         - ports:
             - port: "3900"
               protocol: TCP
-    # The deploy job of the website. Only the job pods of its own runner, not
-    # the runner itself. Their own policy limits the paths.
+    # The deploy jobs of the website and of the Jellyfin plugin. Only the job
+    # pods of their runners, not the runners themselves. Their own policies
+    # limit the paths: each one to its own bucket.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: forgejo-runner-site
             k8s:app.kubernetes.io/name: forgejo-job
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: forgejo-runner-site
+            k8s:app.kubernetes.io/name: forgejo-job-jellyfin
       toPorts:
         - ports:
             - port: "3900"
