@@ -82,12 +82,27 @@ spec:
   values:
     controllers:
       authelia:
-        replicas: 1
+        replicas: 2
         strategy: RollingUpdate
+        rollingUpdate:
+          surge: 1
+          unavailable: 0
+        podDisruptionBudget:
+          maxUnavailable: 1
         annotations:
           reloader.stakater.com/auto: "true"
         pod:
           enableServiceLinks: false
+          # One pod per node, so that a node drain leaves one running
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: authelia
+              matchLabelKeys:
+                - pod-template-hash
         initContainers:
           # SPIFFE-aware Postgres bridge: spiffe-helper fetches/rotates the
           # SVID (CN=authelia); the bridge serves Authelia on loopback and

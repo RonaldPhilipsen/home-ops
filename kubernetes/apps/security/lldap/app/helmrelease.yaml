@@ -67,7 +67,24 @@ spec:
   values:
     controllers:
       lldap:
+        replicas: 2
+        strategy: RollingUpdate
+        rollingUpdate:
+          surge: 1
+          unavailable: 0
+        podDisruptionBudget:
+          maxUnavailable: 1
         pod:
+          # One pod per node, so that a node drain leaves one running
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: lldap
+              matchLabelKeys:
+                - pod-template-hash
           annotations:
             reloader.stakater.com/auto: "true"
           securityContext:
@@ -212,9 +229,11 @@ spec:
               - name: lldap
                 port: *port
     persistence:
+      # LLDAP keeps all its data in Postgres. At startup it only writes its
+      # default configuration file here, and the environment overrides that.
       config:
-        existingClaim: lldap
-        # advancedMounts: scope the LLDAP data to the main container only
+        type: emptyDir
+        # advancedMounts: scope the directory to the main container only
         advancedMounts:
           lldap:
             main:
