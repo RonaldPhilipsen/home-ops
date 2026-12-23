@@ -533,7 +533,7 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "The launcher's lines (audio detection, restarts) and weston's hotplug restarts.",
+          "description": "The launcher's lines of the client (audio detection, restarts) and of weston (hotplug restarts).",
           "options": {
             "showTime": true,
             "wrapLogMessage": true,
@@ -547,7 +547,7 @@ spec:
                 "type": "victoriametrics-logs-datasource",
                 "uid": "${DS_VLOGS}"
               },
-              "query": "{k8s.namespace.name=\"grayjay-desktop\", k8s.container.name=~\"client|weston\"} (\"launcher:\" or \"hotplug:\")",
+              "query": "{k8s.namespace.name=\"grayjay-desktop\", k8s.container.name=~\"client|weston\"} \"launcher:\"",
               "refId": "A"
             }
           ]

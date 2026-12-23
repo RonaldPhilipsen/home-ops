@@ -73,9 +73,10 @@ spec:
         containers:
           seatd:
             image: &weston
-              repository: ghcr.io/m00nwtchr/weston
-              tag: rolling@sha256:f4f38f6992c1dc855bd17f1cf913b85343ae3bd4d211618ab62304e0e20c6d09
-            command: ["seatd"]
+              repository: ghcr.io/ronaldphilipsen/weston
+              tag: 14.0.2.1@sha256:110bfb3d22dd9a09fe80866ab70283d2759f1b4c5188a14fe0e39dac48a58480
+            # The entrypoint of the image is for weston, so name seatd here
+            command: ["/usr/sbin/seatd"]
             # -g only: seatd gives the socket to group app (103, the
             # fsGroup, so seatd is a member) and needs no CAP_CHOWN.
             args: ["-g", "app", "-l", "info"]
@@ -112,56 +113,22 @@ spec:
                 devic.es/input: 1
           weston:
             image: *weston
-            env:
-              SEATD_SOCK: /run/seatd.sock
-              WESTON_BACKEND: drm-backend.so
-              WESTON_SHELL: kiosk-shell.so
-            # Weston learns about HDMI hotplug from udev events, and those
-            # stay in the host network namespace. This loop compares the
+            # The image's launcher (PID 1) runs weston as its child. Weston
+            # learns about HDMI hotplug from udev events, and those stay in
+            # the host network namespace. The launcher compares the
             # connector states and the EDID of each connector every 2
-            # seconds and restarts weston when they change, so it picks up
-            # a cable on another port, or another TV or receiver on the
-            # same port. The client loses its display and exits. Its launcher
-            # detects the HDMI audio output again and restarts it in the
-            # same container, without the kubelet's restart backoff.
-            command:
-              - sh
-              - -c
-              - |
-                set -u
-                # no brace variables here: Flux postBuild substitutes them
-                state() { cat /sys/class/drm/card*-*/status; cksum /sys/class/drm/card*-*/edid; }
-                # The device plugin hands seatd the input devices at pod
-                # start only, so a new keyboard or remote needs a new pod.
-                inputs() { ls /sys/class/input | grep '^event'; }
-                inputs_start=$(inputs)
-                pid=""
-                trap '[ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null; wait; exit 0' TERM INT
-                while true; do
-                  before=$(state)
-                  /entrypoint.sh "$@" &
-                  pid=$!
-                  changed=false
-                  while kill -0 "$pid" 2>/dev/null; do
-                    sleep 2
-                    if [ "$(inputs)" != "$inputs_start" ]; then
-                      echo "hotplug: input devices changed since pod start, delete the pod to use them"
-                      inputs_start=$(inputs)
-                    fi
-                    if [ "$(state)" != "$before" ]; then
-                      echo "hotplug: HDMI changed, restarting weston"
-                      changed=true
-                      kill -TERM "$pid"
-                      break
-                    fi
-                  done
-                  wait "$pid"
-                  code=$?
-                  # weston stopped by itself: let Kubernetes restart it
-                  [ "$changed" = true ] || exit "$code"
-                done
-              - weston
+            # seconds (KIOSK_WATCH, set in the image) and restarts weston
+            # when they change, so it picks up a cable on another port, or
+            # another TV or receiver on the same port. The client loses its
+            # display and exits. Its launcher detects the HDMI audio output
+            # again and restarts it in the same container, without the
+            # kubelet's restart backoff. The launcher also logs a change of
+            # the input devices, which needs a new pod.
+            # No OTLP endpoint here: the launcher would report weston under
+            # the metric names of the client.
             args:
+              - --backend=drm
+              - --shell=kiosk
               - --socket=wayland-1
               - --continue-without-input
               - --idle-time=0
