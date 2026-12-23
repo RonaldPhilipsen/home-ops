@@ -33,6 +33,17 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
+    # The curl library in Grayjay, which the Crunchyroll plugin uses, has
+    # these DNS servers built in and ignores the cluster DNS.
+    - toCIDR:
+        - 1.1.1.1/32
+        - 8.8.8.8/32
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
     # Jellyfin via https://jellyfin.rphilipsen.nl: Cilium checks gateway
     # traffic against the backend pod, so this needs the backend port here
     # and a matching ingress rule in the jellyfin namespace.
