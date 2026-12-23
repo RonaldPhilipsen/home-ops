@@ -10,8 +10,8 @@ spec:
     spec:
       interval: 1h
       ref:
-        tag: 0.81.0
-        digest: sha256:0feb9d688feb67d5501052a465655b7431a0d297335a78259817e08aa60cce0d
+        tag: 0.82.0
+        digest: sha256:dd3cc8eb1201a5354f67ff9d8832152ba393de62d2e6a42f5271f51d15189e1d
       url: oci://ghcr.io/stacklok/toolhive/toolhive-operator
   interval: 30m
   values:
@@ -19,9 +19,9 @@ spec:
       # The chart default has no digest, so the tags could be moved. The
       # operator starts the proxy runner and vMCP images from these values.
       # Renovate reads them through the ToolHive rule in renovate.json5.
-      image: ghcr.io/stacklok/toolhive/operator:v0.81.0@sha256:3e27d8c87aff9e0cbea34a5cf32ed5013722892289ff4e1b2d764b33ae201a4e
-      toolhiveRunnerImage: ghcr.io/stacklok/toolhive/proxyrunner:v0.81.0@sha256:16fcae330cd239261e5edfc9072079cb14967b0534f1df46df646cd5d8ccb688
-      vmcpImage: ghcr.io/stacklok/toolhive/vmcp:v0.81.0@sha256:a9474721624185a9a72bd30338ac823978400e2bdce152440d037553166c123d
+      image: ghcr.io/stacklok/toolhive/operator:v0.82.0@sha256:92a50e1feeda4570e23ccac18d31230e0cf3e333e2db708368a5535c3e271f71
+      toolhiveRunnerImage: ghcr.io/stacklok/toolhive/proxyrunner:v0.82.0@sha256:9fee6b9f9cb50f7fd58d741f9b6963bcb094647db32fa91bcdcda504bc25a50a
+      vmcpImage: ghcr.io/stacklok/toolhive/vmcp:v0.82.0@sha256:20e22df42dd744307dd1e0deef3aad0daff1c871635ff4defbcc38f0981d937d
       replicaCount: 1
       # All ToolHive resources are in this namespace. With this scope the
       # operator gets a RoleBinding here and no rights in other namespaces.
