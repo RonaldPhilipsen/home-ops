@@ -57,12 +57,13 @@ spec:
       kustomize:
         patches:
           - # Follow the highest version, and accept only manifests with a signature of
-            # our key (see components/manifests-signing-key)
+            # our key (see components/manifests-signing-key). The upper limit skips the
+            # old 2025.x versions, which are still in the registries.
             patch: |
               - op: replace
                 path: /spec/ref
                 value:
-                  semver: ">=6.0.0"
+                  semver: ">=6.0.0 <2000.0.0"
               - op: add
                 path: /spec/verify
                 value:

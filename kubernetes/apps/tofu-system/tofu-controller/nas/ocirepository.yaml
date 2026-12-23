@@ -12,7 +12,7 @@ spec:
   interval: 5m
   url: oci://manifests.rphilipsen.nl/home-ops/manifests
   ref:
-    semver: ">=6.0.0"
+    semver: ">=6.0.0 <2000.0.0"
   # Accept only manifests with a signature of our key
   verify:
     provider: cosign
