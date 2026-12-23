@@ -10,7 +10,7 @@ talosVersion: v1.15.0
 # The images of kube-apiserver, kube-controller-manager, kube-scheduler and kubelet
 # are pinned with a digest in the patches. Keep this version the same as their tags.
 # renovate: datasource=docker depName=registry.k8s.io/kube-controller-manager
-kubernetesVersion: "v1.37.4"
+kubernetesVersion: "v1.38.0"
 secrets: ./talsecret.yaml
 additionalSubjectAltNames:
   - "127.0.0.1"

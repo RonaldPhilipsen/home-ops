@@ -292,7 +292,7 @@
     },
     {
       // Talos rejects a Kubernetes version that its release does not support.
-      // Talos 1.14 supports Kubernetes 1.37 at most. Raise this limit after all
+      // Talos 1.15 supports Kubernetes 1.38 at most. Raise this limit after all
       // nodes run a Talos release that supports a newer version.
       description: ['Keep Kubernetes at a version that Talos supports'],
       matchDatasources: ['docker'],
@@ -302,7 +302,7 @@
         'registry.k8s.io/kube-scheduler',
         'ghcr.io/siderolabs/kubelet',
       ],
-      allowedVersions: '<1.38.0',
+      allowedVersions: '<1.39.0',
     },
     {
       // An upgrade must pass through the latest patch of each minor.
