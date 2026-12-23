@@ -1,0 +1,40 @@
+---
+# Kubernetes upgrade of the whole cluster. tuppr runs talosctl upgrade-k8s, which
+# updates the control plane on k8s-neo-alpha and then the kubelet of every node.
+# It does not drain or reboot a node. tuppr allows only one KubernetesUpgrade, and
+# never runs it at the same time as a TalosUpgrade.
+#
+# The Kubernetes API is down for a short time, because there is only one control
+# plane node. Take an etcd snapshot before you merge a new version:
+#   talosctl -n 172.16.20.6 -e 172.16.20.6 etcd snapshot <file>
+#
+# The merge of a new version below starts the upgrade. To hold it, add the
+# annotation tuppr.home-operations.com/suspend: "true".
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: KubernetesUpgrade
+metadata:
+  name: kubernetes
+spec:
+  kubernetes:
+    # Keep this the same as kubernetesVersion in talos/talstomize.yaml and the
+    # image tags in talos/patches.
+    # renovate: datasource=docker depName=ghcr.io/siderolabs/kubelet
+    version: v1.38.0
+  # tuppr waits until every check passes before it starts the upgrade
+  healthChecks:
+    - apiVersion: v1
+      kind: Node
+      expr: status.conditions.exists(c, c.type == "Ready" && c.status == "True")
+      description: all nodes are Ready
+    - apiVersion: piraeus.io/v1
+      kind: LinstorCluster
+      expr: status.conditions.exists(c, c.type == "Available" && c.status == "True")
+      description: LINSTOR is available
+    - apiVersion: piraeus.io/v1
+      kind: LinstorSatellite
+      expr: status.conditions.exists(c, c.type == "Available" && c.status == "True")
+      description: all LINSTOR satellites are available
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      expr: status.readyInstances == object.spec.instances
+      description: all Postgres instances are ready
