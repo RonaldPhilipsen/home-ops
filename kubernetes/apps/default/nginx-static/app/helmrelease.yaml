@@ -47,7 +47,24 @@ spec:
       nginx-static:
         annotations:
           reloader.stakater.com/auto: "true"
-        strategy: Recreate
+        replicas: 2
+        strategy: RollingUpdate
+        rollingUpdate:
+          surge: 1
+          unavailable: 0
+        podDisruptionBudget:
+          maxUnavailable: 1
+        pod:
+          # One pod per node, so that a node drain leaves one running
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: nginx-static
+              matchLabelKeys:
+                - pod-template-hash
         containers:
           main:
             image:
@@ -57,6 +74,19 @@ spec:
             ports:
               - containerPort: 8080
               - containerPort: 8443
+            probes:
+              # A rolling update waits for this before it stops an old pod
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8443
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
             securityContext:
               privileged: false
               allowPrivilegeEscalation: false

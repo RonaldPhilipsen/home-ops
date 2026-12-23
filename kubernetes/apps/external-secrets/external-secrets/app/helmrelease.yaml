@@ -20,6 +20,25 @@ spec:
       # renovate: datasource=docker depName=ghcr.io/external-secrets/external-secrets
       tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
     installCRDs: true
+    # Two replicas on different nodes. Only the leader syncs secrets.
+    replicaCount: 2
+    leaderElect: true
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: external-secrets
+        matchLabelKeys:
+          - pod-template-hash
+    resources:
+      requests:
+        cpu: 10m
+        memory: 96Mi
     # The 1Password Connect API serves a certificate from the internal CA.
     # SSL_CERT_FILE replaces the system roots, so the bundle includes the
     # default public CAs as well.
@@ -51,17 +70,25 @@ spec:
         repository: ghcr.io/external-secrets/external-secrets
         # renovate: datasource=docker depName=ghcr.io/external-secrets/external-secrets
         tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
-      replicaCount: 1
-      # affinity:
-      #   podAntiAffinity:
-      #     requiredDuringSchedulingIgnoredDuringExecution:
-      #       - labelSelector:
-      #           matchExpressions:
-      #             - key: app.kubernetes.io/name
-      #               operator: In
-      #               values:
-      #                 - external-secrets-webhook
-      #         topologyKey: kubernetes.io/hostname
+      # The API server refuses changes to external secrets when no webhook
+      # pod answers
+      replicaCount: 2
+      podDisruptionBudget:
+        enabled: true
+        minAvailable: 1
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: external-secrets-webhook
+          matchLabelKeys:
+            - pod-template-hash
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
       serviceMonitor:
         enabled: true
         interval: 1m

@@ -25,7 +25,24 @@ spec:
         seccompProfile: { type: RuntimeDefault }
     controllers:
       onepassword-connect:
+        replicas: 2
         strategy: RollingUpdate
+        rollingUpdate:
+          surge: 1
+          unavailable: 0
+        podDisruptionBudget:
+          maxUnavailable: 1
+        pod:
+          # One pod per node, so that a node drain leaves one running
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: onepassword-connect
+              matchLabelKeys:
+                - pod-template-hash
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
@@ -76,6 +93,7 @@ spec:
             resources: &resources
               requests:
                 cpu: 10m
+                memory: 32Mi
               limits:
                 memory: 256M
           sync:

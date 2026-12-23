@@ -19,10 +19,12 @@ spec:
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels:
               cnpg.io/poolerName: pooler
+          matchLabelKeys:
+            - pod-template-hash
       containers:
         - name: pgbouncer
           # The operator default has no digest, so the tag could be moved.
@@ -48,3 +50,14 @@ spec:
       auth_user: cnpg_pooler_pgbouncer
       max_client_conn: "1000"
       default_pool_size: "10"
+---
+# CNPG makes no disruption budget for a pooler
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: pooler
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      cnpg.io/poolerName: pooler

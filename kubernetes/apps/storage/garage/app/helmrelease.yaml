@@ -43,6 +43,9 @@ spec:
         # every node holds a full copy.
         type: statefulset
         replicas: 2
+        # Writes need two of the three Garage nodes
+        podDisruptionBudget:
+          maxUnavailable: 1
         annotations:
           reloader.stakater.com/auto: "true"
         statefulset:

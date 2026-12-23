@@ -32,14 +32,18 @@ spec:
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels:
               app.kubernetes.io/name: *app
+          matchLabelKeys:
+            - pod-template-hash
     controllers:
       blocky:
         replicas: 2
         strategy: RollingUpdate
+        podDisruptionBudget:
+          maxUnavailable: 1
         annotations:
           reloader.stakater.com/auto: "true"
         containers:

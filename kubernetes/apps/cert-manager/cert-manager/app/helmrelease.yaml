@@ -38,6 +38,25 @@ spec:
         # renovate: datasource=docker depName=quay.io/jetstack/cert-manager-cainjector
         tag: v1.22.0@sha256:bdadc8b553f396f148ad62586b573f8faf47a1e4fc4891114374e1ac387aa7ca
     webhook:
+      # Two replicas on different nodes. The API server refuses changes to
+      # certificates when no webhook pod answers.
+      replicaCount: 2
+      podDisruptionBudget:
+        enabled: true
+        minAvailable: 1
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: webhook
+          matchLabelKeys:
+            - pod-template-hash
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
       image:
         repository: quay.io/jetstack/cert-manager-webhook
         # renovate: datasource=docker depName=quay.io/jetstack/cert-manager-webhook

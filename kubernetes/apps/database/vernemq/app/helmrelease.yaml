@@ -28,6 +28,8 @@ spec:
         # cookie, use OnDelete and restart all pods at the same time.
         strategy: RollingUpdate
         replicas: 3
+        podDisruptionBudget:
+          maxUnavailable: 1
         statefulset:
           serviceName:
             identifier: headless
