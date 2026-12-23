@@ -21,6 +21,21 @@ spec:
       repository: ghcr.io/cloudnative-pg/cloudnative-pg
       # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/cloudnative-pg
       tag: 1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e
+    # Two replicas on different nodes. The operator promotes a standby when a
+    # Postgres primary fails, so it must not fail together with the primary.
+    replicaCount: 2
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: cloudnative-pg
+        matchLabelKeys:
+          - pod-template-hash
     crds:
       create: true
     monitoring:

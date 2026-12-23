@@ -32,6 +32,25 @@ spec:
       repository: quay.io/jetstack/cert-manager-approver-policy
       # renovate: datasource=docker depName=quay.io/jetstack/cert-manager-approver-policy
       tag: v0.29.0@sha256:b516dba9e41d8e29957fa8f16479fb109741f7d3f418ef6aa2b47221dfdd5ef3
+    # Two replicas on different nodes. Without a running replica, no new
+    # certificate is approved.
+    replicaCount: 2
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app: cert-manager-approver-policy
+        matchLabelKeys:
+          - pod-template-hash
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
     crds:
       enabled: true
     app:

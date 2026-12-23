@@ -53,8 +53,20 @@ spec:
       # The scheduler scores a container without requests as 100m CPU and
       # 200Mi memory, which makes the small nodes look full.
       csiController:
+        # Two replicas on different nodes: this controller attaches the volumes
+        # when an app moves to another node
+        replicas: 2
         podTemplate:
           spec:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/component: linstor-csi-controller
+                matchLabelKeys:
+                  - pod-template-hash
             initContainers:
               - name: linstor-wait-api-online
                 resources:

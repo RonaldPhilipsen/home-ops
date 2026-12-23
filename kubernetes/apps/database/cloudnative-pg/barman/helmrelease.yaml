@@ -27,6 +27,23 @@ spec:
       repository: cloudnative-pg/plugin-barman-cloud
       # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/plugin-barman-cloud
       tag: v0.16.0@sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882
+    # Two replicas on different nodes. Every replica answers the CNPG operator.
+    # The chart supports only the Recreate strategy, so an update still stops
+    # both. The disruption budget is in pdb.yaml, because the chart has none.
+    replicaCount: 2
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: plugin-barman-cloud
+        matchLabelKeys:
+          - pod-template-hash
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
     crds:
       create: true
     # Install the plugin in the same namespace as the CNPG operator.

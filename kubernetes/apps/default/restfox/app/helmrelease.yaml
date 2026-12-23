@@ -31,13 +31,34 @@ spec:
       restfox:
         annotations:
           reloader.stakater.com/auto: "true"
-        strategy: Recreate
+        replicas: 2
+        strategy: RollingUpdate
+        rollingUpdate:
+          surge: 1
+          unavailable: 0
+        podDisruptionBudget:
+          maxUnavailable: 1
+        pod:
+          # One pod per node, so that a node drain leaves one running
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: restfox
+              matchLabelKeys:
+                - pod-template-hash
         containers:
           main:
             image:
               repository: flawiddsouza/restfox
               tag: 0.42.0@sha256:cb049a5555ecc26f0f95926a868d2ed7a679cfbc205a1c74cbe856c20a983968
               pullPolicy: IfNotPresent
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
             env:
               CUSTOM_PORT_ON_HOST: "4004" # default, but here for future reference
             securityContext:

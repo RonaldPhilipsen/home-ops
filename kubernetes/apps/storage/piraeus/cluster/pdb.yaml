@@ -1,0 +1,12 @@
+---
+# The LinstorCluster has no setting for a disruption budget
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: linstor-csi-controller
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: linstor-csi-controller
+      app.kubernetes.io/name: piraeus-datastore
