@@ -25,5 +25,5 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      KOPIUR_CAPACITY: 2Gi
+      KOPIUR_CAPACITY: 10Gi
       NAMESPACE: *namespace
