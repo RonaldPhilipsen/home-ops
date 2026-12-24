@@ -20,6 +20,8 @@ sonarr:
       - name: H265 1080p
         upgrade:
           allowed: false
+          # The service needs this also when upgrades are off
+          until_quality: Bluray|WEB-1080p
         min_format_score: 0
         reset_unmatched_scores:
           enabled: true
@@ -112,6 +114,8 @@ radarr:
       - name: H265 2160p
         upgrade:
           allowed: false
+          # The service needs this also when upgrades are off
+          until_quality: Bluray|WEB-2160p
         min_format_score: 0
         reset_unmatched_scores:
           enabled: true
@@ -124,6 +128,8 @@ radarr:
       - name: H265 1080p
         upgrade:
           allowed: false
+          # The service needs this also when upgrades are off
+          until_quality: Bluray|WEB-1080p
         min_format_score: 0
         reset_unmatched_scores:
           enabled: true
