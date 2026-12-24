@@ -24,6 +24,7 @@ spec:
         FORGEJO_OAUTH_CLIENT_SECRET_HASH: "{{ .FORGEJO_OAUTH_CLIENT_SECRET | bcrypt }}"
         PGADMIN_OAUTH_CLIENT_SECRET_HASH: "{{ .PGADMIN_OAUTH_CLIENT_SECRET | bcrypt }}"
         RADARR_OAUTH_CLIENT_SECRET_HASH: "{{ .RADARR_OAUTH_CLIENT_SECRET | bcrypt }}"
+        RECYCLARR_OAUTH_CLIENT_SECRET_HASH: "{{ .RECYCLARR_OAUTH_CLIENT_SECRET | bcrypt }}"
         SONARR_OAUTH_CLIENT_SECRET_HASH: "{{ .SONARR_OAUTH_CLIENT_SECRET | bcrypt }}"
         TDARR_OAUTH_CLIENT_SECRET_HASH: "{{ .TDARR_OAUTH_CLIENT_SECRET | bcrypt }}"
         TOOLHIVE_OIDC_CLIENT_SECRET_HASH: "{{ .TOOLHIVE_OIDC_CLIENT_SECRET | bcrypt }}"
@@ -71,6 +72,13 @@ spec:
         storeRef:
           kind: SecretStore
           name: radarr-media
+    # RECYCLARR_OAUTH_CLIENT_SECRET, generated next to recyclarr in media
+    - extract:
+        key: recyclarr-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: recyclarr-media
     # TDARR_OAUTH_CLIENT_SECRET, generated next to tdarr in media
     - extract:
         key: tdarr-oidc

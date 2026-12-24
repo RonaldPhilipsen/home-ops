@@ -77,6 +77,16 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
+    # Recyclarr's OIDC calls (discovery, keys, token, userinfo) to Authelia via
+    # the external gateway; Cilium checks them with Recyclarr's own identity
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app.kubernetes.io/name: recyclarr
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
     # Tdarr's OIDC calls (discovery, keys, token) to Authelia via the
     # external gateway; Cilium checks them with Tdarr's own identity
     - fromEndpoints:

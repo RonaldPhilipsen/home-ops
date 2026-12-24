@@ -41,6 +41,23 @@ spec:
               tag: 9.2.0@sha256:943f593c32a28ef808a29e376adee475ec3fd17bfa85289285e3c5c18a4a1d9b
             env:
               TZ: "Europe/Amsterdam"
+              # Web UI sign-in: native OIDC with Authelia (client recyclarr). One
+              # allowed user, matched on the verified email.
+              RECYCLARR_AUTH_OIDC_ISSUER: https://auth.rphilipsen.nl
+              RECYCLARR_AUTH_OIDC_CLIENT_ID: recyclarr
+              RECYCLARR_AUTH_OIDC_REDIRECT_URL: https://recyclarr.rphilipsen.nl/api/v1/auth/oidc/callback
+              RECYCLARR_AUTH_OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: recyclarr-oidc
+                    key: RECYCLARR_OAUTH_CLIENT_SECRET
+              # Without this value, every Authelia user can sign in. The explicit
+              # reference stops the pod from starting when the key is missing.
+              RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL:
+                valueFrom:
+                  secretKeyRef:
+                    name: recyclarr-secret
+                    key: RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL
             envFrom:
               - secretRef:
                   name: recyclarr-secret
@@ -85,6 +102,24 @@ spec:
               capabilities:
                 drop:
                   - ALL
+    service:
+      app:
+        controller: recyclarr
+        ports:
+          http:
+            port: &port 7982
+    route:
+      app:
+        hostnames: ["{{ .Release.Name }}.rphilipsen.nl"]
+        parentRefs:
+          - name: internal
+            namespace: kube-system
+            sectionName: https
+        rules:
+          # Plain HTTP: Recyclarr has no TLS of its own
+          - backendRefs:
+              - name: recyclarr
+                port: *port
     persistence:
       config:
         existingClaim: recyclarr

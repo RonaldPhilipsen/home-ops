@@ -18,6 +18,7 @@ resources:
   - ./discus-token.yaml
   - ./pgadmin-secretstore.yaml
   - ./radarr-secretstore.yaml
+  - ./recyclarr-secretstore.yaml
   - ./sonarr-secretstore.yaml
   - ./tdarr-secretstore.yaml
   - ./toolhive-secretstore.yaml

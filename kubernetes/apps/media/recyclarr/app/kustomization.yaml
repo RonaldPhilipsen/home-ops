@@ -6,6 +6,8 @@ resources:
   - ./api-key.yaml
   - ./externalsecret.yaml
   - ./helmrelease.yaml
+  - ./netpol.yaml
+  - ./secrets.yaml
 configMapGenerator:
   - name: recyclarr-configmap
     files:
