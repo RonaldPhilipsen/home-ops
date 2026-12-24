@@ -54,7 +54,7 @@ spec:
                   name: sabnzbd-secret
             probes:
               # startup: a slow first start (e.g. with HTTPS enabled) must not
-              # trip the 1s liveness probe; liveness starts after this
+              # trip the liveness probe; liveness starts after this
               startup:
                 enabled: true
                 custom: true
@@ -74,7 +74,9 @@ spec:
                     port: *port
                   initialDelaySeconds: 0
                   periodSeconds: 10
-                  timeoutSeconds: 1
+                  # The app does not answer while it writes a finished file to
+                  # the NFS share. This takes 1.5 to 3 seconds per file.
+                  timeoutSeconds: 10
                   failureThreshold: 3
               readiness: *probes
             resources:
@@ -82,6 +84,9 @@ spec:
                 cpu: 5m
                 memory: 1Gi
               limits:
+                # Without a value here, the LimitRange of the namespace sets
+                # 100m. Downloads then use all of it and the probes time out.
+                cpu: "2"
                 memory: 12Gi
             securityContext:
               allowPrivilegeEscalation: false
