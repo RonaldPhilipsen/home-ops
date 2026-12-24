@@ -1,0 +1,62 @@
+[Unit]
+Description=Tdarr node (converts films on the RX 7900)
+Documentation=https://docs.tdarr.io
+# Wants, not Requires: after a failed mount, systemd would not start the service
+# again. Each automatic restart also starts a failed Wants unit again.
+Wants=network-online.target mnt-Media.mount
+After=network-online.target mnt-Media.mount
+StartLimitIntervalSec=0
+
+[Service]
+User=tdarr
+Group=tdarr
+UMask=0002
+
+Environment=PATH=/opt/tdarr-node/current/bin:/usr/bin
+Environment=nodeName=odin
+Environment=serverURL=http://tdarr-node.rphilipsen.nl:8266
+Environment=rootDataPath=/var/lib/tdarr-node
+Environment=ffmpegPath=/usr/bin/ffmpeg
+Environment=ffprobePath=/usr/bin/ffprobe
+Environment=mkvpropeditPath=/usr/bin/mkvpropedit
+Environment=transcodegpuWorkers=1
+Environment=transcodecpuWorkers=0
+Environment=healthcheckgpuWorkers=0
+Environment=healthcheckcpuWorkers=0
+# install.sh installs the pinned version. The server asks nodes to update
+# themselves by default.
+Environment=enableAutoUpdater=false
+# apiKey
+EnvironmentFile=/etc/tdarr-node.env
+
+# Without the NAS, /mnt/Media is an empty local folder. Never start on that.
+ExecStartPre=/bin/sh -c 'for dir in /mnt/Media/Movies /mnt/Media/TV; do \
+  [ -d "$$dir" ] && [ "$$(findmnt -n -o FSTYPE -T "$$dir")" = nfs4 ] && continue; \
+  echo "$$dir is not on the NAS. Next try in 30 seconds. See: systemctl status mnt-Media.mount" >&2; \
+  exit 1; \
+done'
+ExecStart=/opt/tdarr-node/current/Tdarr_Node
+Restart=on-failure
+RestartSec=30
+
+Nice=10
+IOSchedulingClass=idle
+
+# The config file in the state folder holds the API key
+StateDirectory=tdarr-node tdarr-node/work
+StateDirectoryMode=0750
+
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+# "-": without the NAS these folders do not exist. systemd would then fail
+# before the check above and give no clear reason.
+ReadWritePaths=-/mnt/Media/Movies -/mnt/Media/TV
+# Only the RX 7900. The renderD numbers can change at boot, this path does not.
+DevicePolicy=closed
+DeviceAllow=/dev/dri/by-path/pci-0000:03:00.0-render rw
+
+[Install]
+WantedBy=multi-user.target

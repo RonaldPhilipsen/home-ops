@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Controls the Tdarr node on this desktop.
+#
+#   tdarr-gpu pause    start no new film; the current film continues
+#   tdarr-gpu resume   start new films again
+#   tdarr-gpu stop     stop the service; the GPU is free at once
+#   tdarr-gpu status   show the state of the service and of the node
+set -euo pipefail
+
+node=odin
+service=tdarr-node.service
+# The same address as in the service
+export TDARR_SERVER=http://tdarr-node.rphilipsen.nl:8266
+key_file=/etc/tdarr-node.env
+cli=/opt/tdarr-node/current/bin/tdarr-cli
+
+die() {
+  echo "tdarr-gpu: $*" >&2
+  exit 1
+}
+
+# Only root can read the key. The key goes through the environment, because
+# every user can see the arguments of a process.
+tdarr_cli() {
+  TDARR_API_KEY=$(sed -n 's/^apiKey=//p' "$key_file")
+  [[ -n $TDARR_API_KEY ]] || die "$key_file has no key. Run install.sh again."
+  export TDARR_API_KEY
+  HOME=/nonexistent setpriv --reuid=tdarr --regid=tdarr --clear-groups --no-new-privs \
+    "$cli" "$@"
+}
+
+require_service() {
+  local state
+  state=$(systemctl is-active "$service") ||
+    die "the service does not run (state: $state). Start it with: sudo systemctl start tdarr-node"
+}
+
+command=${1-}
+case $command in
+  pause | resume | stop | status) ;;
+  *)
+    sed -n 's/^#   //p' "$0"
+    exit 2
+    ;;
+esac
+
+((EUID == 0)) || exec sudo -- "$(readlink -f -- "$0")" "$command"
+
+case $command in
+  pause)
+    require_service
+    tdarr_cli node pause "$node" >/dev/null
+    echo "Paused. The current film continues. To free the GPU now: tdarr-gpu stop"
+    ;;
+  resume)
+    require_service
+    tdarr_cli node resume "$node" >/dev/null
+    echo "Resumed."
+    ;;
+  stop)
+    systemctl stop "$service"
+    echo "Stopped until the next start of the desktop. To start it now: sudo systemctl start tdarr-node"
+    ;;
+  status)
+    state=$(systemctl is-active "$service" || true)
+    echo "Service: $state"
+    if [[ $state != active ]]; then
+      echo "For the reason: journalctl -u tdarr-node -n 30"
+      exit 0
+    fi
+    paused=$(tdarr_cli node get "$node" nodePaused) || die "the node is not connected to the server"
+    echo "Paused: $paused"
+    ;;
+esac
