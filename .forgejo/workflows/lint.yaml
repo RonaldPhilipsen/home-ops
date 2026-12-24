@@ -40,7 +40,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install OpenTofu and TFLint
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           # The versions come from .mise.toml. The other tools are not needed here.
           install_args: aqua:opentofu/opentofu aqua:terraform-linters/tflint
@@ -71,7 +71,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Install gitleaks
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           # The version comes from .mise.toml. The other tools are not needed here.
           install_args: aqua:gitleaks/gitleaks
