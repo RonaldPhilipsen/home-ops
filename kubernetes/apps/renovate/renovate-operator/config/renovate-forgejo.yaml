@@ -10,7 +10,7 @@ metadata:
 spec:
   # Renovate finds each repository on git.rphilipsen.nl that has the account
   # "renovate" as a collaborator with write access. It skips mirrors.
-  image: ghcr.io/renovatebot/renovate:45.50.2@sha256:489303726ea3429d9030ba01bb0a1a61a625a24037e6824f6d7d4767452ad955
+  image: ghcr.io/renovatebot/renovate:45.50.3@sha256:9aeb165cca4ab159bf66dcb195513139affc761a6c64966c2657ba16e3a48880
   parallelism: 2
   resources:
     requests:
