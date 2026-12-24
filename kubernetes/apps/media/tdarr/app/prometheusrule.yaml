@@ -1,0 +1,28 @@
+---
+# A failed file keeps the status "Transcode error" until somebody handles it,
+# so the alert stays on until then. The desktop with the only node is often
+# off. That is normal, so there is no alert for it.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tdarr
+spec:
+  groups:
+    - name: tdarr.rules
+      rules:
+        - alert: TdarrConversionFailed
+          # The name of the library is only in tdarr_library_info. max by
+          # makes one series of the old and the new pod after an update.
+          expr: |-
+            max by (library_id) (tdarr_library_transcodes{status="error"})
+              * on (library_id) group_left (library_name)
+              max by (library_id, library_name) (tdarr_library_info)
+              > 0
+          for: 5m
+          annotations:
+            summary: Tdarr could not convert files in library {{ $labels.library_name }}
+            description: |
+              Tdarr could not convert {{ $value }} file(s) in the library {{ $labels.library_name }}. The original files stay. Look at the job report of each file in Tdarr. Then queue the file again or skip it.
+          labels:
+            severity: warning

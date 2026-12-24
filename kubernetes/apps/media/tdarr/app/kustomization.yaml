@@ -3,9 +3,13 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - ./exporter.yaml
   - ./externalsecret.yaml
   - ./gateway-l4.yaml
+  - ./grafanadashboard.yaml
   - ./helmrelease.yaml
   - ./netpol.yaml
+  - ./prometheusrule.yaml
   - ./secrets.yaml
+  - ./vmservicescrape.yaml
   - ../../media-nfs.yaml

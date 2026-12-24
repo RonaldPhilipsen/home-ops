@@ -1,0 +1,144 @@
+---
+# Reads the API of the Tdarr server and gives the numbers as metrics. Tdarr has
+# no metrics of its own. As long as the server has no library, tdarr_up is 0.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app tdarr-exporter
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 30m
+  values:
+    controllers:
+      tdarr-exporter:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 2000
+            runAsGroup: 2000
+            seccompProfile: { type: RuntimeDefault }
+        containers:
+          app:
+            image:
+              repository: docker.io/homeylab/tdarr-exporter
+              tag: 3.1.0@sha256:c72fd0ecf4aa5207d4f609d09fbb6470bac9e4dc5d9524303cd7169f5751bf62
+            env:
+              TZ: "Europe/Amsterdam"
+              TDARR_URL: http://tdarr.media.svc.cluster.local:8265
+              TDARR_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: tdarr-secret
+                    key: TDARR_API_KEY
+              PROMETHEUS_PORT: &port 9090
+              # Do not set the log level to debug: it logs the API key
+            probes:
+              # This page does not call Tdarr, so the exporter does not
+              # restart when the server is down
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness: *probes
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 200m
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: *port
+---
+# The namespace policy (kubernetes/apps/media/netpol.yaml) allows more than the
+# exporter needs. Deny rules win, so these rules leave only the scrape from
+# observability, the probes of the node, DNS and port 8265 of the Tdarr server.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tdarr-exporter
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: tdarr-exporter
+  ingressDeny:
+    - fromEntities:
+        - ingress
+        - world
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - observability
+  egressDeny:
+    - toEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+        - ingress
+        - world
+    - toEndpoints:
+        # Every namespace except those of Tdarr and CoreDNS
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - media
+                - kube-system
+        # The other apps in this namespace. The namespace policy already
+        # limits kube-system to DNS.
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: In
+              values:
+                - media
+            - key: k8s:app.kubernetes.io/name
+              operator: NotIn
+              values:
+                - tdarr
+    # Of the server, only the port with the API. The node port 8266 is closed
+    # for every pod in netpol.yaml.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app.kubernetes.io/name: tdarr
+      toPorts:
+        - ports:
+            - port: "1"
+              endPort: 8264
+              protocol: ANY
+            - port: "8266"
+              endPort: 65535
+              protocol: ANY

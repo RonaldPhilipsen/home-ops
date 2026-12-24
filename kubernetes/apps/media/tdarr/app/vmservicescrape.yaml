@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/operator.victoriametrics.com/vmservicescrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: tdarr-exporter
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: tdarr-exporter
+  endpoints:
+    - port: http
+      path: /metrics
+      # Keep this above 60 seconds. Tdarr keeps the numbers of a library for 60
+      # seconds. The exporter asks for them only after a change, and then keeps
+      # them until the next change. With a shorter interval it can get the old
+      # numbers after the last change, and a failed file stays unseen. This is
+      # still possible in rare cases, if something else asks Tdarr for the
+      # numbers just before a failure. A restart of the exporter clears it.
+      interval: 90s
+      scrapeTimeout: 30s
