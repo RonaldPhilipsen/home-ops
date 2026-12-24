@@ -190,7 +190,9 @@ spec:
               # install and enable the ones that are missing. An installed
               # plugin keeps its login and its settings, and a plugin that
               # is not in this list stays. The Jellyfin plugin gets the
-              # server in its address. The Spotify plugin of FUTO
+              # server in its address. The NPO Start plugin comes from the
+              # GitHub mirror, because the network policy does not let the
+              # kiosks reach git.rphilipsen.nl. The Spotify plugin of FUTO
               # (https://plugins.grayjay.app/Spotify/SpotifyConfig.json) is
               # not in the list, because it fails its own test at this
               # time ("unable to find TOTP JS code") and Grayjay refuses it.
@@ -198,6 +200,8 @@ spec:
                 https://rphilipsen.nl/grayjay-jellyfin/plugin/JellyfinConfig.json?server=https%3A%2F%2Fjellyfin.rphilipsen.nl
                 https://plugins.grayjay.app/Nebula/NebulaConfig.json
                 https://plugins.grayjay.app/Crunchyroll/CrunchyrollConfig.json
+                https://plugins.grayjay.app/Youtube/YoutubeConfig.json
+                https://github.com/RonaldPhilipsen/grayjay-npo-start-plugin/releases/latest/download/NpoConfig.json
               # With a TV and an amplifier on separate HDMI ports, list the
               # sink names to prefer, separated by commas (part of the
               # name, case ignored). One list serves both nodes: a node
