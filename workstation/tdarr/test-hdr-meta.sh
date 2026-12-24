@@ -43,8 +43,9 @@ hdr10p_json() { # FRAMES OUT.json
 film() { # VIDEO.hevc OUT.mkv [mkvmerge options for the video]
   local video=$1 out=$2
   shift 2
-  mkvmerge -q -o "$out" --default-duration "0:${rate}p" --language 0:eng "$@" "$video" \
-    --language 0:eng "$work/audio.mka" --language 0:dut "$work/subs.srt" \
+  mkvmerge -q -o "$out" --default-duration "0:${rate}p" --language 0:eng --track-name 0:Film "$@" "$video" \
+    --language 0:eng --track-name "0:${audio_title:-Main}" "$work/${audio:-audio.mka}" \
+    --language 0:dut "$work/${subs:-subs.srt}" \
     --chapters "$work/chapters.txt" \
     --attachment-mime-type image/jpeg --attach-file "$work/cover.jpg" \
     --attachment-mime-type font/ttf --attach-file "$work/font.ttf"
@@ -70,6 +71,15 @@ fixtures() {
   for kind in both dv plus plain; do
     film "$kind.hevc" "$kind.mkv"
   done
+  # The same film with a gap in the sound, without a subtitle in the middle, and with another title.
+  # The first and last times stay the same.
+  ffmpeg -v error -nostdin -i audio.mka -c copy -bsf:a "noise=drop='between(n,20,60)'" gap.mka
+  printf '1\n00:00:00,500 --> 00:00:01,500\nEen\n\n2\n00:00:02,000 --> 00:00:02,500\nMidden\n\n3\n00:00:03,000 --> 00:00:04,000\nTwee\n' >subs3.srt
+  audio=gap.mka film plain.hevc audio-gap.mkv
+  subs=subs3.srt film plain.hevc three-subs.mkv
+  audio_title=Commentary film plain.hevc other-title.mkv
+  # mkvmerge divides PCM sound into other packets than ffmpeg.
+  ffmpeg -v error -nostdin -i plain.mkv -map 0:V:0 -map 0:a -c copy -c:a pcm_s24le pcm.mkv
   # The video starts later than the audio.
   film both.hevc offset.mkv --sync 0:250
   # The frame rate is not constant.
@@ -117,6 +127,8 @@ fixtures() {
   bad_encode eight-bit.mkv -pix_fmt yuv420p
   encode_source "$frames" other-light.hevc "$display"'L(40000000,50):max-cll=4000,900' setsar=4/3
   mkvmerge -q -o other-light.mkv --default-duration "0:${rate}p" other-light.hevc
+  encode_source "$frames" full-range.hevc range=full
+  mkvmerge -q -o full-range.mkv --default-duration "0:${rate}p" full-range.hevc
   encode_source "$frames" other-aspect.hevc '' setsar=8/9
   mkvmerge -q -o other-aspect.mkv --default-duration "0:${rate}p" other-aspect.hevc
 }
@@ -137,7 +149,7 @@ rpu_of() { annexb "$1" | dovi_tool -m 2 extract-rpu - -o "$2" >/dev/null 2>&1; }
 plus_of() { annexb "$1" | hdr10plus_tool extract - -o "$2" >/dev/null 2>&1; }
 
 tracks_of() {
-  ffprobe -v error -show_entries stream=codec_type,codec_name:stream_tags=language,filename,mimetype \
+  ffprobe -v error -show_entries stream=codec_type,codec_name:stream_tags=language,title,filename,mimetype \
     -of compact=p=0 "$1" | sed 's/|$//' # ffprobe adds it for a stream with side data
   ffprobe -v error -show_chapters -show_entries chapter=start_time,end_time:chapter_tags=title -of compact=p=0 "$1"
   mkvmerge -J "$1" | grep -E '"(content_type|file_name|size)"' | grep -v "$(basename "$1")"
@@ -226,6 +238,21 @@ out_is_original() {
   cmp film.mkv "$work/both.mkv" || fail 'the original changed'
 }
 
+lost_data() { # REASON FILM OTHER_FILM: mkvmerge takes the tracks from another film
+  local reason=$1 original=$work/$2.mkv
+  "$hdr_meta" extract "$original" dir
+  mkdir bin
+  # The film is the last argument when it writes a file.
+  # shellcheck disable=SC2016
+  printf '#!/bin/bash\n[[ $1 != -o ]] || set -- "${@:1:$#-1}" %q\nexec %q "$@"\n' \
+    "$work/$3.mkv" "$(command -v mkvmerge)" >bin/mkvmerge
+  chmod +x bin/mkvmerge
+  ! PATH=$PWD/bin:$PATH "$hdr_meta" restore "$original" "$work/enc.mkv" dir out.mkv 2>error || fail 'restore succeeded'
+  grep -q "^hdr-meta: .*$reason" error || { cat error; fail "not refused for: $reason"; }
+  [[ ! -e out.mkv ]] || fail 'out.mkv exists'
+  no_leftovers dir
+}
+
 terminated() {
   local pid i
   "$hdr_meta" extract "$work/both.mkv" dir
@@ -287,6 +314,11 @@ run 'only a video track' roundtrip video-only yes yes
 run 'HDR10 data and aspect ratio in the video' roundtrip static no no
 run 'HDR10 data and aspect ratio in the headers' roundtrip headers no no
 run 'aspect ratio without a whole width' roundtrip wide no no
+run 'PCM sound' roundtrip pcm no no
+run 'sound has a gap' lost_data 'number of packets' plain audio-gap
+run 'a subtitle is missing' lost_data 'number of packets' three-subs plain
+run 'a track has another title' lost_data 'tracks, chapters or attachments' plain other-title
+run 'encode has the full brightness range' refuses 'color_range' plain full-range true
 run 'encode is scaled' refuses 'width' both scaled true
 run 'encode is cropped' refuses 'height' both cropped true
 run 'encode is 8-bit' refuses '10-bit' both eight-bit true

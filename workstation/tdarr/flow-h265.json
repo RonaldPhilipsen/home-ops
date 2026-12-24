@@ -1,0 +1,1074 @@
+{
+  "_id": "h265",
+  "name": "h265",
+  "description": "Converts films to H.265 on the desktop GPU. See workstation/tdarr/README.md in home-ops.",
+  "tags": "",
+  "flowPlugins": [
+    {
+      "name": "Input File",
+      "sourceRepo": "Community",
+      "pluginName": "inputFile",
+      "version": "1.0.0",
+      "id": "input",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "name": "Seen before?",
+      "sourceRepo": "Community",
+      "pluginName": "processedCheck",
+      "version": "1.0.0",
+      "id": "seen",
+      "position": {
+        "x": 0,
+        "y": 110
+      },
+      "inputsDB": {
+        "checkType": "filePath"
+      }
+    },
+    {
+      "name": "Converted by this flow?",
+      "sourceRepo": "Community",
+      "pluginName": "checkStreamProperty",
+      "version": "1.0.0",
+      "id": "tagged",
+      "position": {
+        "x": 0,
+        "y": 220
+      },
+      "inputsDB": {
+        "streamType": "video",
+        "propertyToCheck": "tags.TDARR",
+        "valuesToMatch": "h265",
+        "condition": "equals"
+      }
+    },
+    {
+      "name": "Disc image?",
+      "sourceRepo": "Community",
+      "pluginName": "checkFileExtension",
+      "version": "1.0.0",
+      "id": "disc",
+      "position": {
+        "x": 0,
+        "y": 330
+      },
+      "inputsDB": {
+        "extensions": "iso,img,vob,ifo,evo,mpls"
+      }
+    },
+    {
+      "name": "Interlaced?",
+      "sourceRepo": "Community",
+      "pluginName": "checkStreamProperty",
+      "version": "1.0.0",
+      "id": "interlaced",
+      "position": {
+        "x": 0,
+        "y": 440
+      },
+      "inputsDB": {
+        "streamType": "video",
+        "propertyToCheck": "field_order",
+        "valuesToMatch": "tt,bb,tb,bt",
+        "condition": "equals"
+      }
+    },
+    {
+      "name": "One plain film?",
+      "sourceRepo": "Community",
+      "pluginName": "customFunction",
+      "version": "1.0.0",
+      "id": "film",
+      "position": {
+        "x": 0,
+        "y": 550
+      },
+      "inputsDB": {
+        "code": "// Output 1: one plain film that the next steps can convert. Output 2: keep it as it is.\nconst fs = require('fs');\nconst path = require('path');\n\nmodule.exports = async (args) => {\n  const settings = args.userVariables.library;\n  const allowed = {\n    stage: /^[123]$/,\n    qp: /^([1-9]|[1-4][0-9]|5[01])$/,\n    review: /^(on|off)$/,\n    arr: /^(radarr|sonarr|none)$/,\n  };\n  Object.entries(allowed).forEach(([name, values]) => {\n    if (!values.test(settings[name])) {\n      throw new Error(`Library variable \"${name}\" is \"${settings[name]}\". Allowed: ${values}`);\n    }\n  });\n\n  const end = (outputNumber, reason) => {\n    args.jobLog(reason);\n    return { outputFileObj: args.inputFileObj, outputNumber, variables: args.variables };\n  };\n\n  const file = args.originalLibraryFile._id;\n  const target = path.join(path.dirname(file), `${path.parse(file).name}.mkv`);\n  if (/\\/(BDMV|VIDEO_TS)\\//i.test(file)) return end(2, 'Skip: part of a disc folder');\n  if (target !== file && fs.existsSync(target)) return end(2, `Skip: ${target} exists already`);\n\n  // Tdarr changes these signs when it copies the file or starts a command.\n  if (/\"|\\$[$&'`]/.test(file)) return end(2, 'Skip: signs in the name that Tdarr cannot handle');\n\n  const streams = args.inputFileObj.ffProbeData.streams || [];\n  const isCover = (s) => Boolean(s.disposition && s.disposition.attached_pic);\n  const films = streams.filter((s) => s.codec_type === 'video' && !isCover(s));\n  if (films.length === 0) throw new Error('No film track. The file is damaged or the NAS is away.');\n  if (films.length > 1) return end(2, `Skip: ${films.length} film tracks`);\n\n  const film = films[0];\n  const hevc = film.codec_name === 'hevc';\n  const tracks = (args.inputFileObj.mediaInfo && args.inputFileObj.mediaInfo.track) || [];\n  const scan = (tracks.find((t) => t['@type'] === 'Video') || {}).ScanType;\n  if (scan && scan !== 'Progressive') return end(2, `Skip: MediaInfo says ${scan}`);\n  if (!hevc) {\n    if (film.field_order !== 'progressive' && scan !== 'Progressive') {\n      return end(2, 'Skip: it is not known if the video is interlaced');\n    }\n    // hdr-meta keeps HDR data only for H.265. Every file can have \"CPB properties\", they mean nothing here.\n    const extra = (film.side_data_list || []).filter((d) => d.side_data_type !== 'CPB properties');\n    if (['smpte2084', 'arib-std-b67'].includes(film.color_transfer) || extra.length > 0) {\n      return end(2, 'Skip: HDR or other extra data in a video that is not H.265');\n    }\n  }\n  // yuvj420p is yuv420p with the full brightness range.\n  const formats = hevc ? ['yuv420p', 'yuv420p10le'] : ['yuv420p', 'yuv420p10le', 'yuvj420p'];\n  if (!formats.includes(film.pix_fmt)) return end(2, `Skip: pixel format ${film.pix_fmt}`);\n\n  // MKV has no data tracks. Covers and attachments come from the original later.\n  const kept = streams.filter((s) => ['video', 'audio', 'subtitle'].includes(s.codec_type) && !isCover(s));\n  // With one explicit flag, ffmpeg copies the others. If not, it can turn on subtitles by default.\n  const flags = Object.keys(film.disposition || {}).filter((flag) => film.disposition[flag] === 1);\n  const options = [`-disposition:${kept.indexOf(film)} ${flags.join('+') || '0'}`];\n  // MKV does not accept the text subtitles of MP4.\n  kept.forEach((s, i) => { if (s.codec_name === 'mov_text') options.push(`-c:${i} srt`); });\n\n  const { size, mtimeMs } = fs.statSync(file);\n  args.variables.user = {\n    ...args.variables.user,\n    hevc: String(hevc),\n    film: String(kept.indexOf(film)),\n    options: options.join(' '),\n    size: String(size),\n    mtime: String(mtimeMs),\n  };\n  return end(1, `One film track: stream ${film.index}, ${film.codec_name}`);\n};\n"
+      }
+    },
+    {
+      "name": "H.265?",
+      "sourceRepo": "Community",
+      "pluginName": "checkVideoCodec",
+      "version": "1.0.0",
+      "id": "codec",
+      "position": {
+        "x": 0,
+        "y": 660
+      },
+      "inputsDB": {
+        "codec": "hevc"
+      }
+    },
+    {
+      "name": "4K?",
+      "sourceRepo": "Community",
+      "pluginName": "checkVideoResolution",
+      "version": "1.0.0",
+      "id": "res",
+      "position": {
+        "x": 320,
+        "y": 770
+      }
+    },
+    {
+      "name": "Remux (35 Mbit/s or more)?",
+      "sourceRepo": "Community",
+      "pluginName": "checkOverallBitrate",
+      "version": "1.0.0",
+      "id": "rate",
+      "position": {
+        "x": 320,
+        "y": 880
+      },
+      "inputsDB": {
+        "unit": "mbps",
+        "greaterThan": "35",
+        "lessThan": "100000"
+      }
+    },
+    {
+      "name": "Dolby Vision?",
+      "sourceRepo": "Community",
+      "pluginName": "checkDolbyVision",
+      "version": "1.0.0",
+      "id": "dovi",
+      "position": {
+        "x": 320,
+        "y": 990
+      }
+    },
+    {
+      "name": "Stage 2 or 3?",
+      "sourceRepo": "Community",
+      "pluginName": "checkFlowVariable",
+      "version": "1.0.0",
+      "id": "stage2",
+      "position": {
+        "x": 320,
+        "y": 1100
+      },
+      "inputsDB": {
+        "variable": "{{{args.userVariables.library.stage}}}",
+        "condition": "==",
+        "value": "2,3"
+      }
+    },
+    {
+      "name": "Stage 3?",
+      "sourceRepo": "Community",
+      "pluginName": "checkFlowVariable",
+      "version": "1.0.0",
+      "id": "stage3",
+      "position": {
+        "x": 640,
+        "y": 1100
+      },
+      "inputsDB": {
+        "variable": "{{{args.userVariables.library.stage}}}",
+        "condition": "==",
+        "value": "3"
+      }
+    },
+    {
+      "name": "Constant frame rate?",
+      "sourceRepo": "Community",
+      "pluginName": "customFunction",
+      "version": "1.0.0",
+      "id": "times",
+      "position": {
+        "x": 0,
+        "y": 1210
+      },
+      "inputsDB": {
+        "code": "// Output 1: the frame rate is constant. Output 2: it is not, or the times are not known.\n// The headers of a file can hide a variable frame rate, so this reads the time of every frame.\nconst fs = require('fs');\nconst { spawn } = require('child_process');\n\nconst ffprobe = (options, onLine) => new Promise((resolve, reject) => {\n  const child = spawn('ffprobe', ['-v', 'error', ...options], { stdio: ['ignore', 'pipe', 'ignore'] });\n  let rest = '';\n  child.stdout.setEncoding('utf8');\n  child.stdout.on('data', (data) => {\n    const lines = (rest + data).split('\\n');\n    rest = lines.pop();\n    lines.forEach(onLine);\n  });\n  child.on('error', reject);\n  child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffprobe failed: ${code}`))));\n});\n\n// Every time of the film track. For the other tracks the first and last time, the number of packets\n// and bytes, and the number of packets with more than an empty text.\nconst readTimes = async (file, film) => {\n  const times = { film: [], other: {} };\n  const decodeTimes = [];\n  await ffprobe(['-show_entries', 'packet=stream_index,pts_time,dts_time,size', '-of', 'csv=p=0', `file:${file}`], (line) => {\n    if (line === '') return;\n    const [stream, pts, dts, size] = line.split(',');\n    const time = Number.parseFloat(pts);\n    if (Number(stream) === film) {\n      times.film.push(time);\n      decodeTimes.push(Number.parseFloat(dts));\n      return;\n    }\n    const t = times.other[stream] || { packets: 0, bytes: 0, texts: 0 };\n    times.other[stream] = t;\n    t.packets += 1;\n    t.bytes += Number(size);\n    // The first two bytes of a text in MP4 are its length.\n    if (Number(size) > 2) t.texts += 1;\n    if (Number.isNaN(time)) return;\n    t.first = Math.min(t.first ?? time, time);\n    t.last = Math.max(t.last ?? time, time);\n  });\n  // AVI has no display times for some frames. In order, the decode times are the same but for the start.\n  if (times.film.some(Number.isNaN)) times.film = decodeTimes;\n  times.film.sort((a, b) => a - b);\n  return times;\n};\n\nmodule.exports = async (args) => {\n  const { streams } = args.inputFileObj.ffProbeData;\n  const film = streams.find((s) => s.codec_type === 'video' && !(s.disposition && s.disposition.attached_pic));\n  const times = await readTimes(args.inputFileObj._id, film.index);\n  const t = times.film;\n  const step = (t[t.length - 1] - t[0]) / (t.length - 1);\n  // Half a frame. NaN (a frame without a time) is not constant.\n  const constant = t.length > 1 && t.every((time, i) => Math.abs(time - t[0] - i * step) < step / 2);\n  args.jobLog(`${t.length} frames, ${1 / step} per second, constant: ${constant}`);\n  fs.writeFileSync(`${args.workDir}/times.json`, JSON.stringify(times));\n  // For the step that marks the result.\n  fs.writeFileSync(`${args.workDir}/tag.xml`, `<?xml version=\"1.0\"?>\n<Tags><Tag><Simple><Name>TDARR</Name><String>h265</String></Simple></Tag></Tags>\n`);\n  return { outputFileObj: args.inputFileObj, outputNumber: constant ? 1 : 2, variables: args.variables };\n};\n"
+      }
+    },
+    {
+      "name": "H.265 original?",
+      "sourceRepo": "Community",
+      "pluginName": "checkFlowVariable",
+      "version": "1.0.0",
+      "id": "hevc1",
+      "position": {
+        "x": 0,
+        "y": 1320
+      },
+      "inputsDB": {
+        "variable": "{{{args.variables.user.hevc}}}",
+        "condition": "==",
+        "value": "true"
+      }
+    },
+    {
+      "name": "Save Dolby Vision and HDR10+",
+      "sourceRepo": "Community",
+      "pluginName": "runCli",
+      "version": "1.0.0",
+      "id": "extract",
+      "position": {
+        "x": 320,
+        "y": 1430
+      },
+      "inputsDB": {
+        "useCustomCliPath": "true",
+        "customCliPath": "hdr-meta",
+        "doesCommandCreateOutputFile": "false",
+        "outputFileBecomesWorkingFile": "false",
+        "cliArguments": "extract \"{{{args.originalLibraryFile._id}}}\" \"{{{args.workDir}}}/hdr\""
+      }
+    },
+    {
+      "name": "Begin Command",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandStart",
+      "version": "1.0.0",
+      "id": "begin",
+      "position": {
+        "x": 0,
+        "y": 1540
+      }
+    },
+    {
+      "name": "Remove data and attachments",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandRemoveStreamByProperty",
+      "version": "1.0.0",
+      "id": "nodata",
+      "position": {
+        "x": 0,
+        "y": 1650
+      },
+      "inputsDB": {
+        "codecType": "any",
+        "propertyToCheck": "codec_type",
+        "valuesToRemove": "data,attachment",
+        "condition": "equals"
+      }
+    },
+    {
+      "name": "MKV",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandSetContainer",
+      "version": "1.0.0",
+      "id": "mkv",
+      "position": {
+        "x": 0,
+        "y": 1760
+      },
+      "inputsDB": {
+        "container": "mkv",
+        "forceConform": "false"
+      }
+    },
+    {
+      "name": "Encode on the RX 7900",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandCustomArguments",
+      "version": "1.0.0",
+      "id": "args",
+      "position": {
+        "x": 0,
+        "y": 1870
+      },
+      "inputsDB": {
+        "inputArguments": "-xerror -init_hw_device vaapi=gpu:/dev/dri/by-path/pci-0000:03:00.0-render -filter_hw_device gpu -hwaccel vaapi -hwaccel_device gpu -hwaccel_output_format vaapi",
+        "outputArguments": "-c:{{{args.variables.user.film}}} hevc_vaapi -profile:{{{args.variables.user.film}}} main10 -rc_mode CQP -qp {{{args.userVariables.library.qp}}} -filter:{{{args.variables.user.film}}} format=nv12|p010|vaapi,hwupload,scale_vaapi=format=p010 -fps_mode passthrough {{{args.variables.user.options}}}"
+      }
+    },
+    {
+      "name": "Execute",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandExecute",
+      "version": "1.0.0",
+      "id": "encode",
+      "position": {
+        "x": 0,
+        "y": 1980
+      }
+    },
+    {
+      "name": "H.265 original?",
+      "sourceRepo": "Community",
+      "pluginName": "checkFlowVariable",
+      "version": "1.0.0",
+      "id": "hevc2",
+      "position": {
+        "x": 0,
+        "y": 2090
+      },
+      "inputsDB": {
+        "variable": "{{{args.variables.user.hevc}}}",
+        "condition": "==",
+        "value": "true"
+      }
+    },
+    {
+      "name": "Restore Dolby Vision and HDR10+",
+      "sourceRepo": "Community",
+      "pluginName": "runCli",
+      "version": "1.0.0",
+      "id": "restore",
+      "position": {
+        "x": 320,
+        "y": 2200
+      },
+      "inputsDB": {
+        "useCustomCliPath": "true",
+        "customCliPath": "hdr-meta",
+        "doesCommandCreateOutputFile": "true",
+        "userOutputFilePath": "${cacheDir}/${fileName}.mkv",
+        "outputFileBecomesWorkingFile": "true",
+        "cliArguments": "restore \"{{{args.originalLibraryFile._id}}}\" \"{{{args.inputFileObj._id}}}\" \"{{{args.workDir}}}/hdr\" \"${outputFilePath}\""
+      }
+    },
+    {
+      "name": "Add covers and attachments",
+      "sourceRepo": "Community",
+      "pluginName": "runCli",
+      "version": "1.0.0",
+      "id": "attach",
+      "position": {
+        "x": 0,
+        "y": 2200
+      },
+      "inputsDB": {
+        "useCustomCliPath": "true",
+        "customCliPath": "/usr/bin/mkvmerge",
+        "doesCommandCreateOutputFile": "true",
+        "userOutputFilePath": "${cacheDir}/${fileName}.mkv",
+        "outputFileBecomesWorkingFile": "true",
+        "cliArguments": "-o \"${outputFilePath}\" \"{{{args.inputFileObj._id}}}\" --no-video --no-audio --no-subtitles --no-chapters --no-global-tags --no-track-tags \"{{{args.originalLibraryFile._id}}}\""
+      }
+    },
+    {
+      "name": "Same as the original?",
+      "sourceRepo": "Community",
+      "pluginName": "customFunction",
+      "version": "1.0.0",
+      "id": "compare",
+      "position": {
+        "x": 0,
+        "y": 2310
+      },
+      "inputsDB": {
+        "code": "// Compares the result with the original. Output 1: nothing is lost. Output 2: there is a difference.\n// H.265 originals do not come here: hdr-meta does these checks for them.\nconst fs = require('fs');\nconst { spawn } = require('child_process');\n\nconst ffprobe = (options, onLine) => new Promise((resolve, reject) => {\n  const child = spawn('ffprobe', ['-v', 'error', ...options], { stdio: ['ignore', 'pipe', 'ignore'] });\n  let rest = '';\n  child.stdout.setEncoding('utf8');\n  child.stdout.on('data', (data) => {\n    const lines = (rest + data).split('\\n');\n    rest = lines.pop();\n    lines.forEach(onLine);\n  });\n  child.on('error', reject);\n  child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffprobe failed: ${code}`))));\n});\n\n// Every time of the film track. For the other tracks the first and last time, the number of packets\n// and bytes, and the number of packets with more than an empty text.\nconst readTimes = async (file, film) => {\n  const times = { film: [], other: {} };\n  const decodeTimes = [];\n  await ffprobe(['-show_entries', 'packet=stream_index,pts_time,dts_time,size', '-of', 'csv=p=0', `file:${file}`], (line) => {\n    if (line === '') return;\n    const [stream, pts, dts, size] = line.split(',');\n    const time = Number.parseFloat(pts);\n    if (Number(stream) === film) {\n      times.film.push(time);\n      decodeTimes.push(Number.parseFloat(dts));\n      return;\n    }\n    const t = times.other[stream] || { packets: 0, bytes: 0, texts: 0 };\n    times.other[stream] = t;\n    t.packets += 1;\n    t.bytes += Number(size);\n    // The first two bytes of a text in MP4 are its length.\n    if (Number(size) > 2) t.texts += 1;\n    if (Number.isNaN(time)) return;\n    t.first = Math.min(t.first ?? time, time);\n    t.last = Math.max(t.last ?? time, time);\n  });\n  // AVI has no display times for some frames. In order, the decode times are the same but for the start.\n  if (times.film.some(Number.isNaN)) times.film = decodeTimes;\n  times.film.sort((a, b) => a - b);\n  return times;\n};\n\nconst describe = async (file) => {\n  let text = '';\n  await ffprobe(['-show_streams', '-show_chapters', '-of', 'json', `file:${file}`], (line) => { text += line; });\n  const { streams, chapters } = JSON.parse(text);\n  const isCover = (s) => s.disposition.attached_pic === 1;\n  const kept = streams.filter((s) => ['video', 'audio', 'subtitle'].includes(s.codec_type) && !isCover(s));\n  const film = kept.find((s) => s.codec_type === 'video');\n  return { streams, chapters, kept, film, extra: streams.filter((s) => isCover(s) || s.codec_type === 'attachment') };\n};\n\nmodule.exports = async (args) => {\n  const a = await describe(args.originalLibraryFile._id);\n  const b = await describe(args.inputFileObj._id);\n  const problems = [];\n  const same = (what, x, y) => {\n    if (JSON.stringify(x) !== JSON.stringify(y)) problems.push(`${what}: ${JSON.stringify(x)} became ${JSON.stringify(y)}`);\n  };\n\n  same('codec and pixel format', ['hevc', 'yuv420p10le'], [b.film.codec_name, b.film.pix_fmt]);\n  const picture = (s) => ({\n    width: s.width,\n    height: s.height,\n    aspect: (s.sample_aspect_ratio || '1:1').replace('0:1', '1:1'),\n    range: s.color_range === 'pc' || s.pix_fmt === 'yuvj420p' ? 'pc' : 'tv',\n    colors: [s.color_space, s.color_transfer, s.color_primaries].map((c) => c || 'unknown'),\n  });\n  same('picture', picture(a.film), picture(b.film));\n  same('tracks', ...[a, b].map((f) => f.kept.map((s) => [\n    s.codec_type,\n    s === a.film ? 'hevc' : s.codec_name.replace('mov_text', 'subrip'),\n    s.channels,\n    (s.tags && s.tags.language) || 'und',\n    s.disposition.default,\n    s.disposition.forced,\n  ])));\n  a.kept.forEach((s, i) => {\n    if (s.tags && s.tags.title) same(`title of track ${s.index}`, s.tags.title, b.kept[i]?.tags?.title);\n  });\n  same('chapters', ...[a, b].map((f) => f.chapters.map((c) => [Number(c.start_time).toFixed(2), c.tags && c.tags.title])));\n  same('number of covers and attachments', a.extra.length, b.extra.length);\n\n  // ffmpeg starts the new file at zero. So compare all times with the start of the film track.\n  const before = JSON.parse(fs.readFileSync(`${args.workDir}/times.json`, 'utf8'));\n  const after = await readTimes(args.inputFileObj._id, b.film.index);\n  same('number of frames', before.film.length, after.film.length);\n  const moved = before.film.findIndex((t, i) => !(Math.abs(t - before.film[0] - after.film[i] + after.film[0]) < 0.003));\n  if (moved !== -1) problems.push(`frame ${moved} has another time`);\n  a.kept.forEach((s, i) => {\n    if (s === a.film || !b.kept[i]) return;\n    const none = { packets: 0, bytes: 0, texts: 0 };\n    const x = before.other[s.index] || none;\n    const y = after.other[b.kept[i].index] || none;\n    // Every track must have the same number of packets, with two exceptions.\n    // mkvmerge divides PCM sound into other packets: the number of bytes is the same.\n    // MP4 has empty subtitles between the real ones, MKV does not.\n    let unit = 'packets';\n    if (s.codec_name.startsWith('pcm_')) unit = 'bytes';\n    if (s.codec_name === 'mov_text') unit = 'texts';\n    same(`${unit} of track ${s.index}`, x[unit], y[unit === 'texts' ? 'packets' : unit]);\n    if (unit === 'texts' || (x.packets === 0 && y.packets === 0)) return;\n    const ok = ['first', 'last'].every((end) => (\n      Math.abs(x[end] - before.film[0] - y[end] + after.film[0]) < 0.05));\n    if (!ok) problems.push(`track ${s.index} starts or ends at another time: ${JSON.stringify([x, y])}`);\n  });\n\n  problems.forEach((problem) => args.jobLog(`Different: ${problem}`));\n  args.jobLog(`${after.film.length} frames, ${b.kept.length} tracks, ${b.chapters.length} chapters`);\n  return { outputFileObj: args.inputFileObj, outputNumber: problems.length === 0 ? 1 : 2, variables: args.variables };\n};\n"
+      }
+    },
+    {
+      "name": "Mark as converted",
+      "sourceRepo": "Community",
+      "pluginName": "runCli",
+      "version": "1.0.0",
+      "id": "mark",
+      "position": {
+        "x": 0,
+        "y": 2420
+      },
+      "inputsDB": {
+        "useCustomCliPath": "false",
+        "userCli": "mkvpropedit",
+        "doesCommandCreateOutputFile": "false",
+        "outputFileBecomesWorkingFile": "false",
+        "cliArguments": "\"{{{args.inputFileObj._id}}}\" --tags \"track:v1:{{{args.workDir}}}/tag.xml\" --add-track-statistics-tags"
+      }
+    },
+    {
+      "name": "Smaller?",
+      "sourceRepo": "Community",
+      "pluginName": "compareFileSize",
+      "version": "1.0.0",
+      "id": "size",
+      "position": {
+        "x": 0,
+        "y": 2530
+      }
+    },
+    {
+      "name": "Same length?",
+      "sourceRepo": "Community",
+      "pluginName": "compareFileDurationRatio",
+      "version": "1.0.0",
+      "id": "length",
+      "position": {
+        "x": 0,
+        "y": 2640
+      },
+      "inputsDB": {
+        "greaterThan": "99.5",
+        "lessThan": "100.5"
+      }
+    },
+    {
+      "name": "Remember the result",
+      "sourceRepo": "Community",
+      "pluginName": "customFunction",
+      "version": "1.0.0",
+      "id": "seal",
+      "position": {
+        "x": 0,
+        "y": 2750
+      },
+      "inputsDB": {
+        "code": "// Remembers the checksum of the finished result. All later steps only read the file, and\n// \"Replace the original\" installs only a file with this checksum.\nconst crypto = require('crypto');\nconst fs = require('fs');\n\nmodule.exports = async (args) => {\n  // \"Same length?\" accepts two files that both have no length.\n  [args.originalLibraryFile, args.inputFileObj].forEach((file) => {\n    if (!(Number(file.ffProbeData?.format?.duration) > 0)) throw new Error(`The length of ${file._id} is not known`);\n  });\n\n  const result = args.inputFileObj._id;\n  const file = await fs.promises.open(result, 'r');\n  await file.sync();\n  await file.close();\n  const hash = crypto.createHash('sha256');\n  for await (const data of fs.createReadStream(result, { highWaterMark: 4 * 1024 * 1024 })) hash.update(data);\n  args.variables.user.resultSize = String(fs.statSync(result).size);\n  args.variables.user.resultHash = hash.digest('hex');\n  args.jobLog(`The result has the checksum ${args.variables.user.resultHash}`);\n  return { outputFileObj: args.inputFileObj, outputNumber: 1, variables: args.variables };\n};\n"
+      }
+    },
+    {
+      "name": "Same picture?",
+      "sourceRepo": "Community",
+      "pluginName": "customFunction",
+      "version": "1.0.0",
+      "id": "picture",
+      "position": {
+        "x": 0,
+        "y": 2860
+      },
+      "inputsDB": {
+        "code": "const fs = require('fs');\nconst { spawn } = require('child_process');\n\n// Small 10-bit copies of the frames from a time on, decoded on the CPU, with their exact times.\n// \"seek\" is where ffmpeg starts to read, counted from the start of the file.\n// The range is always \"tv\", so that ffmpeg does not correct a wrong brightness.\nconst readFrames = (file, stream, [width, height], count, from = -1e9, seek = 0) => new Promise((resolve, reject) => {\n  const child = spawn('ffmpeg', [\n    '-hide_banner', '-nostdin', '-nostats', '-v', 'info', '-copyts', '-noautorotate',\n    ...(seek > 0 ? ['-ss', seek.toFixed(6)] : []), '-i', `file:${file}`,\n    '-map', `0:${stream}`, '-frames:v', String(count), '-fps_mode', 'passthrough',\n    '-vf', `select=gte(t\\\\,${from.toFixed(6)}),scale=${width}:${height}:flags=area:in_range=tv:out_range=tv,format=yuv420p10le,showinfo=checksum=0`,\n    '-f', 'rawvideo', 'pipe:1',\n  ], { stdio: ['ignore', 'pipe', 'pipe'] });\n  const data = [];\n  let log = '';\n  child.stdout.on('data', (chunk) => data.push(chunk));\n  child.stderr.setEncoding('utf8');\n  child.stderr.on('data', (text) => { log += text; });\n  child.on('error', reject);\n  child.on('close', (code) => {\n    const fileStart = Number((/, start: (-?[\\d.]+)/.exec(log) || [0, 0])[1]);\n    const base = /config in time_base: (\\d+)\\/(\\d+)/.exec(log);\n    const times = [...log.matchAll(/\\] n: *\\d+ pts: *(-?\\d+|NOPTS) /g)].map((m) => (Number(m[1]) * base[1]) / base[2]);\n    const bytes = Buffer.concat(data);\n    const size = width * height * 1.5;\n    const frames = bytes.length / size / 2;\n    // The log can have one frame more than the output.\n    if (code !== 0 || !Number.isInteger(frames) || times.length < frames) {\n      reject(new Error(`ffmpeg could not read the frames of ${file}: ${code}, ${log.slice(-500)}`));\n      return;\n    }\n    const all = new Uint16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));\n    resolve(times.slice(0, frames).map((time, i) => ({ time, fileStart, data: all.subarray(i * size, (i + 1) * size) })));\n  });\n});\n\n// Compares 20 short parts of the result with the original, from the first to the last frame.\n// Output 1: the picture is the same film. Output 2: a part is clearly wrong.\nconst PARTS = 20;\nconst LENGTH = 24;\n// The largest difference in a square, on the scale from 0 to 1023. Measured: up to 16 for good results\n// with qp 20 to 28, 54 and more for a wrong brightness range, 68 and more for a small gray or green block,\n// and about 500 for a film that is one frame late.\nconst LIMIT = 30;\n\n// Small copies of 480x270 or less. The width and height must be even.\nconst smallSize = ({ width, height }) => [Math.min(480, width / 4), Math.min(270, height / 4)]\n  .map((n) => Math.max(2, 2 * Math.round(n / 2)));\n\n// Compares squares of at least 32x32 pixels of the film, in brightness and both colors.\n// Film grain almost disappears in such a square, damage does not.\nconst difference = (a, b, [width, height]) => {\n  let worst = 0;\n  let start = 0;\n  [[width, height, 8], [width / 2, height / 2, 4], [width / 2, height / 2, 4]].forEach(([columns, rows, square]) => {\n    // The last square takes the rest.\n    const end = (from, max) => (from + 2 * square > max ? max : from + square);\n    for (let top = 0; top < rows; top = end(top, rows)) {\n      for (let left = 0; left < columns; left = end(left, columns)) {\n        const [bottom, right] = [end(top, rows), end(left, columns)];\n        let sum = 0;\n        for (let y = top; y < bottom; y += 1) {\n          for (let i = start + y * columns + left; i < start + y * columns + right; i += 1) sum += (a[i] - b[i]) ** 2;\n        }\n        worst = Math.max(worst, Math.sqrt(sum / ((bottom - top) * (right - left))));\n      }\n    }\n    start += columns * rows;\n  });\n  return worst;\n};\n\nconst filmTrack = (file) => file.ffProbeData.streams\n  .find((s) => s.codec_type === 'video' && !(s.disposition && s.disposition.attached_pic));\n\nmodule.exports = async (args) => {\n  const original = args.originalLibraryFile._id;\n  const result = args.inputFileObj._id;\n  const { film } = JSON.parse(fs.readFileSync(`${args.workDir}/times.json`, 'utf8'));\n  const half = (film[film.length - 1] - film[0]) / (film.length - 1) / 2;\n  const track = filmTrack(args.originalLibraryFile);\n  const size = smallSize(track);\n  // The two files can start at another time. For AVI, the decoder also gives other times than the file.\n  const sources = await Promise.all([[original, track.index], [result, filmTrack(args.inputFileObj).index]]\n    .map(async ([file, stream]) => ({ file, stream, first: (await readFrames(file, stream, size, 1))[0] })));\n\n  const count = Math.min(LENGTH, film.length);\n  const parts = Math.min(PARTS, Math.ceil(film.length / LENGTH));\n  const compare = async (from, lead) => {\n    const start = film[from] - film[0];\n    const [before, after] = await Promise.all(sources.map(async ({ file, stream, first }) => {\n      const time = first.time + start - half;\n      const frames = await readFrames(file, stream, size, count, time, time - first.fileStart - lead);\n      return film.slice(from, from + count).map((t) => (\n        frames.find((f) => Math.abs(f.time - first.time - t + film[0]) < half)));\n    }));\n    // A missing frame is the largest possible difference.\n    const values = before.map((x, i) => (x && after[i] ? difference(x.data, after[i].data, size) : 1023));\n    const value = Math.max(...values);\n    return { value, time: film[from + values.indexOf(value)] - film[0] };\n  };\n\n  // Also bad: a value that is not a number.\n  const isGood = ({ value }) => value >= 0 && value <= LIMIT;\n  let worst = { value: -1, time: 0 };\n  let compared = 0;\n  for (let part = 0; part < parts; part += 1) {\n    const from = parts === 1 ? 0 : Math.round((part * (film.length - count)) / (parts - 1));\n    let found = await compare(from, 0);\n    // In TS files, ffmpeg can start behind the needed frames. So read a bad part again from an earlier time.\n    if (!isGood(found)) found = await compare(from, 10);\n    if (!isGood(found)) found = await compare(from, 60);\n    compared += 1;\n    if (!isGood(found) || found.value > worst.value) worst = found;\n    // One bad part is enough.\n    if (!isGood(found)) break;\n  }\n  args.jobLog(`Picture: ${compared} of ${parts} parts, each with ${count} frames, largest difference ${worst.value.toFixed(1)}`\n    + ` at ${worst.time.toFixed(1)} seconds, limit ${LIMIT}`);\n  const outputNumber = compared > 0 && compared === parts && isGood(worst) ? 1 : 2;\n  return { outputFileObj: args.inputFileObj, outputNumber, variables: args.variables };\n};\n"
+      }
+    },
+    {
+      "name": "Run Health Check",
+      "sourceRepo": "Community",
+      "pluginName": "runHealthCheck",
+      "version": "1.0.0",
+      "id": "health",
+      "position": {
+        "x": 0,
+        "y": 2970
+      },
+      "inputsDB": {
+        "type": "thorough",
+        "gpuAcceleration": "none"
+      }
+    },
+    {
+      "name": "Decode without any error",
+      "sourceRepo": "Community",
+      "pluginName": "runCli",
+      "version": "1.0.0",
+      "id": "decode",
+      "position": {
+        "x": 0,
+        "y": 3080
+      },
+      "inputsDB": {
+        "useCustomCliPath": "false",
+        "userCli": "ffmpeg",
+        "doesCommandCreateOutputFile": "false",
+        "outputFileBecomesWorkingFile": "false",
+        "cliArguments": "-v error -xerror -err_detect explode -i \"{{{args.inputFileObj._id}}}\" -map 0:V -f null -"
+      }
+    },
+    {
+      "name": "Wait for approval?",
+      "sourceRepo": "Community",
+      "pluginName": "checkFlowVariable",
+      "version": "1.0.0",
+      "id": "review",
+      "position": {
+        "x": 0,
+        "y": 3190
+      },
+      "inputsDB": {
+        "variable": "{{{args.userVariables.library.review}}}",
+        "condition": "==",
+        "value": "on"
+      }
+    },
+    {
+      "name": "Require Review",
+      "sourceRepo": "Community",
+      "pluginName": "requireReview",
+      "version": "1.0.0",
+      "id": "approve",
+      "position": {
+        "x": 320,
+        "y": 3300
+      }
+    },
+    {
+      "name": "Replace the original",
+      "sourceRepo": "Community",
+      "pluginName": "customFunction",
+      "version": "1.0.0",
+      "id": "replace",
+      "position": {
+        "x": 0,
+        "y": 3410
+      },
+      "inputsDB": {
+        "code": "// Puts the result in the place of the original.\n// At every moment the original or the complete new file has a film name.\n// Output 1: done. Output 2: it is not safe, the original stays.\n// An error before the new file has its name keeps the original. A later error says what is left.\nconst { spawnSync } = require('child_process');\nconst crypto = require('crypto');\nconst fs = require('fs');\nconst path = require('path');\n\nconst read = (file) => fs.createReadStream(file, { highWaterMark: 4 * 1024 * 1024 });\n\nconst checksum = async (file) => {\n  const hash = crypto.createHash('sha256');\n  for await (const data of read(file)) hash.update(data);\n  return hash.digest('hex');\n};\n\n// Returns the checksum of the data that it read.\nconst copy = async (from, to) => {\n  const hash = crypto.createHash('sha256');\n  const file = await fs.promises.open(to, 'wx');\n  try {\n    for await (const data of read(from)) {\n      hash.update(data);\n      await file.writeFile(data);\n    }\n    await file.chmod(0o664);\n    await file.sync();\n  } finally {\n    await file.close();\n  }\n  return hash.digest('hex');\n};\n\nconst isSameFile = (a, b) => {\n  const [x, y] = [a, b].map((file) => fs.statSync(file, { bigint: true }));\n  return x.ino === y.ino && x.dev === y.dev;\n};\n\n// Writes the names in a folder to the disk.\nconst syncFolder = (folder, log) => {\n  const directory = fs.openSync(folder, 'r');\n  try {\n    fs.fsyncSync(directory);\n  } catch (error) {\n    // Some file systems cannot do this. Every other error is a real one.\n    if (!['EINVAL', 'ENOTSUP'].includes(error.code)) throw error;\n    log(`This file system cannot sync a folder: ${error.code}`);\n  } finally {\n    fs.closeSync(directory);\n  }\n};\n\nmodule.exports = async (args) => {\n  const original = args.originalLibraryFile._id;\n  const result = args.inputFileObj._id;\n  const folder = path.dirname(original);\n  const target = path.join(folder, `${path.parse(original).name}.mkv`);\n  const copied = `${target}.tmp`;\n  const { user } = args.variables;\n\n  const hasChanged = () => {\n    // On NFS, stat can give old values. To open the file asks the NAS.\n    const file = fs.openSync(original, 'r');\n    const { size, mtimeMs } = fs.fstatSync(file);\n    fs.closeSync(file);\n    return String(size) !== user.size || String(mtimeMs) !== user.mtime;\n  };\n  const findProblem = () => {\n    if (hasChanged()) return 'The original changed during the job';\n    if (target !== original && fs.existsSync(target)) return `${target} exists already`;\n    return '';\n  };\n  // Gives the copy the name of the film. Returns a problem, or nothing.\n  const place = () => {\n    if (target === original) {\n      fs.renameSync(copied, target);\n      return '';\n    }\n    // A rename would overwrite a file that came just now. A second name for the copy cannot do that.\n    try {\n      fs.linkSync(copied, target);\n    } catch (error) {\n      if (error.code !== 'EEXIST') throw error;\n      // NFS can repeat a request that already worked.\n      if (!isSameFile(copied, target)) return `${target} exists already`;\n    }\n    return '';\n  };\n  const keep = (problem) => {\n    args.jobLog(problem);\n    return { outputFileObj: args.inputFileObj, outputNumber: 2, variables: args.variables };\n  };\n\n  // The job can have waited for hours. Look before the long copy, and again after it.\n  let problem = findProblem();\n  if (problem) return keep(problem);\n\n  try {\n    // A job that was killed can leave this file.\n    fs.rmSync(copied, { force: true });\n    args.jobLog(`Copy to ${copied}`);\n    const expected = await copy(result, copied);\n    // The checks were for the file with this checksum. The result can have waited for days since then.\n    if (!user.resultHash || expected !== user.resultHash) throw new Error('The result is not the file that was checked');\n    if (String(fs.statSync(copied).size) !== user.resultSize) throw new Error('The copy has another size');\n\n    // The desktop still has the copy in its memory, and would compare only that. So ask it to forget\n    // the file. This is only a request: without it, a fault between the desktop and the NAS can stay hidden.\n    spawnSync('dd', [`if=${copied}`, 'iflag=nocache', 'count=0'], { stdio: 'ignore' });\n    if (await checksum(copied) !== expected) throw new Error('The copy has another checksum');\n\n    // If the disk has errors, find them while the original is still there.\n    syncFolder(folder, args.jobLog);\n    problem = findProblem();\n    if (!problem) problem = place();\n  } catch (error) {\n    fs.rmSync(copied, { force: true });\n    throw error;\n  }\n  if (problem) {\n    fs.rmSync(copied, { force: true });\n    return keep(problem);\n  }\n  args.jobLog(`The new file is ${target}`);\n\n  try {\n    if (target !== original) fs.unlinkSync(copied);\n    // The new name must be on the disk before the original goes.\n    syncFolder(folder, args.jobLog);\n    if (target !== original) {\n      if (hasChanged()) throw new Error('the original changed');\n      fs.unlinkSync(original);\n      args.jobLog(`Deleted ${original}`);\n    }\n  } catch (error) {\n    throw new Error(target === original\n      ? `The film IS replaced, and ${target} is complete. Only a later step failed: ${error.message}`\n      : `${target} is complete, but ${original} was NOT deleted: ${error.message}. The README says what to do`);\n  }\n  try {\n    fs.rmSync(result, { force: true });\n  } catch (error) {\n    args.jobLog(`The film is replaced. Only the work file ${result} was not deleted: ${error.message}`);\n  }\n  return { outputFileObj: { _id: target }, outputNumber: 1, variables: args.variables };\n};\n"
+      }
+    },
+    {
+      "name": "Add To Skiplist",
+      "sourceRepo": "Community",
+      "pluginName": "processedAdd",
+      "version": "1.0.0",
+      "id": "done",
+      "position": {
+        "x": 0,
+        "y": 3520
+      },
+      "inputsDB": {
+        "checkType": "filePath",
+        "fileToAdd": "workingFile"
+      }
+    },
+    {
+      "name": "Radarr or Sonarr?",
+      "sourceRepo": "Community",
+      "pluginName": "checkFlowVariable",
+      "version": "1.0.0",
+      "id": "arr",
+      "position": {
+        "x": 0,
+        "y": 3630
+      },
+      "inputsDB": {
+        "variable": "{{{args.userVariables.library.arr}}}",
+        "condition": "==",
+        "value": "radarr,sonarr"
+      }
+    },
+    {
+      "name": "Notify Radarr or Sonarr",
+      "sourceRepo": "Community",
+      "pluginName": "notifyRadarrOrSonarr",
+      "version": "3.0.0",
+      "id": "notify",
+      "position": {
+        "x": 0,
+        "y": 3740
+      },
+      "inputsDB": {
+        "arr": "{{{args.userVariables.library.arr}}}",
+        "arr_api_key": "{{{args.userVariables.library.arr_api_key}}}",
+        "arr_host": "{{{args.userVariables.library.arr_url}}}",
+        "unmonitor_after_refresh": "false"
+      }
+    },
+    {
+      "name": "Do not try again",
+      "sourceRepo": "Community",
+      "pluginName": "processedAdd",
+      "version": "1.0.0",
+      "id": "larger",
+      "position": {
+        "x": -320,
+        "y": 2640
+      },
+      "inputsDB": {
+        "checkType": "filePath",
+        "fileToAdd": "originalFile"
+      }
+    },
+    {
+      "name": "Fail: not smaller",
+      "sourceRepo": "Community",
+      "pluginName": "failFlow",
+      "version": "1.0.0",
+      "id": "faillarger",
+      "position": {
+        "x": -320,
+        "y": 2750
+      },
+      "inputsDB": {
+        "reason": "The result is not smaller. The original stays."
+      }
+    },
+    {
+      "name": "Fail: other length",
+      "sourceRepo": "Community",
+      "pluginName": "failFlow",
+      "version": "1.0.0",
+      "id": "faillength",
+      "position": {
+        "x": -640,
+        "y": 2750
+      },
+      "inputsDB": {
+        "reason": "The result has another length. The original stays."
+      }
+    },
+    {
+      "name": "Fail: not the same",
+      "sourceRepo": "Community",
+      "pluginName": "failFlow",
+      "version": "1.0.0",
+      "id": "faildiff",
+      "position": {
+        "x": -320,
+        "y": 2420
+      },
+      "inputsDB": {
+        "reason": "The result differs from the original. The original stays."
+      }
+    },
+    {
+      "name": "Fail: not safe to replace",
+      "sourceRepo": "Community",
+      "pluginName": "failFlow",
+      "version": "1.0.0",
+      "id": "failreplace",
+      "position": {
+        "x": -320,
+        "y": 3520
+      },
+      "inputsDB": {
+        "reason": "It is not safe to replace the original. The original stays."
+      }
+    },
+    {
+      "name": "Fail: other picture",
+      "sourceRepo": "Community",
+      "pluginName": "failFlow",
+      "version": "1.0.0",
+      "id": "failpicture",
+      "position": {
+        "x": -320,
+        "y": 2970
+      },
+      "inputsDB": {
+        "reason": "The picture differs from the original. The original stays."
+      }
+    }
+  ],
+  "flowEdges": [
+    {
+      "source": "input",
+      "sourceHandle": "1",
+      "target": "seen",
+      "targetHandle": null,
+      "id": "input-1-seen"
+    },
+    {
+      "source": "seen",
+      "sourceHandle": "1",
+      "target": "tagged",
+      "targetHandle": null,
+      "id": "seen-1-tagged"
+    },
+    {
+      "source": "tagged",
+      "sourceHandle": "2",
+      "target": "disc",
+      "targetHandle": null,
+      "id": "tagged-2-disc"
+    },
+    {
+      "source": "disc",
+      "sourceHandle": "2",
+      "target": "interlaced",
+      "targetHandle": null,
+      "id": "disc-2-interlaced"
+    },
+    {
+      "source": "interlaced",
+      "sourceHandle": "2",
+      "target": "film",
+      "targetHandle": null,
+      "id": "interlaced-2-film"
+    },
+    {
+      "source": "film",
+      "sourceHandle": "1",
+      "target": "codec",
+      "targetHandle": null,
+      "id": "film-1-codec"
+    },
+    {
+      "source": "codec",
+      "sourceHandle": "1",
+      "target": "res",
+      "targetHandle": null,
+      "id": "codec-1-res"
+    },
+    {
+      "source": "codec",
+      "sourceHandle": "2",
+      "target": "times",
+      "targetHandle": null,
+      "id": "codec-2-times"
+    },
+    {
+      "source": "res",
+      "sourceHandle": "6",
+      "target": "rate",
+      "targetHandle": null,
+      "id": "res-6-rate"
+    },
+    {
+      "source": "res",
+      "sourceHandle": "7",
+      "target": "rate",
+      "targetHandle": null,
+      "id": "res-7-rate"
+    },
+    {
+      "source": "res",
+      "sourceHandle": "8",
+      "target": "rate",
+      "targetHandle": null,
+      "id": "res-8-rate"
+    },
+    {
+      "source": "rate",
+      "sourceHandle": "1",
+      "target": "dovi",
+      "targetHandle": null,
+      "id": "rate-1-dovi"
+    },
+    {
+      "source": "dovi",
+      "sourceHandle": "2",
+      "target": "stage3",
+      "targetHandle": null,
+      "id": "dovi-2-stage3"
+    },
+    {
+      "source": "dovi",
+      "sourceHandle": "3",
+      "target": "stage3",
+      "targetHandle": null,
+      "id": "dovi-3-stage3"
+    },
+    {
+      "source": "dovi",
+      "sourceHandle": "5",
+      "target": "stage2",
+      "targetHandle": null,
+      "id": "dovi-5-stage2"
+    },
+    {
+      "source": "stage2",
+      "sourceHandle": "1",
+      "target": "times",
+      "targetHandle": null,
+      "id": "stage2-1-times"
+    },
+    {
+      "source": "stage3",
+      "sourceHandle": "1",
+      "target": "times",
+      "targetHandle": null,
+      "id": "stage3-1-times"
+    },
+    {
+      "source": "times",
+      "sourceHandle": "1",
+      "target": "hevc1",
+      "targetHandle": null,
+      "id": "times-1-hevc1"
+    },
+    {
+      "source": "hevc1",
+      "sourceHandle": "1",
+      "target": "extract",
+      "targetHandle": null,
+      "id": "hevc1-1-extract"
+    },
+    {
+      "source": "hevc1",
+      "sourceHandle": "2",
+      "target": "begin",
+      "targetHandle": null,
+      "id": "hevc1-2-begin"
+    },
+    {
+      "source": "extract",
+      "sourceHandle": "1",
+      "target": "begin",
+      "targetHandle": null,
+      "id": "extract-1-begin"
+    },
+    {
+      "source": "begin",
+      "sourceHandle": "1",
+      "target": "nodata",
+      "targetHandle": null,
+      "id": "begin-1-nodata"
+    },
+    {
+      "source": "nodata",
+      "sourceHandle": "1",
+      "target": "mkv",
+      "targetHandle": null,
+      "id": "nodata-1-mkv"
+    },
+    {
+      "source": "mkv",
+      "sourceHandle": "1",
+      "target": "args",
+      "targetHandle": null,
+      "id": "mkv-1-args"
+    },
+    {
+      "source": "args",
+      "sourceHandle": "1",
+      "target": "encode",
+      "targetHandle": null,
+      "id": "args-1-encode"
+    },
+    {
+      "source": "encode",
+      "sourceHandle": "1",
+      "target": "hevc2",
+      "targetHandle": null,
+      "id": "encode-1-hevc2"
+    },
+    {
+      "source": "hevc2",
+      "sourceHandle": "1",
+      "target": "restore",
+      "targetHandle": null,
+      "id": "hevc2-1-restore"
+    },
+    {
+      "source": "hevc2",
+      "sourceHandle": "2",
+      "target": "attach",
+      "targetHandle": null,
+      "id": "hevc2-2-attach"
+    },
+    {
+      "source": "attach",
+      "sourceHandle": "1",
+      "target": "compare",
+      "targetHandle": null,
+      "id": "attach-1-compare"
+    },
+    {
+      "source": "compare",
+      "sourceHandle": "1",
+      "target": "mark",
+      "targetHandle": null,
+      "id": "compare-1-mark"
+    },
+    {
+      "source": "restore",
+      "sourceHandle": "1",
+      "target": "mark",
+      "targetHandle": null,
+      "id": "restore-1-mark"
+    },
+    {
+      "source": "mark",
+      "sourceHandle": "1",
+      "target": "size",
+      "targetHandle": null,
+      "id": "mark-1-size"
+    },
+    {
+      "source": "size",
+      "sourceHandle": "1",
+      "target": "length",
+      "targetHandle": null,
+      "id": "size-1-length"
+    },
+    {
+      "source": "size",
+      "sourceHandle": "2",
+      "target": "larger",
+      "targetHandle": null,
+      "id": "size-2-larger"
+    },
+    {
+      "source": "size",
+      "sourceHandle": "3",
+      "target": "larger",
+      "targetHandle": null,
+      "id": "size-3-larger"
+    },
+    {
+      "source": "larger",
+      "sourceHandle": "1",
+      "target": "faillarger",
+      "targetHandle": null,
+      "id": "larger-1-faillarger"
+    },
+    {
+      "source": "length",
+      "sourceHandle": "1",
+      "target": "seal",
+      "targetHandle": null,
+      "id": "length-1-seal"
+    },
+    {
+      "source": "seal",
+      "sourceHandle": "1",
+      "target": "picture",
+      "targetHandle": null,
+      "id": "seal-1-picture"
+    },
+    {
+      "source": "picture",
+      "sourceHandle": "1",
+      "target": "health",
+      "targetHandle": null,
+      "id": "picture-1-health"
+    },
+    {
+      "source": "length",
+      "sourceHandle": "2",
+      "target": "faillength",
+      "targetHandle": null,
+      "id": "length-2-faillength"
+    },
+    {
+      "source": "length",
+      "sourceHandle": "3",
+      "target": "faillength",
+      "targetHandle": null,
+      "id": "length-3-faillength"
+    },
+    {
+      "source": "health",
+      "sourceHandle": "1",
+      "target": "decode",
+      "targetHandle": null,
+      "id": "health-1-decode"
+    },
+    {
+      "source": "decode",
+      "sourceHandle": "1",
+      "target": "review",
+      "targetHandle": null,
+      "id": "decode-1-review"
+    },
+    {
+      "source": "review",
+      "sourceHandle": "1",
+      "target": "approve",
+      "targetHandle": null,
+      "id": "review-1-approve"
+    },
+    {
+      "source": "review",
+      "sourceHandle": "2",
+      "target": "replace",
+      "targetHandle": null,
+      "id": "review-2-replace"
+    },
+    {
+      "source": "approve",
+      "sourceHandle": "1",
+      "target": "replace",
+      "targetHandle": null,
+      "id": "approve-1-replace"
+    },
+    {
+      "source": "replace",
+      "sourceHandle": "1",
+      "target": "done",
+      "targetHandle": null,
+      "id": "replace-1-done"
+    },
+    {
+      "source": "done",
+      "sourceHandle": "1",
+      "target": "arr",
+      "targetHandle": null,
+      "id": "done-1-arr"
+    },
+    {
+      "source": "arr",
+      "sourceHandle": "1",
+      "target": "notify",
+      "targetHandle": null,
+      "id": "arr-1-notify"
+    },
+    {
+      "source": "compare",
+      "sourceHandle": "2",
+      "target": "faildiff",
+      "targetHandle": null,
+      "id": "compare-2-faildiff"
+    },
+    {
+      "source": "compare",
+      "sourceHandle": "3",
+      "target": "faildiff",
+      "targetHandle": null,
+      "id": "compare-3-faildiff"
+    },
+    {
+      "source": "compare",
+      "sourceHandle": "4",
+      "target": "faildiff",
+      "targetHandle": null,
+      "id": "compare-4-faildiff"
+    },
+    {
+      "source": "picture",
+      "sourceHandle": "2",
+      "target": "failpicture",
+      "targetHandle": null,
+      "id": "picture-2-failpicture"
+    },
+    {
+      "source": "picture",
+      "sourceHandle": "3",
+      "target": "failpicture",
+      "targetHandle": null,
+      "id": "picture-3-failpicture"
+    },
+    {
+      "source": "picture",
+      "sourceHandle": "4",
+      "target": "failpicture",
+      "targetHandle": null,
+      "id": "picture-4-failpicture"
+    },
+    {
+      "source": "replace",
+      "sourceHandle": "2",
+      "target": "failreplace",
+      "targetHandle": null,
+      "id": "replace-2-failreplace"
+    },
+    {
+      "source": "replace",
+      "sourceHandle": "3",
+      "target": "failreplace",
+      "targetHandle": null,
+      "id": "replace-3-failreplace"
+    },
+    {
+      "source": "replace",
+      "sourceHandle": "4",
+      "target": "failreplace",
+      "targetHandle": null,
+      "id": "replace-4-failreplace"
+    },
+    {
+      "source": "seal",
+      "sourceHandle": "2",
+      "target": "failreplace",
+      "targetHandle": null,
+      "id": "seal-2-failreplace"
+    },
+    {
+      "source": "seal",
+      "sourceHandle": "3",
+      "target": "failreplace",
+      "targetHandle": null,
+      "id": "seal-3-failreplace"
+    },
+    {
+      "source": "seal",
+      "sourceHandle": "4",
+      "target": "failreplace",
+      "targetHandle": null,
+      "id": "seal-4-failreplace"
+    }
+  ],
+  "priority": 1,
+  "isUiLocked": false
+}

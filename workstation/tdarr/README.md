@@ -56,6 +56,167 @@ run `./install.sh` again. Delete folders that you do not need any more by hand.
   The service starts again at the next start of the desktop, or with
   `sudo systemctl start tdarr-node`.
 
+## The flow
+
+`flow-h265.json` is the Tdarr flow that converts the films. It skips a file if
+there is any doubt, for example if the video is interlaced or has a variable
+frame rate. It replaces the original only after all checks pass. The new file
+is always an MKV file with the same name, 10-bit H.265 video and the tag
+`TDARR=h265`. A file with this tag is never converted again.
+
+One of the checks compares the picture of 20 short parts with the original. It
+finds systematic faults, for example wrong frames, wrong brightness or gray
+blocks. It does not see a fault between these parts. The job report shows the
+largest difference, for example `largest difference 8.8`. The limit is 30.
+In our tests, good results with a `qp` from 20 to 28 stayed below 16. Those tests
+used one real clip and generated clips, so compare this with the values of your
+first films. With a `qp` above 36, good results can fail.
+
+The commands in this section need `TDARR_SERVER` and `TDARR_API_KEY` in the
+environment. `tdarr-cli` is in `/opt/tdarr-node/current/bin`.
+
+Load the flow the first time, or load a new version:
+
+```sh
+tdarr-cli flow create h265 --file flow-h265.json
+tdarr-cli flow replace h265 flow-h265.json
+```
+
+`tdarr-cli flow validate h265` reports three problems about the steps "Radarr or
+Sonarr?" and "Notify Radarr or Sonarr". They are wrong: the command does not know
+that the step "Replace the original" already used the result.
+
+If you change the flow on the server page, write it back to this folder:
+
+```sh
+tdarr-cli flow get h265 --full > flow-h265.json
+```
+
+Each library that uses the flow needs these library variables. If one of the
+first four is missing or wrong, every file fails.
+
+| Variable | Value |
+| --- | --- |
+| `stage` | `1`: only files that are not H.265. `2`: also 4K H.265 films of 35 Mbit/s or more. `3`: also those with Dolby Vision |
+| `qp` | Quality, 1 to 51. A lower number gives a better picture and a larger file |
+| `review` | `on`: each result waits for your approval. `off`: it replaces the original at once |
+| `arr` | `radarr`, `sonarr` or `none`: the program that must read the new file |
+| `arr_url` | Address of that program. The desktop must be able to reach it |
+| `arr_api_key` | API key of that program. Set it as a secret variable |
+
+After you change `stage` or `qp`, Tdarr does not look at the old files again by
+itself. Run `tdarr-cli library requeue <library>`.
+
+These server settings must stay off: "Auto accept successful transcodes", because
+it skips the approval, and the worker stall detector, because some steps show
+no progress for a long time.
+
+### Approve a result
+
+With `review` set to `on`, finished files wait in the staging section of the
+Tdarr page. The node goes on with the next film, and each waiting film uses
+space on the desktop. Approve or reject with the buttons on the page, or with
+`tdarr-cli staged approve <file>` and `tdarr-cli staged reject <file>`.
+
+Only `tdarr` and root can read the waiting files. To look at one before you
+approve it, copy it to your own folder on the desktop:
+
+1. Run `tdarr-cli staged list`. The new file is the `_id` below
+   `lastCompletedCacheFile`.
+2. Copy it, and use that path between the quotes:
+
+   ```sh
+   sudo install -D -o "$USER" -m 600 "<path of the new file>" ~/Videos/tdarr-check.mkv
+   ```
+
+3. Play `~/Videos/tdarr-check.mkv` and compare it with the original.
+4. Delete the copy: `rm ~/Videos/tdarr-check.mkv`.
+
+Do not change the waiting file itself. The flow replaces the original only with
+the exact file that it checked.
+
+### When a file fails
+
+The original stays, except if the job report says `The film IS replaced` or
+`was NOT deleted`. Tdarr does not try the file again until the file changes.
+The job report shows the reason. To try again, run
+`tdarr-cli file requeue <file>`.
+
+- "The result is not smaller": the file is now on the skip list of the library.
+  Remove it from that list before you try again, for example with a higher `qp`.
+- "The picture differs from the original": play the original at the time that the
+  report shows. It is probably damaged.
+- "The film IS replaced": the new file is complete. Only a later step failed.
+- "was NOT deleted": the new file and the original are both there. Do the steps
+  for two files below.
+- "The result is not the file that was checked": the result changed on the
+  desktop while it waited. Try again. If it happens again, check the disk.
+- An error in the step "Notify Radarr or Sonarr": the film is already
+  converted. Refresh it in Radarr or Sonarr by hand.
+
+If the desktop stops during a job, the server waits five minutes. Then it puts
+the film in the queue again.
+
+Work files of stopped or cancelled jobs and of rejected results stay in
+`/var/lib/tdarr-node/work`, and they can be larger than the film. Delete them
+when no film waits for approval:
+
+```sh
+sudo systemctl stop tdarr-node
+sudo find /var/lib/tdarr-node/work -mindepth 1 -delete
+sudo systemctl start tdarr-node
+```
+
+If the desktop crashes each time on the same film, the server starts that film
+again and again. To stop this, put the film on the skip list. The server must
+run, but the desktop can be off. The library ID is in `tdarr-cli library list`:
+
+```sh
+tdarr-cli db F2FOutputJSONDB insert --id "<file>" --data '{"DB": "<library ID>"}'
+```
+
+To convert it later, remove it from the list:
+
+```sh
+tdarr-cli db F2FOutputJSONDB remove-one --id "<file>"
+```
+
+The new file replaces the original in one step, so a crash never leaves you
+without the film. But a crash can leave extra files. Look for them:
+
+```sh
+find /mnt/Media/Movies /mnt/Media/TV -name '*.mkv.tmp'
+find /mnt/Media/Movies /mnt/Media/TV -type f -regextype posix-extended \
+  -iregex '.*\.(mp4|m4v|mov|avi|ts|webm|wmv|mpg|mpeg|flv|m2ts)' \
+  -exec sh -c 'for f; do [ ! -e "${f%.*}.mkv" ] || echo "$f"; done' sh {} +
+```
+
+`<name>.mkv.tmp` is a copy that was not finished. The next try of this film
+replaces it. If no job runs, you can delete it.
+
+The second command shows originals that have an MKV file with the same name next
+to them, for example `<name>.ts` and `<name>.mkv`. Tdarr skips such originals. The
+MKV file can be the result of a crash, but it can also be another film or
+another version. Do these steps:
+
+1. Compare the two files:
+
+   ```sh
+   ls -l --time-style=full-iso "<name>.ts" "<name>.mkv"
+   ffprobe -v error -show_entries format=duration:stream_tags=TDARR "<name>.ts"
+   ffprobe -v error -show_entries format=duration:stream_tags=TDARR "<name>.mkv"
+   ```
+
+2. Make sure that all of this is true:
+   - The MKV file has the tag `TDARR=h265`.
+   - Both have the same duration, to the second.
+   - The original is older than the MKV file.
+   - The MKV file shows the same film, and plays at the start, in the middle and
+     at the end.
+3. If all is true, delete the original. If you have any doubt, do not delete it:
+   move the original to a folder outside the library.
+4. Refresh the film in Radarr or Sonarr.
+
 ## The NAS
 
 The service only starts when `/mnt/Media/Movies` and `/mnt/Media/TV` are on the

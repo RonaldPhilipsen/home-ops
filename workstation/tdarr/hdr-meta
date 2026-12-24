@@ -93,8 +93,8 @@ extract() { # ORIGINAL DIR
   done
 }
 
-packets() { # FILE OUT: stream number and time of every packet
-  ffprobe -v error -show_entries packet=stream_index,pts_time -of csv=p=0 "file:$1" >"$2"
+packets() { # FILE OUT: stream number, time and size of every packet
+  ffprobe -v error -show_entries packet=stream_index,pts_time,size -of csv=p=0 "file:$1" >"$2"
 }
 
 video_times() { # VIDEO_STREAM PACKETS
@@ -112,6 +112,16 @@ other_times() { # VIDEO_STREAM PACKETS
     END { for (n in first) print n, first[n], last[n] }' "$2" | sort -n
 }
 
+# The number of packets of every other stream. mkvmerge divides PCM sound into
+# other packets, so for PCM this is the number of bytes.
+other_amounts() { # FILE VIDEO_STREAM PACKETS
+  ffprobe -v error -show_entries stream=index,codec_name -of csv=p=0 "file:$1" |
+    awk -F, -v video="$2" '
+      FILENAME == "-" { pcm[$1] = $2 ~ /^pcm_/; next }
+      $1 != video { n[$1 - ($1 > video)] += pcm[$1] ? $3 : 1 }
+      END { for (i in n) printf "track %d: %.0f\n", i, n[i] }' - "$3" | sort
+}
+
 same_times() { # A B TOLERANCE
   [[ $(wc -l <"$1") == "$(wc -l <"$2")" ]] &&
     paste -d ' ' "$1" "$2" | awk -v max="$3" '
@@ -123,7 +133,7 @@ same_times() { # A B TOLERANCE
 describe() { # FILE VIDEO_STREAM
   # The size only counts for attachments. mkvmerge may rewrite it for tracks.
   ffprobe -v error \
-    -show_entries stream=index,codec_type,codec_name:stream_disposition=attached_pic:stream_tags=language,filename,mimetype \
+    -show_entries stream=index,codec_type,codec_name:stream_disposition=attached_pic:stream_tags=language,title,filename,mimetype \
     -of compact=p=0 "file:$1" | sed "/^index=$2|/d; s/^index=[0-9]*|//"
   ffprobe -v error -show_chapters -show_entries chapter=start_time,end_time:chapter_tags=title \
     -of compact=p=0 "file:$1"
@@ -204,7 +214,7 @@ same_static_hdr() { # ORIGINAL_VALUES RESULT_VALUES
 restore() { # ORIGINAL ENCODED DIR OUT
   local original=$1 encoded=$2 dir=$3 target=$4
   local name path video out_video frames count fps offset language half
-  local num den video_num video_den out_num out_den width height options=()
+  local title range out_range num den video_num video_den out_num out_den width height options=()
 
   for path in "$target" "$target.partial"; do
     [[ ! $path -ef $original && ! $path -ef $encoded ]] || die "$path is an input file"
@@ -269,6 +279,8 @@ restore() { # ORIGINAL ENCODED DIR OUT
   offset=$(awk 'NR == 1 { printf "%.0f", $1 * 1000 }' "$tmp/original.video")
   language=$(field "$original" stream_tags=language)
   [[ -z $language ]] || options+=(--language "0:$language")
+  title=$(field "$original" stream_tags=title)
+  [[ -z $title ]] || options+=(--track-name "0:$title")
 
   static_hdr "$tmp/video.hevc" >"$tmp/video.static"
   mapfile -t -O "${#options[@]}" options < <(static_hdr_options "$tmp/original.static" "$tmp/video.static")
@@ -317,6 +329,13 @@ restore() { # ORIGINAL ENCODED DIR OUT
     [[ $(field "$original" "stream=$name") == "$(field "$out.partial" "stream=$name")" ]] || die "$name differs"
   done
 
+  range=$(field "$original" stream=color_range)
+  out_range=$(field "$out.partial" stream=color_range)
+  # No value means the limited range.
+  [[ ${range/unknown/tv} == "${out_range/unknown/tv}" ]] || die 'color_range differs'
+  [[ $(field "$original" stream_tags=title) == "$(field "$out.partial" stream_tags=title)" ]] ||
+    die 'the title of the film track differs'
+
   static_hdr "$out.partial" >"$tmp/out.static"
   same_static_hdr "$tmp/original.static" "$tmp/out.static" || die 'the static HDR10 data differs'
   read -r out_num out_den < <(pixel_aspect "$out.partial")
@@ -328,6 +347,9 @@ restore() { # ORIGINAL ENCODED DIR OUT
   other_times "$video" "$tmp/original.packets" >"$tmp/original.other"
   other_times "$out_video" "$tmp/out.packets" >"$tmp/out.other"
   same_times "$tmp/original.other" "$tmp/out.other" 0.05 || die 'the other tracks start or end at another time'
+  other_amounts "$original" "$video" "$tmp/original.packets" >"$tmp/original.amounts"
+  other_amounts "$out.partial" "$out_video" "$tmp/out.packets" >"$tmp/out.amounts"
+  diff "$tmp/original.amounts" "$tmp/out.amounts" || die 'the number of packets of another track differs'
 
   mv -- "$out.partial" "$out"
 }
