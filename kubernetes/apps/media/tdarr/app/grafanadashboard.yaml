@@ -444,7 +444,7 @@ spec:
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "description": "No data means that the server does not answer, or that it has no library yet.",
+          "description": "Down means that the exporter does not get an answer from the server.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -468,7 +468,7 @@ spec:
                   "type": "value",
                   "options": {
                     "0": {
-                      "text": "Down or no library",
+                      "text": "Down",
                       "color": "red",
                       "index": 0
                     },

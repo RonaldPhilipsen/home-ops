@@ -1,6 +1,6 @@
 ---
 # Reads the API of the Tdarr server and gives the numbers as metrics. Tdarr has
-# no metrics of its own. As long as the server has no library, tdarr_up is 0.
+# no metrics of its own.
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
