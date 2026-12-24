@@ -1,0 +1,20 @@
+---
+# The Tdarr node on the desktop connects here. The DNS record is in
+# kubernetes/apps/network/external-dns-omada/app/dnsendpoint-l4.yaml.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/tcproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: TCPRoute
+metadata:
+  name: tdarr-node
+  annotations:
+    external-dns.kubernetes.io/controller: none
+    external-dns.kubernetes.io/hostname: tdarr-node.rphilipsen.nl
+spec:
+  parentRefs:
+    - name: internal
+      namespace: kube-system
+      sectionName: tdarr-node
+  rules:
+    - backendRefs:
+        - name: tdarr
+          port: 8266

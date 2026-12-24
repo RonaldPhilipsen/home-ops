@@ -136,6 +136,19 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: media
+    - name: tdarr-node
+      protocol: TCP
+      port: 8266
+      # Only media may attach to this listener: Tdarr node connection
+      # To hand it to another namespace, change the selector deliberately.
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
     - name: syslog
       protocol: UDP
       port: 5514

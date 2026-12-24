@@ -19,6 +19,7 @@ resources:
   - ./pgadmin-secretstore.yaml
   - ./radarr-secretstore.yaml
   - ./sonarr-secretstore.yaml
+  - ./tdarr-secretstore.yaml
   - ./toolhive-secretstore.yaml
   - ./turnstone-secretstore.yaml
 configMapGenerator:

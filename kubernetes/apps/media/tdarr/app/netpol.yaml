@@ -1,0 +1,61 @@
+---
+# Tdarr on top of the namespace policy (kubernetes/apps/media/netpol.yaml).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tdarr
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: tdarr
+  # The internal gateway forwards TCP port 8266 (TCPRoute tdarr-node) straight
+  # to the pod and keeps the client address, so only the desktop with the
+  # Tdarr node is allowed here.
+  ingress:
+    - fromCIDR:
+        - 192.168.99.100/32 # odin, the desktop
+      toPorts:
+        - ports:
+            - port: "8266"
+              protocol: TCP
+  # The namespace policy allows every port from some namespaces. No pod needs
+  # the node port, so it is denied for all of them.
+  ingressDeny:
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+      toPorts:
+        - ports:
+            - port: "8266"
+              protocol: TCP
+  # The OIDC calls (discovery, keys, token) reach auth.rphilipsen.nl (its LB IP
+  # resolves in-cluster to the external gateway, which has its own identity)
+  # and, behind it, Authelia.
+  egress:
+    # Cilium checks gateway traffic with the original identities on both
+    # sides: tdarr -> Authelia (9091) must be allowed here as well as in the
+    # security namespace policy
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: security
+            k8s:app.kubernetes.io/name: authelia
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:app.kubernetes.io/name: external
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: auth.rphilipsen.nl
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

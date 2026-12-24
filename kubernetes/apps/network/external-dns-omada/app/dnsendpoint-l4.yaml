@@ -38,6 +38,9 @@ spec:
     - dnsName: "esphome-build.rphilipsen.nl"
       recordType: A
       targets: ["172.16.21.31"]
+    - dnsName: "tdarr-node.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.21.31"]
     - dnsName: "syslog.rphilipsen.nl"
       recordType: A
       targets: ["172.16.21.31"]

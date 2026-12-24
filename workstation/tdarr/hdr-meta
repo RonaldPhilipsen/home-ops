@@ -1,0 +1,339 @@
+#!/usr/bin/env bash
+# Keeps Dolby Vision and HDR10+ through an encode of a film.
+#
+#   hdr-meta extract ORIGINAL DIR
+#   hdr-meta restore ORIGINAL ENCODED DIR OUT.mkv
+#
+# OUT.mkv replaces the original film later. So any doubt is a failure,
+# and OUT.mkv only exists when every check passed. ORIGINAL is only read.
+set -euo pipefail
+
+# The tools only look at the start of a film to see what it has. These patterns
+# find the data anywhere in the video.
+# Dolby Vision: a start code, NAL unit type 62 and the RPU prefix.
+rpu_nal='\x00\x00\x01\x7C\x01\x19'
+# HDR10+: country, maker and application of the message.
+hdr10p_sei='\xB5\x00\x3C\x00\x01\x04'
+
+out=''
+tmp=''
+
+die() {
+  echo "hdr-meta: $*" >&2
+  exit 1
+}
+
+cleanup() {
+  local status=$?
+  if [[ -n $out ]]; then
+    rm -f -- "$out.partial"
+    # A signal can arrive just after the rename.
+    ((status == 0)) || rm -f -- "$out"
+  fi
+  [[ -z $tmp ]] || rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+
+field() { # FILE ENTRY: one value of the film's video stream
+  ffprobe -v error -select_streams V:0 -show_entries "$2" -of default=nw=1:nk=1 "file:$1" | sed -n 1p
+}
+
+annexb() { # FILE: the raw video on stdout
+  ffmpeg -v error -nostdin -i "file:$1" -map 0:V:0 -c copy -bsf:v hevc_mp4toannexb -f hevc -
+}
+
+count_matches() { # PATTERN: the number of matching lines on stdin
+  # grep exits with 1 when it finds nothing.
+  LC_ALL=C grep -caP "$1" || (($? == 1))
+}
+
+# Writes DIR/rpu.bin and DIR/hdr10p.json for the data that FILE has.
+probe() { # FILE DIR
+  local file=$1 dir=$2 scanner profile
+
+  [[ $(field "$file" stream=codec_name) == hevc ]] || die "$file: the video is not H.265"
+  profile=$(field "$file" stream_side_data=dv_profile)
+
+  mkfifo "$dir/scan"
+  count_matches "$hdr10p_sei" <"$dir/scan" >"$dir/hdr10p.found" &
+  scanner=$!
+  annexb "$file" | tee "$dir/scan" | count_matches "$rpu_nal" >"$dir/rpu.found" ||
+    die "$file: reading the video failed"
+  wait "$scanner" || die "$file: the search for HDR10+ failed"
+
+  if (($(<"$dir/rpu.found") > 0)); then
+    # Only an HDR10 base picture can become profile 8.1.
+    [[ $profile != 5 && $(field "$file" stream=color_transfer) == smpte2084 ]] ||
+      die "$file: this Dolby Vision profile is not supported"
+    annexb "$file" | dovi_tool -m 2 extract-rpu - -o "$dir/rpu.bin" ||
+      die "$file: it has Dolby Vision data that dovi_tool cannot read"
+    [[ -s $dir/rpu.bin ]] || die "$file: the Dolby Vision data is empty"
+  else
+    [[ -z $profile ]] || die "$file: it says it has Dolby Vision, but there is no RPU"
+  fi
+
+  if (($(<"$dir/hdr10p.found") > 0)); then
+    annexb "$file" | hdr10plus_tool extract - -o "$dir/hdr10p.json" ||
+      die "$file: it has HDR10+ data that hdr10plus_tool cannot read"
+    [[ -s $dir/hdr10p.json ]] || die "$file: the HDR10+ data is empty"
+  fi
+}
+
+extract() { # ORIGINAL DIR
+  local original=$1 dir=$2 name
+  [[ -f $original ]] || die "$original: no such file"
+  mkdir -p -- "$dir"
+  rm -f -- "$dir/rpu.bin" "$dir/hdr10p.json"
+  tmp=$(mktemp -d "$dir/.hdr-meta.XXXXXX")
+
+  probe "$original" "$tmp"
+  for name in rpu.bin hdr10p.json; do
+    [[ ! -e $tmp/$name ]] || mv -- "$tmp/$name" "$dir/$name"
+  done
+}
+
+packets() { # FILE OUT: stream number and time of every packet
+  ffprobe -v error -show_entries packet=stream_index,pts_time -of csv=p=0 "file:$1" >"$2"
+}
+
+video_times() { # VIDEO_STREAM PACKETS
+  awk -F, -v video="$1" '$1 == video { if ($2 !~ /^-?[0-9]/) exit 1; print $2 }' "$2" | sort -g
+}
+
+# The first and last time of every other stream.
+other_times() { # VIDEO_STREAM PACKETS
+  awk -F, -v video="$1" '
+    $1 != video && $2 ~ /^-?[0-9]/ {
+      n = $1 - ($1 > video)
+      if (!(n in first) || $2 + 0 < first[n]) first[n] = $2 + 0
+      if (!(n in last) || $2 + 0 > last[n]) last[n] = $2 + 0
+    }
+    END { for (n in first) print n, first[n], last[n] }' "$2" | sort -n
+}
+
+same_times() { # A B TOLERANCE
+  [[ $(wc -l <"$1") == "$(wc -l <"$2")" ]] &&
+    paste -d ' ' "$1" "$2" | awk -v max="$3" '
+      { for (i = 1; i <= NF / 2; i++) { d = $i - $(i + NF / 2); if (d > max || d < -max) bad = 1 } }
+      END { exit bad }'
+}
+
+# Everything that must be equal, except the video itself.
+describe() { # FILE VIDEO_STREAM
+  # The size only counts for attachments. mkvmerge may rewrite it for tracks.
+  ffprobe -v error \
+    -show_entries stream=index,codec_type,codec_name:stream_disposition=attached_pic:stream_tags=language,filename,mimetype \
+    -of compact=p=0 "file:$1" | sed "/^index=$2|/d; s/^index=[0-9]*|//"
+  ffprobe -v error -show_chapters -show_entries chapter=start_time,end_time:chapter_tags=title \
+    -of compact=p=0 "file:$1"
+  mkvmerge -J "$1" | sed -n '/"attachments": \[/,/"chapters": \[/p' |
+    { grep -E '"(content_type|file_name|size)":' || true; }
+}
+
+# Pixel aspect ratio and static HDR10 data can sit in the video or in the
+# Matroska headers. The raw video has no headers, so they can get lost.
+pixel_aspect() { # FILE: "width height" of one pixel
+  local ratio
+  ratio=$(field "$1" stream=sample_aspect_ratio)
+  # No value means square pixels.
+  [[ $ratio =~ ^([1-9][0-9]*):([1-9][0-9]*)$ ]] || ratio=1:1
+  echo "${ratio%:*} ${ratio#*:}"
+}
+
+# The first frame has the values from both places.
+static_hdr() { # FILE: name and value of each
+  ffprobe -v error -select_streams V:0 -read_intervals '%+#1' -show_frames -show_entries frame_side_data \
+    -of default "file:$1" | awk -F= '
+      /^side_data_type=/ { keep = /Mastering display|Content light level/; next }
+      /^\[\/SIDE_DATA\]/ { keep = 0 }
+      keep && NF == 2 { split($2, f, "/"); printf "%s %.10f\n", $1, f[2] ? f[1] / f[2] : f[1] }'
+}
+
+# ffprobe drops incomplete data that is only in the headers, for example MaxCLL
+# without MaxFALL. mkvmerge still reports it. Such data cannot be checked in the
+# result, so refuse it. MP4 and TS files have none of these headers.
+check_header_hdr() { # ORIGINAL ORIGINAL_VALUES
+  local headers header name
+  headers=$(mkvmerge -J "$1") || die "$1: mkvmerge cannot read it"
+  while read -r header name; do
+    [[ $headers != *"\"$header\":"* ]] || grep -q "^$name " "$2" ||
+      die "the original has HDR10 data in its headers that cannot be kept: $header"
+  done <<'END'
+chromaticity_coordinates red_x
+white_color_coordinates white_point_x
+max_luminance max_luminance
+min_luminance min_luminance
+max_content_light max_content
+max_frame_light max_average
+END
+}
+
+# mkvmerge options for the values of the original that the video does not have.
+static_hdr_options() { # ORIGINAL_VALUES VIDEO_VALUES
+  awk '
+    FILENAME == ARGV[1] { in_video[$1] = 1; next }
+    !($1 in in_video) { v[$1] = $2 }
+    function one(name, option, format) { if (name in v) printf "%s\n0:" format "\n", option, v[name] }
+    END {
+      if ("red_x" in v)
+        printf "--chromaticity-coordinates\n0:%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\n",
+          v["red_x"], v["red_y"], v["green_x"], v["green_y"], v["blue_x"], v["blue_y"]
+      if ("white_point_x" in v)
+        printf "--white-colour-coordinates\n0:%.6f,%.6f\n", v["white_point_x"], v["white_point_y"]
+      one("max_luminance", "--max-luminance", "%.4f")
+      one("min_luminance", "--min-luminance", "%.4f")
+      one("max_content", "--max-content-light", "%d")
+      one("max_average", "--max-frame-light", "%d")
+    }' "$2" "$1"
+}
+
+# Every value of the original is in the result. The limits are one unit of the
+# video format, so that only its rounding passes.
+same_static_hdr() { # ORIGINAL_VALUES RESULT_VALUES
+  awk '
+    FILENAME == ARGV[1] { result[$1] = $2; next }
+    {
+      max = /_luminance/ ? 0.000101 : /^max_/ ? 0 : 0.000021
+      d = result[$1] - $2
+      if (!($1 in result) || d > max || d < -max) bad = 1
+    }
+    END { exit bad }' "$2" "$1"
+}
+
+restore() { # ORIGINAL ENCODED DIR OUT
+  local original=$1 encoded=$2 dir=$3 target=$4
+  local name path video out_video frames count fps offset language half
+  local num den video_num video_den out_num out_den width height options=()
+
+  for path in "$target" "$target.partial"; do
+    [[ ! $path -ef $original && ! $path -ef $encoded ]] || die "$path is an input file"
+  done
+  out=$target
+  rm -f -- "$out" "$out.partial"
+  [[ -f $original ]] || die "$original: no such file"
+  [[ -f $encoded ]] || die "$encoded: no such file"
+  [[ -d $dir ]] || die "$dir: no such folder"
+  # These need no long read, so they come first.
+  for name in width height; do
+    [[ $(field "$original" "stream=$name") == "$(field "$encoded" "stream=$name")" ]] ||
+      die "the encode has another $name than the original"
+  done
+  [[ $(field "$encoded" stream=pix_fmt) == *10le ]] || die 'the encode is not 10-bit'
+  tmp=$(mktemp -d "$dir/.hdr-meta.XXXXXX")
+  mkdir "$tmp/original" "$tmp/out"
+  static_hdr "$original" >"$tmp/original.static"
+  check_header_hdr "$original" "$tmp/original.static"
+
+  # Look at the original itself. Files in DIR can be missing or old.
+  probe "$original" "$tmp/original"
+  for name in rpu.bin hdr10p.json; do
+    [[ -e $tmp/original/$name ]] || continue
+    [[ -s $dir/$name ]] || die "$name is missing in $dir"
+    cmp -s -- "$tmp/original/$name" "$dir/$name" || die "$name differs from the data in the original"
+  done
+
+  video=$(field "$original" stream=index)
+  packets "$original" "$tmp/original.packets"
+  video_times "$video" "$tmp/original.packets" >"$tmp/original.video"
+  frames=$(wc -l <"$tmp/original.video")
+  ((frames > 0)) || die "$original: no video frames"
+
+  packets "$encoded" "$tmp/encoded.packets"
+  count=$(video_times "$(field "$encoded" stream=index)" "$tmp/encoded.packets" | wc -l)
+  ((count == frames)) || die "the encode has $count frames, the original has $frames"
+
+  # The tools repeat or drop data when the counts differ, and still succeed.
+  if [[ -e $tmp/original/rpu.bin ]]; then
+    count=$(dovi_tool info -s -i "$dir/rpu.bin" | sed -n 's/^ *Frames: //p')
+    [[ $count == "$frames" ]] || die "Dolby Vision data for $count of $frames frames"
+  fi
+  if [[ -e $tmp/original/hdr10p.json ]]; then
+    count=$(grep -c '"SequenceFrameIndex"' "$dir/hdr10p.json" || true)
+    [[ $count == "$frames" ]] || die "HDR10+ data for $count of $frames frames"
+  fi
+
+  annexb "$encoded" >"$tmp/video.hevc"
+  if [[ -e $tmp/original/hdr10p.json ]]; then
+    hdr10plus_tool inject -i "$tmp/video.hevc" -j "$dir/hdr10p.json" -o "$tmp/next.hevc"
+    mv -- "$tmp/next.hevc" "$tmp/video.hevc"
+  fi
+  if [[ -e $tmp/original/rpu.bin ]]; then
+    dovi_tool inject-rpu -i "$tmp/video.hevc" --rpu-in "$dir/rpu.bin" -o "$tmp/next.hevc"
+    mv -- "$tmp/next.hevc" "$tmp/video.hevc"
+  fi
+
+  # Raw video has no times. Give it the exact frame rate and the start of the original.
+  fps=$(field "$original" stream=r_frame_rate)
+  [[ $fps =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || die "$original: unknown frame rate '$fps'"
+  offset=$(awk 'NR == 1 { printf "%.0f", $1 * 1000 }' "$tmp/original.video")
+  language=$(field "$original" stream_tags=language)
+  [[ -z $language ]] || options+=(--language "0:$language")
+
+  static_hdr "$tmp/video.hevc" >"$tmp/video.static"
+  mapfile -t -O "${#options[@]}" options < <(static_hdr_options "$tmp/original.static" "$tmp/video.static")
+
+  read -r num den < <(pixel_aspect "$original")
+  read -r video_num video_den < <(pixel_aspect "$tmp/video.hevc")
+  # A square ratio means that the video has none. Another ratio must be the same.
+  ((video_num == video_den || num * video_den == den * video_num)) || die 'the pixel aspect ratio differs'
+  # mkvmerge rounds the ratio of the video, so always set it from the original.
+  if ((num != den)); then
+    width=$(field "$original" stream=width)
+    height=$(field "$original" stream=height)
+    # Display sizes are whole numbers. Keep the ratio exact.
+    if ((width * num % den == 0)); then
+      width=$((width * num / den))
+    else
+      width=$((width * num))
+      height=$((height * den))
+    fi
+    options+=(--display-dimensions "0:${width}x$height")
+  fi
+  # mkvmerge exits with 1 on warnings. That is a failure here too.
+  mkvmerge -o "$out.partial" \
+    --default-duration "0:${fps}p" --sync "0:$offset" "${options[@]}" "$tmp/video.hevc" \
+    --no-video "$original" || die 'mkvmerge failed'
+  rm -- "$tmp/video.hevc"
+
+  # Check the result.
+  probe "$out.partial" "$tmp/out"
+  for name in rpu.bin hdr10p.json; do
+    if [[ -e $tmp/original/$name ]]; then
+      cmp -s -- "$tmp/original/$name" "$tmp/out/$name" || die "$name is not the same in the result"
+    else
+      [[ ! -e $tmp/out/$name ]] || die "the result has a $name that the original does not have"
+    fi
+  done
+
+  out_video=$(field "$out.partial" stream=index)
+  packets "$out.partial" "$tmp/out.packets"
+  video_times "$out_video" "$tmp/out.packets" >"$tmp/out.video"
+  # Half a frame. This finds a wrong or variable frame rate.
+  half=$(awk -F/ '{ print $2 / $1 / 2 }' <<<"$fps")
+  same_times "$tmp/original.video" "$tmp/out.video" "$half" || die 'the video timestamps differ'
+
+  for name in color_transfer color_primaries color_space; do
+    [[ $(field "$original" "stream=$name") == "$(field "$out.partial" "stream=$name")" ]] || die "$name differs"
+  done
+
+  static_hdr "$out.partial" >"$tmp/out.static"
+  same_static_hdr "$tmp/original.static" "$tmp/out.static" || die 'the static HDR10 data differs'
+  read -r out_num out_den < <(pixel_aspect "$out.partial")
+  ((num * out_den == den * out_num)) || die 'the pixel aspect ratio differs'
+
+  describe "$original" "$video" >"$tmp/original.info"
+  describe "$out.partial" "$out_video" >"$tmp/out.info"
+  diff "$tmp/original.info" "$tmp/out.info" || die 'the tracks, chapters or attachments differ'
+  other_times "$video" "$tmp/original.packets" >"$tmp/original.other"
+  other_times "$out_video" "$tmp/out.packets" >"$tmp/out.other"
+  same_times "$tmp/original.other" "$tmp/out.other" 0.05 || die 'the other tracks start or end at another time'
+
+  mv -- "$out.partial" "$out"
+}
+
+case "${1-} $#" in
+  'extract 3') extract "$2" "$3" ;;
+  'restore 5') restore "$2" "$3" "$4" "$5" ;;
+  *) die 'usage: hdr-meta extract ORIGINAL DIR | hdr-meta restore ORIGINAL ENCODED DIR OUT.mkv' ;;
+esac

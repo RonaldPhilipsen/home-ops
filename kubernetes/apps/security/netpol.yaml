@@ -77,6 +77,16 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
+    # Tdarr's OIDC calls (discovery, keys, token) to Authelia via the
+    # external gateway; Cilium checks them with Tdarr's own identity
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app.kubernetes.io/name: tdarr
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
     # Turnstone's OIDC calls (discovery, token, JWKS) to Authelia via the
     # external gateway; Cilium checks them with Turnstone's own identity
     - fromEndpoints:

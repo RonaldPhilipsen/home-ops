@@ -1,0 +1,164 @@
+---
+# The Tdarr server: the web page, the library and the job queue. It does not
+# transcode. The only node runs on the desktop and connects to port 8266.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app tdarr
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 30m
+  values:
+    controllers:
+      tdarr:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 2000
+            runAsGroup: 2000
+            fsGroup: 2000
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile: { type: RuntimeDefault }
+        containers:
+          app:
+            image:
+              repository: ghcr.io/haveagitgat/tdarr
+              # The node on the desktop must have the same version
+              tag: 3.14.00@sha256:ed671e45a30d3d28ea0d29358953db17a61c7174990202015ee84f68dcbcdc34
+            # The entrypoint of the image needs root, so start the server itself
+            command:
+              - /app/Tdarr_Server/Tdarr_Server
+            env:
+              TZ: "Europe/Amsterdam"
+              rootDataPath: /app
+              inContainer: "true"
+              internalNode: "false"
+              webUIPort: &port 8265
+              serverPort: &nodeport 8266
+              # Asks for a login on the page and for a key on the API. The
+              # server makes the key and the user "admin" at the first start.
+              auth: "true"
+              seededApiKey:
+                valueFrom:
+                  secretKeyRef:
+                    name: tdarr-secret
+                    key: TDARR_API_KEY
+              seededAdminPassword:
+                valueFrom:
+                  secretKeyRef:
+                    name: tdarr-secret
+                    key: TDARR_ADMIN_PASSWORD
+              # Native OIDC with Authelia (client tdarr). A user must link the
+              # Authelia account in Tdarr before the first OIDC login.
+              oidcSsoEnabled: "true"
+              oidcSsoCredentialsFile: /etc/tdarr-oidc/oidc.json
+            probes:
+              # A slow start must not trip the liveness probe, which starts
+              # after this one. The status needs no key.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: &status
+                    path: /api/v2/status
+                    port: *port
+                  periodSeconds: 5
+                  timeoutSeconds: 3
+                  failureThreshold: 30
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: *status
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness: *probes
+            resources:
+              requests:
+                cpu: 50m
+                memory: 512Mi
+              limits:
+                # Without a value here, the LimitRange of the namespace sets
+                # 100m and throttles the library scans
+                cpu: "2"
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: *port
+          node:
+            port: *nodeport
+    route:
+      app:
+        hostnames: ["{{ .Release.Name }}.rphilipsen.nl"]
+        parentRefs:
+          - name: internal
+            namespace: kube-system
+            sectionName: https
+        rules:
+          # Plain HTTP: Tdarr has no TLS of its own
+          - backendRefs:
+              - name: *app
+                port: *port
+    persistence:
+      data:
+        existingClaim: *app
+        globalMounts:
+          # the database, the flows and the plugins
+          - path: /app/server
+            subPath: server
+          - path: /app/configs
+            subPath: configs
+      logs:
+        type: emptyDir
+        globalMounts:
+          - path: /app/logs
+      # The same path as on the node, so that Tdarr needs no path translation
+      work:
+        type: emptyDir
+        globalMounts:
+          - path: /var/lib/tdarr-node/work
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      oidc:
+        type: secret
+        name: tdarr-oidc
+        defaultMode: 0440
+        items:
+          - key: oidc.json
+            path: oidc.json
+        globalMounts:
+          - path: /etc/tdarr-oidc
+            readOnly: true
+      # The server only scans. The node replaces the files over its own mount.
+      media:
+        existingClaim: media-nfs
+        globalMounts:
+          - path: /mnt/Media/Movies
+            subPath: Movies
+            readOnly: true
+          - path: /mnt/Media/TV
+            subPath: TV
+            readOnly: true
