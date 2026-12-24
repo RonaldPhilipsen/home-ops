@@ -74,6 +74,10 @@ spec:
         type: deployment
         replicas: 1
         pod:
+          # The containers share this limit. Their requests stay per container.
+          resources:
+            limits:
+              memory: 512Mi
           securityContext:
             seccompProfile:
               type: RuntimeDefault
@@ -124,8 +128,6 @@ spec:
               requests:
                 cpu: 10m
                 memory: 64Mi
-              limits:
-                memory: 128Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -142,8 +144,6 @@ spec:
               requests:
                 cpu: 25m
                 memory: 64Mi
-              limits:
-                memory: 256Mi
             env:
               MEMINI_BACKEND: postgres
               MEMINI_LOG_FORMAT: json

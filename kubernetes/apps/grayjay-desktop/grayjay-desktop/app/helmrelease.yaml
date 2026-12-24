@@ -45,6 +45,12 @@ spec:
                 client:
                   - path: /config
         pod:
+          # The containers share this limit. Their requests stay per container.
+          # The device limits also stay per container, because a pod limit
+          # accepts only cpu, memory and hugepages.
+          resources:
+            limits:
+              memory: 4Gi
           affinity:
             nodeAffinity:
               requiredDuringSchedulingIgnoredDuringExecution:
@@ -243,7 +249,6 @@ spec:
                 cpu: 500m
                 memory: 768Mi
               limits:
-                memory: 4Gi
                 gpu.intel.com/i915: 1
                 devic.es/hdmi-audio: 1
     # Both TVs run at 3840x2160. Scale 2 gives the interface the size of

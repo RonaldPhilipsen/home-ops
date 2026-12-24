@@ -195,6 +195,9 @@ spec:
                 cpu: 20m
                 memory: 384Mi
               limits:
+                # without this, the namespace LimitRange sets 100m and
+                # throttles the app
+                cpu: "1"
                 memory: 2Gi
             securityContext:
               allowPrivilegeEscalation: false

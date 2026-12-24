@@ -112,6 +112,11 @@ spec:
     server:
       controllers:
         main:
+          pod:
+            # The containers share this limit. Their requests stay per container.
+            resources:
+              limits:
+                memory: 4Gi
           initContainers:
             # SPIFFE-aware Postgres bridge: spiffe-helper fetches/rotates the
             # SVID (CN=immich); the bridge serves the app on loopback and presents
@@ -159,8 +164,6 @@ spec:
                 requests:
                   cpu: 10m
                   memory: 64Mi
-                limits:
-                  memory: 128Mi
               # the image runs as 65532; the server pod has no pod-level
               # securityContext, so the sidecar sets its own
               securityContext:
@@ -224,14 +227,12 @@ spec:
                       key: IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_PASSWORD
               # Observed: ~0.006 cores / 1.3Gi idle, ~0.5 cores / 1.5Gi
               # during the nightly jobs. No CPU limit, so large imports and
-              # thumbnail runs can burst; the memory limit leaves headroom
+              # thumbnail runs can burst; the pod memory limit leaves headroom
               # for those.
               resources:
                 requests:
                   cpu: 100m
                   memory: 1536Mi
-                limits:
-                  memory: 4Gi
       persistence:
         # Immich v4 cache folder: data the server can download again (first
         # user: reverse geocoding). Kept on the node, lost on a pod restart.

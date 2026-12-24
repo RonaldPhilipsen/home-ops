@@ -115,6 +115,10 @@ spec:
         # on the same node as the sandbox, which mounts the same volume (see
         # sandbox.yaml)
         pod:
+          # The containers share this limit. Their requests stay per container.
+          resources:
+            limits:
+              memory: 2Gi
           labels:
             turnstone-workspace: "true"
           affinity:
@@ -170,8 +174,6 @@ spec:
               requests:
                 cpu: 10m
                 memory: 64Mi
-              limits:
-                memory: 128Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -239,8 +241,6 @@ spec:
               requests:
                 cpu: 5m
                 memory: 32Mi
-              limits:
-                memory: 96Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -369,12 +369,15 @@ spec:
               requests:
                 cpu: 100m
                 memory: 512Mi
-              limits:
-                memory: 2Gi
       console:
         annotations:
           reloader.stakater.com/auto: "true"
         type: deployment
+        pod:
+          # The containers share this limit. Their requests stay per container.
+          resources:
+            limits:
+              memory: 1Gi
         initContainers:
           db-bridge: *db-bridge
           mcp-token: *mcp-token
@@ -440,8 +443,6 @@ spec:
               requests:
                 cpu: 50m
                 memory: 256Mi
-              limits:
-                memory: 1Gi
     defaultPodOptions:
       securityContext:
         # the image's user, turnstone

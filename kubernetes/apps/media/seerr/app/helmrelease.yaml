@@ -178,6 +178,9 @@ spec:
                 cpu: 10m
                 memory: 250Mi
               limits:
+                # without this, the namespace LimitRange sets 100m and
+                # throttles the app
+                cpu: "1"
                 memory: 500Mi
     defaultPodOptions:
       securityContext:

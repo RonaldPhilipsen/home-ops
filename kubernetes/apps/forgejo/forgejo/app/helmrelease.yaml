@@ -74,6 +74,12 @@ spec:
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
+        pod:
+          # The containers share this limit. Their requests stay per container.
+          resources:
+            limits:
+              cpu: "2"
+              memory: 2Gi
         initContainers:
           # SPIFFE-aware Postgres bridge: spiffe-helper fetches/rotates the
           # SVID (CN=forgejo); the bridge serves Forgejo on loopback and
@@ -119,10 +125,6 @@ spec:
               requests:
                 cpu: 10m
                 memory: 64Mi
-              limits:
-                # the namespace default (100m) throttles the bridge
-                cpu: 500m
-                memory: 128Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -148,8 +150,8 @@ spec:
               # release fit one Forgejo version and can break the next one.
               THEME_URL: https://github.com/whereareiam/forgejo-github-theme/releases/download/1.9.0/theme-github-base.tar.gz
               THEME_SHA256: e1c80d2df9d4c6aa6857eb6a664772ff7be235f29c0faa3f62302b69139b9a63
-            resources: &resources
-              requests:
+            resources:
+              requests: &requests
                 cpu: 100m
                 memory: 256Mi
               limits:
@@ -193,7 +195,8 @@ spec:
                   <<: *probe
                   periodSeconds: 10
                   failureThreshold: 3
-            resources: *resources
+            resources:
+              requests: *requests
             securityContext: *securityContext
     defaultPodOptions:
       automountServiceAccountToken: false

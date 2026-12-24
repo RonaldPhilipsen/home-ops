@@ -92,6 +92,10 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         pod:
+          # The containers share this limit. Their requests stay per container.
+          resources:
+            limits:
+              memory: 512Mi
           enableServiceLinks: false
           # One pod per node, so that a node drain leaves one running
           topologySpreadConstraints:
@@ -148,8 +152,6 @@ spec:
               requests:
                 cpu: 10m
                 memory: 64Mi
-              limits:
-                memory: 128Mi
             securityContext:
               runAsNonRoot: true
               runAsUser: 2000

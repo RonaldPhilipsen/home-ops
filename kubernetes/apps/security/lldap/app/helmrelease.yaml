@@ -75,6 +75,10 @@ spec:
         podDisruptionBudget:
           maxUnavailable: 1
         pod:
+          # The containers share this limit. Their requests stay per container.
+          resources:
+            limits:
+              memory: 512Mi
           # One pod per node, so that a node drain leaves one running
           topologySpreadConstraints:
             - maxSkew: 1
@@ -140,8 +144,6 @@ spec:
               requests:
                 cpu: 10m
                 memory: 64Mi
-              limits:
-                memory: 128Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true

@@ -125,6 +125,10 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         pod:
+          # The containers share this limit. Their requests stay per container.
+          resources:
+            limits:
+              memory: 1Gi
           securityContext:
             runAsNonRoot: true
             runAsUser: 5050
@@ -166,8 +170,6 @@ spec:
               requests:
                 cpu: 5m
                 memory: 32Mi
-              limits:
-                memory: 128Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -206,8 +208,6 @@ spec:
               requests:
                 cpu: 5m
                 memory: 32Mi
-              limits:
-                memory: 128Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -246,8 +246,6 @@ spec:
               requests:
                 cpu: 5m
                 memory: 32Mi
-              limits:
-                memory: 128Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -323,8 +321,6 @@ spec:
               requests:
                 cpu: 20m
                 memory: 256Mi
-              limits:
-                memory: 1Gi
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:
