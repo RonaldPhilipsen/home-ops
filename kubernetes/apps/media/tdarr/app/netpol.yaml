@@ -15,6 +15,7 @@ spec:
   ingress:
     - fromCIDR:
         - 192.168.99.100/32 # odin, the desktop
+        - 172.16.99.100/32 # odin, after the move of the Mgmt VLAN
       toPorts:
         - ports:
             - port: "8266"

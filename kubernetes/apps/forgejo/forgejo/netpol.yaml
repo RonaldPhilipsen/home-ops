@@ -93,9 +93,11 @@ spec:
               protocol: TCP
     # Git over SSH, from the LAN only. The gateway forwards TCP without Envoy,
     # so these packets keep the client address.
-    - fromCIDR:
-        - 172.16.0.0/16
-        - 192.168.99.0/24 # Mgmt VLAN 99: the admin workstation
+    - fromCIDRSet:
+        - cidr: 172.16.0.0/16 # includes 172.16.99.0/24, the new range of Mgmt
+          except:
+            - 172.16.0.0/24 # the new range of the Default VLAN: no access
+        - cidr: 192.168.99.0/24 # Mgmt VLAN 99: the admin workstation
       toPorts:
         - ports:
             - port: "2222"
