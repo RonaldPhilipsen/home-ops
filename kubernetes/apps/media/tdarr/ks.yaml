@@ -26,14 +26,6 @@ spec:
   interval: 30m
   retryInterval: 1m
   timeout: 5m
-  patches:
-    # Remove after the first good backup: an empty volume is right only once.
-    - target:
-        kind: Restore
-      patch: |-
-        - op: replace
-          path: /spec/policy/onMissingSnapshot
-          value: Continue
   postBuild:
     substitute:
       APP: *app
