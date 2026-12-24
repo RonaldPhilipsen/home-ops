@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepare the OpenTelemetry agent: user, directories and unit. The user tofu
-# installs the binary and the configuration. Also install the node exporter, only
-# for the state of the RAID. OpenTofu runs this as root. Safe to run again.
+# installs the binary and the configuration. Also install the node exporter.
+# OpenTofu runs this as root. Safe to run again.
 set -Eeuo pipefail
 
 # stdin can still hold the sudo password
@@ -25,11 +25,13 @@ installed() {
     [[ $(dpkg-query -W -f '${Status}' "${1}" 2>/dev/null) == 'install ok installed' ]]
 }
 
-# The exporter answers with the RAID state, and only on the loopback address
+# The exporter answers with the state and the use of the RAID, and only on the
+# loopback address
 exporter_answers() {
     local metrics
     metrics=$(curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:9100/metrics)
     [[ ${metrics} == *$'\nnode_md_disks{'* ]]
+    [[ ${metrics} == *$'\nnode_filesystem_avail_bytes{'*'mountpoint="/mnt/storage"'* ]]
     [[ $(ss -Hltn 'sport = :9100' | awk '{ print $4 }') == 127.0.0.1:9100 ]]
 }
 
@@ -68,8 +70,8 @@ rollback() {
 [[ ! -f ${defaults} ]] || install -m 0644 "${defaults}" "${defaults_backup}"
 trap rollback ERR
 
-# The defaults file comes first, so the exporter never starts with all collectors
-# on all addresses. --force-confold keeps it when the package installs.
+# The defaults file comes first, so the exporter never listens on all
+# addresses. --force-confold keeps it when the package installs.
 install -m 0644 node-exporter.default "${defaults}"
 # The recommended collectors package adds timers that write to the eMMC
 if ! installed prometheus-node-exporter; then

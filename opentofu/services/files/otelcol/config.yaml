@@ -172,14 +172,19 @@ receivers:
             credentials_file: /etc/otelcol/garage-metrics-token
           static_configs:
             - targets: [127.0.0.1:3903]
-        # The node exporter runs only for the state of the RAID
+        # The dashboard and the alerts for nodes read these series. The state of
+        # a systemd unit is one series for each possible state, so keep only
+        # the failed state. transform/node sets the job and the instance.
         - job_name: node
           static_configs:
             - targets: [127.0.0.1:9100]
           metric_relabel_configs:
             - source_labels: [__name__]
-              regex: node_md_.*
+              regex: node_.*
               action: keep
+            - source_labels: [__name__, state]
+              regex: node_systemd_unit_state;(activating|active|deactivating|inactive)
+              action: drop
         # The agent watches itself. Only these series are kept: the failures
         # of the exporter (send_failed and enqueue_failed, which show up after
         # the first failure), the refused and failed items of the receivers,
@@ -228,6 +233,14 @@ processors:
       - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsMap(log.body) and log.body["PRIORITY"] == "6"
       - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where IsMap(log.body) and log.body["PRIORITY"] == "7"
       - set(log.body, log.body["MESSAGE"]) where IsMap(log.body) and IsString(log.body["MESSAGE"])
+  # The receiver turns the job and the instance into resource attributes. The
+  # dashboard and the alerts for nodes need the labels, with the same job as the
+  # node exporter in the cluster.
+  transform/node:
+    error_mode: ignore
+    metric_statements:
+      - set(datapoint.attributes["job"], "node-exporter") where resource.attributes["service.name"] == "node"
+      - set(datapoint.attributes["instance"], "cm3588") where resource.attributes["service.name"] == "node"
   # The unit stops the agent at 256M
   memory_limiter:
     check_interval: 1s
@@ -315,6 +328,7 @@ service:
         - prometheus
       processors:
         - memory_limiter
+        - transform/node
         - resource_detection
         - resource
       exporters:

@@ -1,3 +1,7 @@
-# Only the state of the RAID, only for the local OpenTelemetry agent. The
-# textfile collector stays off, so nothing writes to the eMMC on a schedule.
-ARGS="--web.listen-address=127.0.0.1:9100 --collector.disable-defaults --collector.mdadm"
+# The default collectors, only for the local OpenTelemetry agent. The textfile
+# collector stays off, so nothing writes to the eMMC on a schedule.
+# The package skips /mnt, but /mnt/storage is the RAID. Skip the exports of the
+# RAID and /var/hdd.log instead, because they show the same file systems again.
+# /exports/home-assistant has its own file system, so it stays. The nbd devices
+# are not in use.
+ARGS="--web.listen-address=127.0.0.1:9100 --no-collector.textfile --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|var/hdd.log|exports/(Media|Photos|Volsync|config|data))($|/) --collector.diskstats.device-exclude=^(z?ram|loop|fd|nbd|(h|s|v|xv)d[a-z]|nvme[0-9]+n[0-9]+p)[0-9]+$"
