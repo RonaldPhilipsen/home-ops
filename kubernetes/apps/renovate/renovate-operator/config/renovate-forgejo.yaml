@@ -58,6 +58,12 @@ spec:
         }
     - name: RENOVATE_DEPENDENCY_DASHBOARD
       value: "true"
+    # The commands that a repository can run after an update (postUpgradeTasks).
+    # Renovate takes the script from the repository, so permit only exact
+    # commands. This one writes the checksum of a new Grayjay Desktop
+    # release in ronald245/containers.
+    - name: RENOVATE_ALLOWED_COMMANDS
+      value: '["^bash apps/grayjay-desktop/update-sha256\\.sh$"]'
 
     # For release notes and for packages on GitHub
     - name: GITHUB_COM_TOKEN
