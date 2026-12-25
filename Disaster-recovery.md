@@ -103,7 +103,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
 1. On the NAS, add the shares and load them:
 
     ```sh
-    clients="172.16.20.4 172.16.20.5 172.16.20.6 192.168.99.0/24 172.16.99.0/24"
+    clients="172.16.20.4 172.16.20.5 172.16.20.6 172.16.99.0/24"
     line="/exports"
     for c in $clients; do line="$line $c(ro,root_squash,no_subtree_check,fsid=0)"; done
     echo "$line" | sudo tee -a /etc/exports
@@ -117,7 +117,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo exportfs -ra
     ```
 
-    The clients are the three Kubernetes nodes and the management VLAN (Mgmt, VLAN 99, 192.168.99.0/24, which moves to 172.16.99.0/24), where the admin workstation is. Home Assistant (172.16.10.24) gets only its backups and read-only Media. Do not add the default LAN, `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files. The Garage data is in `/mnt/storage/garage`, outside the exports, so no share shows it. A client with root can still reach it through an export of the array that has `no_subtree_check`.
+    The clients are the three Kubernetes nodes and the management VLAN (Mgmt, VLAN 99, 172.16.99.0/24), where the admin workstation is. Home Assistant (172.16.10.24) gets only its backups and read-only Media. Do not add the default LAN, `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files. The Garage data is in `/mnt/storage/garage`, outside the exports, so no share shows it. A client with root can still reach it through an export of the array that has `no_subtree_check`.
 
 2. Close the folders below the bind mounts of `data`, `config`, `Photos` and `Volsync`. Home Assistant mounts the NFSv4 root `/exports`. Without `crossmnt`, the NFS server shows Home Assistant the folders below these mounts, not the mounts. With mode 000 and no content, those folders show nothing. A bind mount of `/` shows the folders below the mounts:
 

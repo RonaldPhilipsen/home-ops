@@ -102,8 +102,7 @@ spec:
     # The API of the Omada controller (omada.rphilipsen.nl) on the management
     # VLAN, for the live tests. No other port: code from pull requests runs here.
     - toCIDR:
-        - 192.168.99.2/32
-        - 172.16.99.2/32 # after the move of the Mgmt VLAN
+        - 172.16.99.2/32
       toPorts:
         - ports:
             - port: "443"

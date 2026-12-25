@@ -16,8 +16,7 @@ portSelector:
 ingress:
   - subnet: 172.16.20.0/23 # nodes
   - subnet: 10.42.0.0/16 # pods
-  - subnet: 192.168.99.0/24 # Mgmt VLAN 99: the admin workstation and network devices
-  - subnet: 172.16.99.0/24 # Mgmt VLAN 99 after the move
+  - subnet: 172.16.99.0/24 # Mgmt VLAN 99: the admin workstation and network devices
 ---
 apiVersion: v1alpha1
 kind: NetworkRuleConfig

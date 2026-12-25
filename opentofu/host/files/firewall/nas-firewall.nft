@@ -6,9 +6,8 @@
 
 # Pods connect from the address of their node, and any node can run a pod
 define nodes = 172.16.20.4-172.16.20.6
-# Mgmt, VLAN 99, with the admin workstation. The VLAN moves from 192.168.99.0/24
-# to 172.16.99.0/24, and both stay open until the move is done.
-define management = { 192.168.99.0/24, 172.16.99.0/24 }
+# Mgmt, VLAN 99, with the admin workstation
+define management = 172.16.99.0/24
 # Home Assistant mounts its backup export and the media
 define home_assistant = 172.16.10.24
 
