@@ -97,9 +97,9 @@ tdarr-cli flow create h265 --file flow-h265.json
 tdarr-cli flow replace h265 flow-h265.json
 ```
 
-`tdarr-cli flow validate h265` reports three problems about the steps "Radarr or
-Sonarr?" and "Notify Radarr or Sonarr". They are wrong: the command does not know
-that the step "Replace the original" already used the result.
+`tdarr-cli flow validate h265` reports six problems about the steps "Tell
+Jellyfin", "Radarr or Sonarr?" and "Notify Radarr or Sonarr". They are wrong: the
+command does not know that the step "Replace the original" already used the result.
 
 If you change the flow on the server page, write it back to this folder:
 
@@ -118,6 +118,19 @@ first four is missing or wrong, every file fails.
 | `arr` | `radarr`, `sonarr` or `none`: the program that must read the new file |
 | `arr_url` | Address of that program. The desktop must be able to reach it |
 | `arr_api_key` | API key of that program. Set it as a secret variable |
+
+The flow also uses two global variables. They tell Jellyfin to read each new file
+again. Without this, Jellyfin uses the old codec until its next library scan, and
+players that need a converted stream cannot play the film.
+
+| Variable | Value |
+| --- | --- |
+| `jellyfin_url` | `https://jellyfin.rphilipsen.nl` |
+| `jellyfin_api_key` | API key of Jellyfin. Make it in the Jellyfin dashboard, under API Keys. Set it as a secret variable |
+
+Set them on the variables page of Tdarr, so that the key does not go into your
+shell history. If one is missing, the films are still converted, but Jellyfin is
+not told.
 
 After you change `stage` or `qp`, Tdarr does not look at the old files again by
 itself. Run `tdarr-cli library requeue <library>`.
@@ -168,6 +181,10 @@ The job report shows the reason. To try again, run
   desktop while it waited. Try again. If it happens again, check the disk.
 - An error in the step "Notify Radarr or Sonarr": the film is already
   converted. Refresh it in Radarr or Sonarr by hand.
+
+A problem in the step "Tell Jellyfin" does not fail the job. The job report then
+says `Jellyfin is NOT told` and the reason. Run "Scan Media Library" in the
+Jellyfin dashboard.
 
 If the desktop stops during a job, the server waits five minutes. Then it puts
 the film in the queue again.

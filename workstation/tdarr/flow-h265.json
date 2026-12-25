@@ -539,6 +539,20 @@
       }
     },
     {
+      "name": "Tell Jellyfin",
+      "sourceRepo": "Community",
+      "pluginName": "customFunction",
+      "version": "1.0.0",
+      "id": "jellyfin",
+      "position": {
+        "x": 0,
+        "y": 3630
+      },
+      "inputsDB": {
+        "code": "// Tells Jellyfin that the file changed. Jellyfin does not see changes on the NAS by itself. Until it\n// reads the new file, it uses the old codec, and players that need a converted stream fail.\n// The film is already replaced, so a problem here only goes to the job report.\nmodule.exports = async (args) => {\n  const { jellyfin_url: url, jellyfin_api_key: key } = args.userVariables.global || {};\n  const end = (message) => {\n    args.jobLog(message);\n    return { outputFileObj: args.inputFileObj, outputNumber: 1, variables: args.variables };\n  };\n  if (!url || !key) return end('Jellyfin is NOT told: the global variable jellyfin_url or jellyfin_api_key is missing');\n\n  // The same folder has another path in the Jellyfin container.\n  const file = args.inputFileObj._id.replace(/^\\/mnt\\/Media\\//, '/data/');\n  try {\n    const response = await fetch(`${url.replace(/\\/+$/, '')}/Library/Media/Updated`, {\n      method: 'POST',\n      headers: { Authorization: `MediaBrowser Token=\"${key}\"`, 'Content-Type': 'application/json' },\n      body: JSON.stringify({ Updates: [{ Path: file, UpdateType: 'Modified' }] }),\n      signal: AbortSignal.timeout(30000),\n    });\n    if (!response.ok) return end(`Jellyfin is NOT told: it answered ${response.status}`);\n  } catch (error) {\n    // The message of an error can contain the key.\n    return end(`Jellyfin is NOT told: ${error.cause?.code || error.name}`);\n  }\n  return end(`Jellyfin reads ${file} again in about a minute`);\n};\n"
+      }
+    },
+    {
       "name": "Radarr or Sonarr?",
       "sourceRepo": "Community",
       "pluginName": "checkFlowVariable",
@@ -546,7 +560,7 @@
       "id": "arr",
       "position": {
         "x": 0,
-        "y": 3630
+        "y": 3740
       },
       "inputsDB": {
         "variable": "{{{args.userVariables.library.arr}}}",
@@ -562,7 +576,7 @@
       "id": "notify",
       "position": {
         "x": 0,
-        "y": 3740
+        "y": 3850
       },
       "inputsDB": {
         "arr": "{{{args.userVariables.library.arr}}}",
@@ -997,9 +1011,16 @@
     {
       "source": "done",
       "sourceHandle": "1",
+      "target": "jellyfin",
+      "targetHandle": null,
+      "id": "done-1-jellyfin"
+    },
+    {
+      "source": "jellyfin",
+      "sourceHandle": "1",
       "target": "arr",
       "targetHandle": null,
-      "id": "done-1-arr"
+      "id": "jellyfin-1-arr"
     },
     {
       "source": "arr",
