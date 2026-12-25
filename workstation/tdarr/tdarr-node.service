@@ -19,7 +19,9 @@ Environment=rootDataPath=/var/lib/tdarr-node
 Environment=ffmpegPath=/usr/bin/ffmpeg
 Environment=ffprobePath=/usr/bin/ffprobe
 Environment=mkvpropeditPath=/usr/bin/mkvpropedit
-Environment=transcodegpuWorkers=1
+# Two encodes at the same time already keep the video engine busy. The other jobs
+# do their checks on the processor in that time.
+Environment=transcodegpuWorkers=4
 Environment=transcodecpuWorkers=0
 Environment=healthcheckgpuWorkers=0
 Environment=healthcheckcpuWorkers=0
