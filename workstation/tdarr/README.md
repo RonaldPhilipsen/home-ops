@@ -69,6 +69,14 @@ a known language. Subtitles in other languages are dropped, also forced ones. Th
 job report lists them as `Dropped subtitle`. Films that are not converted, and
 subtitle files next to a film, do not change.
 
+The step "One plain film?" selects the graphics card:
+
+| Node | Graphics card |
+| --- | --- |
+| A node with `/dev/dri/by-path/pci-0000:03:00.0-render` | That card. On `odin`, it is the RX 7900 |
+| The node `alpha` without that path | `/dev/dri/renderD128` |
+| Any other node | None. The job fails and the original stays |
+
 Only the film track is encoded again. For an MKV original, all other tracks that
 stay are copies with the same packets at the same times. The code of some languages
 changes to the other code for the same language, for example `fra` to `fre`.
@@ -169,6 +177,19 @@ The original stays, except if the job report says `The film IS replaced` or
 `was NOT deleted`. Tdarr does not try the file again until the file changes.
 The job report shows the reason. To try again, run
 `tdarr-cli file requeue <file>`.
+
+- "does not have the graphics card": the node cannot find its card, and many films can
+  fail at once. After you correct this, try each failed film again. The name of the
+  second node must be exactly `alpha`. On the desktop, run `ls -l /dev/dri/by-path`. If the
+  RX 7900 has another address there, do these steps:
+  1. Change the address in three files: `flow-h265.json` (the step "One plain film?"),
+     `tdarr-node.service` and `install.sh`.
+  2. Run `./install.sh` again.
+  3. Replace the flow on the server. If there is no terminal, add `--yes`:
+
+     ```sh
+     tdarr-cli flow replace h265 flow-h265.json
+     ```
 
 - "The result is not smaller": the file is now on the skip list of the library.
   Remove it from that list before you try again, for example with a higher `qp`.
