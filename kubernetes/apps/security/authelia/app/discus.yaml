@@ -19,8 +19,8 @@ spec:
     spec:
       interval: 5m
       ref:
-        tag: 0.10.0
-        digest: sha256:ab8a2ac20f80b75166ec4deadc93b5949eb8266735d5109b35d4153800703b91
+        tag: 0.10.1
+        digest: sha256:52bd1d72fb630e8992cf3b34cc06c930711ead451fdac91333a4226fe6831b96
       url: oci://ghcr.io/ronaldphilipsen/charts/discus
   install:
     remediation:
@@ -34,7 +34,7 @@ spec:
     image:
       repository: ghcr.io/ronaldphilipsen/discus
       # renovate: datasource=docker depName=ghcr.io/ronaldphilipsen/discus
-      tag: 0.10.0@sha256:066fa2a3fc207adccbb79c64ee9d70721336021d63444632e4eab8563b8dfa37
+      tag: 0.10.1@sha256:58faaf2ec459b2bfbcfc5f660b5f89bbbb27c43211d17de9672b3b83459e1db0
     replicaCount: 3
     # Authelia uses the Service on 6379 and needs no cluster client port.
     clusterClients:
