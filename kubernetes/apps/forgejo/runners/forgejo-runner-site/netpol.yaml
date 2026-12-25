@@ -73,6 +73,8 @@ spec:
             k8s:app.kubernetes.io/name: forgejo-job
         - matchLabels:
             k8s:app.kubernetes.io/name: forgejo-job-jellyfin
+        - matchLabels:
+            k8s:app.kubernetes.io/name: forgejo-job-slides
       toPorts:
         - ports:
             - port: "8089"
@@ -154,6 +156,47 @@ spec:
           rules:
             http:
               - path: '/grayjay-jellyfin([/?].*)?'
+  # The jobs have no service account token and never call the Kubernetes API.
+  # Deny rules win over the allow rules.
+  egressDeny:
+    - toEntities:
+        - kube-apiserver
+
+---
+# The job pods of the slides runner (slides/app/helmrelease.yaml).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-job-slides
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: forgejo-job-slides
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:app.kubernetes.io/name: forgejo-runner
+      toPorts:
+        - ports:
+            - port: "8089"
+              protocol: TCP
+    # Garage, as for the website jobs above, but the jobs can only list the
+    # website bucket and read and write below slides/. The rest of the website
+    # stays out of reach, although the S3 key is valid for the full bucket.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            k8s:app.kubernetes.io/name: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
+          rules:
+            http:
+              # "/rphilipsen.nl?list-type=2&prefix=slides..."
+              - method: GET
+                path: '/rphilipsen\.nl/?\?.*'
+              - path: '/rphilipsen\.nl/slides/.*'
   # The jobs have no service account token and never call the Kubernetes API.
   # Deny rules win over the allow rules.
   egressDeny:

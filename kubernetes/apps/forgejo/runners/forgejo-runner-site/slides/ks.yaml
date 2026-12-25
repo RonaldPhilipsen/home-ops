@@ -1,0 +1,29 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app forgejo-runner-slides
+spec:
+  targetNamespace: forgejo-runner-site
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kubernetes/apps/forgejo/runners/forgejo-runner-site/slides/app
+  # No forgejo-runner component: the SecretStore, its service account and the
+  # chart signing key of ../runner are already in this namespace.
+  dependsOn:
+    # Forgejo registers the runner when it starts
+    - name: forgejo
+      namespace: forgejo
+    # The SecretStore and the chart signing key
+    - name: forgejo-runner-site
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  wait: true
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m

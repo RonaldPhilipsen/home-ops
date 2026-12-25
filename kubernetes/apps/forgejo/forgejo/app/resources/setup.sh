@@ -42,6 +42,8 @@ register forgejo-runner-home-ops ronald245/home-ops
 register forgejo-runner-site ronald245/Site
 # The same runner as forgejo-runner-site, to upload the pages of the plugin
 register forgejo-runner-jellyfin ronald245/grayjay-jellyfin-plugin
+# The same runner again, to upload the slides to the website
+register forgejo-runner-slides ronald245/slides
 
 # The accounts of Renovate and Konflate. They are restricted, so they see only
 # public repositories and those that have them as a collaborator. Nobody needs the

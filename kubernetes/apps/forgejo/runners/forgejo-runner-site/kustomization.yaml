@@ -11,3 +11,4 @@ resources:
   - ./netpol.yaml
   - ./runner/ks.yaml
   - ./jellyfin/ks.yaml
+  - ./slides/ks.yaml

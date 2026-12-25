@@ -311,6 +311,14 @@ spec:
             setup:
               - path: /runners/forgejo-runner-jellyfin
                 readOnly: true
+      forgejo-runner-slides:
+        type: secret
+        name: forgejo-runner-slides
+        advancedMounts:
+          forgejo:
+            setup:
+              - path: /runners/forgejo-runner-slides
+                readOnly: true
       setup:
         type: configMap
         name: forgejo-setup
