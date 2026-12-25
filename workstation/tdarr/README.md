@@ -64,6 +64,21 @@ frame rate. It replaces the original only after all checks pass. The new file
 is always an MKV file with the same name, 10-bit H.265 video and the tag
 `TDARR=h265`. A file with this tag is never converted again.
 
+A converted film keeps only its English and Dutch subtitles, and subtitles without
+a known language. Subtitles in other languages are dropped, also forced ones. The
+job report lists them as `Dropped subtitle`. Films that are not converted, and
+subtitle files next to a film, do not change.
+
+Only the film track is encoded again. For an MKV original, all other tracks that
+stay are copies with the same packets at the same times. The code of some languages
+changes to the other code for the same language, for example `fra` to `fre`.
+
+MKV files have two fields for the language of a track. If only one field has a known
+language, the new file gets that language. If the fields have two different languages,
+for example `eng` and `fr`, the flow skips the film. Correct the wrong field with
+`mkvpropedit`, and then the flow can convert it. The flow also skips H.265 films in
+TS files, because the sound would get other times.
+
 One of the checks compares the picture of 20 short parts with the original. It
 finds systematic faults, for example wrong frames, wrong brightness or gray
 blocks. It does not see a fault between these parts. The job report shows the
