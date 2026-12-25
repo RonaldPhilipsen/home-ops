@@ -14,8 +14,7 @@ spec:
   # Tdarr node is allowed here.
   ingress:
     - fromCIDR:
-        - 192.168.99.100/32 # odin, the desktop
-        - 172.16.99.100/32 # odin, after the move of the Mgmt VLAN
+        - 172.16.99.10/32 # odin, the desktop
       toPorts:
         - ports:
             - port: "8266"
