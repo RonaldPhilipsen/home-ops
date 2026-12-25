@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./helmrelease.yaml
+  - ./netpol.yaml
+  - ./priorityclass.yaml
+configMapGenerator:
+  # workstation/tdarr has links to hdr-meta and versions.env for the desktop
+  - name: tdarr-node
+    files:
+      - ./hdr-meta
+      - ./install-tools.sh
+      - ./start.sh
+      - ./versions.env
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled

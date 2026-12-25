@@ -1,6 +1,7 @@
 ---
 # The Tdarr server: the web page, the library and the job queue. It does not
-# transcode. The only node runs on the desktop and connects to port 8266.
+# transcode. The nodes run on the desktop (workstation/tdarr) and on
+# k8s-neo-alpha (tdarr-node), and connect to port 8266.
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -33,7 +34,7 @@ spec:
           app:
             image:
               repository: ghcr.io/haveagitgat/tdarr
-              # The node on the desktop must have the same version
+              # The nodes must have the same version
               tag: 3.14.00@sha256:ed671e45a30d3d28ea0d29358953db17a61c7174990202015ee84f68dcbcdc34
             # The entrypoint of the image needs root, so start the server itself
             command:

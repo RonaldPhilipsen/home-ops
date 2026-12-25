@@ -19,3 +19,4 @@ resources:
   - ./prowlarr/ks.yaml
   - ./qbittorrent/ks.yaml
   - ./tdarr/ks.yaml
+  - ./tdarr-node/ks.yaml

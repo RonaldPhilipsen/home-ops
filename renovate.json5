@@ -261,20 +261,23 @@
       groupName: 'Immich',
     },
     {
-      // The server and the node on the desktop need the same version. A merge stops
-      // the node until the user runs install.sh.
-      description: ['One pull request without automerge for the Tdarr server and node'],
-      matchPackageNames: ['ghcr.io/haveagitgat/tdarr'],
+      // The server and the nodes need the same version. A merge stops the node on
+      // the desktop until the user runs install.sh.
+      description: ['One pull request without automerge for the Tdarr server and nodes'],
+      matchPackageNames: [
+        'ghcr.io/haveagitgat/tdarr',
+        'ghcr.io/haveagitgat/tdarr_node',
+      ],
       groupName: 'Tdarr',
       automerge: false,
       prBodyNotes: [
-        '**The node on the desktop must follow.** Before the merge, change `TDARR_SHA256` in `workstation/tdarr/versions.env` by hand. After the merge, run `workstation/tdarr/install.sh` on the desktop. See `workstation/tdarr/README.md`.',
+        '**The node on the desktop must follow.** Before the merge, change `TDARR_SHA256` in `kubernetes/apps/media/tdarr-node/app/versions.env` by hand. After the merge, run `workstation/tdarr/install.sh` on the desktop. See `workstation/tdarr/README.md`.',
       ],
     },
     {
       // versions.env has the version of the image, but it downloads a zip file
-      description: ['Do not pin a digest of the Tdarr node'],
-      matchFileNames: ['workstation/tdarr/versions.env'],
+      description: ['Do not pin a digest of the Tdarr node on the desktop'],
+      matchFileNames: ['kubernetes/apps/media/tdarr-node/app/versions.env'],
       pinDigests: false,
     },
     {

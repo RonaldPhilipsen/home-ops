@@ -1,6 +1,6 @@
 ---
 # A failed file keeps the status "Transcode error" until somebody handles it,
-# so the alert stays on until then. The desktop with the only node is often
+# so the alert stays on until then. The desktop with the first node is often
 # off. That is normal, so there is no alert for it.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
 apiVersion: monitoring.coreos.com/v1

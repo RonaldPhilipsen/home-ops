@@ -1,0 +1,154 @@
+---
+# The Tdarr node on k8s-neo-alpha. It converts films on the Radeon 610M, next
+# to the desktop node (workstation/tdarr), with the same flow.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app tdarr-node
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.4.0
+        digest: sha256:40269a78a91c82d942218a170e0f45060623566284e265e03562506287a884c1
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  interval: 30m
+  values:
+    controllers:
+      tdarr-node:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # There is one graphics chip and one node with this name, so the old
+        # pod must stop first
+        strategy: Recreate
+        pod:
+          priorityClassName: *app
+          # Beta and charlie have another chip at /dev/dri/renderD128
+          nodeSelector:
+            kubernetes.io/hostname: k8s-neo-alpha
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 2000
+            runAsGroup: 2000
+            fsGroup: 2000
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile: { type: RuntimeDefault }
+        initContainers:
+          tools:
+            image: &image
+              repository: ghcr.io/haveagitgat/tdarr_node
+              # The server must have the same version
+              tag: 3.14.00@sha256:4487beb6578ebbdfdcc28e28320e5c02265af372356384df646a5a721f8f3c4b
+            command:
+              - /config/install-tools.sh
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                cpu: "1"
+                memory: 256Mi
+            securityContext: &security
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+        containers:
+          app:
+            image: *image
+            # The entrypoint of the image needs root. This script starts the
+            # node itself.
+            command:
+              - /config/start.sh
+            env:
+              TZ: "Europe/Amsterdam"
+              # The init container's tools, then the path of the image without
+              # /lsiopy/bin, which the image does not have
+              PATH: /tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              # The flow selects the graphics chip by this name
+              nodeName: alpha
+              serverURL: http://tdarr.media.svc:8266
+              # The same folder as on the desktop. The server expects the work
+              # files below it.
+              rootDataPath: /var/lib/tdarr-node
+              inContainer: "true"
+              # The node starts paused after each restart of the pod
+              startPaused: "true"
+              # The chip has one small video engine, and Jellyfin uses it too
+              transcodegpuWorkers: "1"
+              transcodecpuWorkers: "0"
+              healthcheckgpuWorkers: "0"
+              healthcheckcpuWorkers: "0"
+              # The root filesystem is read-only. Without this, ffmpeg logs at
+              # each start that it cannot make the cache folder.
+              MESA_SHADER_CACHE_DISABLE: "true"
+              # Renovate updates the image
+              enableAutoUpdater: "false"
+              apiKey:
+                valueFrom:
+                  secretKeyRef:
+                    name: tdarr-secret
+                    key: TDARR_API_KEY
+            resources:
+              requests:
+                cpu: 100m
+                memory: 1Gi
+              limits:
+                # The most that the LimitRange of the namespace allows
+                cpu: "2"
+                memory: 6Gi
+                # /dev/dri/renderD128 (generic-device-plugin-alpha)
+                devic.es/render: 1
+            securityContext: *security
+    persistence:
+      config:
+        type: configMap
+        name: *app
+        defaultMode: 0555
+        globalMounts:
+          - path: /config
+            readOnly: true
+      tools:
+        type: emptyDir
+        advancedMounts:
+          tdarr-node:
+            tools:
+              - path: /tools
+            app:
+              - path: /tools
+                readOnly: true
+      # The settings with the API key, the plugins and the logs
+      state:
+        type: emptyDir
+        sizeLimit: 1Gi
+        advancedMounts:
+          tdarr-node:
+            app:
+              - path: /var/lib/tdarr-node
+      # The limit leaves more than 300 GB of the disk for the other pods. If a
+      # film needs more, Kubernetes stops this pod only.
+      work:
+        type: emptyDir
+        sizeLimit: 200Gi
+        advancedMounts:
+          tdarr-node:
+            app:
+              - path: /var/lib/tdarr-node/work
+      tmp:
+        type: emptyDir
+        sizeLimit: 1Gi
+        globalMounts:
+          - path: /tmp
+      media:
+        existingClaim: media-nfs
+        advancedMounts:
+          tdarr-node:
+            app:
+              - path: /mnt/Media/Movies
+                subPath: Movies
+              - path: /mnt/Media/TV
+                subPath: TV

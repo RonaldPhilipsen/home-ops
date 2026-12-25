@@ -1,0 +1,88 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: generic-device-plugin-alpha
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 0.2.0
+        digest: sha256:80ba2135970329817f446f0430c69d792169f11665142e1c8a8200885b4c4685
+      url: oci://ghcr.io/squat/charts/generic-device-plugin
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  # Gives tdarr-node the AMD graphics chip of k8s-neo-alpha as
+  # devic.es/render. amd.com/gpu has a count of 1, and Jellyfin has it.
+  # This is a release of its own, because alpha has none of the kiosk devices
+  # of the release generic-device-plugin.
+  values:
+    # The other release uses the chart name in its labels and its selector
+    nameOverride: generic-device-plugin-alpha
+    image:
+      repository: ghcr.io/squat/generic-device-plugin
+      # renovate: datasource=docker depName=ghcr.io/squat/generic-device-plugin
+      tag: 0.3.0@sha256:6c3365006b4319e95ee76fd3bf0fab3230262843d4b6643575533b407756c598
+      pullPolicy: IfNotPresent
+    serviceAccount:
+      automount: false
+    # Only this path (read-only) instead of the chart default /dev
+    hostPathMounts:
+      - name: dri
+        hostPath: /dev/dri
+        readOnly: true
+        type: Directory
+    devices:
+      # "rw" leaves out "m" (mknod)
+      - name: render
+        groups:
+          - count: 1
+            paths:
+              - path: /dev/dri/renderD128
+                permissions: rw
+  # Chart 0.2.0 has no scheduling values and sets privileged: true in the
+  # template. The plugin only lists /dev/dri and serves the kubelet socket, so
+  # it runs without privileges here. It stays uid 0 to own its socket in the
+  # kubelet plugin directory. The chart also has a fixed name in both
+  # selectors, which does not follow nameOverride.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: DaemonSet
+              name: generic-device-plugin-alpha
+            patch: |
+              - op: replace
+                path: /spec/selector/matchLabels/app.kubernetes.io~1name
+                value: generic-device-plugin-alpha
+              - op: replace
+                path: /spec/template/spec/containers/0/securityContext
+                value:
+                  privileged: false
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+                  seccompProfile:
+                    type: RuntimeDefault
+              - op: add
+                path: /spec/template/spec/nodeSelector
+                value:
+                  kubernetes.io/hostname: k8s-neo-alpha
+          - target:
+              kind: PodMonitor
+              name: generic-device-plugin-alpha
+            patch: |
+              - op: replace
+                path: /spec/selector/matchLabels/app.kubernetes.io~1name
+                value: generic-device-plugin-alpha

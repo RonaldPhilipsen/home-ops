@@ -1,0 +1,40 @@
+---
+# The Tdarr node on top of the namespace policy
+# (kubernetes/apps/media/netpol.yaml). That policy allows the internet on HTTP
+# and HTTPS, for the downloads of the init container, and all pods in media,
+# database and jellyfin. A deny rule cannot except github.com, so the internet
+# stays open on HTTPS. The rules below take away what the node does not need.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tdarr-node
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: tdarr-node
+  egressDeny:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: database
+        # The node needs the Tdarr server. The last steps of the flow call
+        # Radarr or Sonarr through the gateway, and Cilium checks that against
+        # the pod behind it. NotIn also matches a pod without the label.
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: In
+              values:
+                - media
+            - key: k8s:app.kubernetes.io/name
+              operator: NotIn
+              values:
+                - tdarr
+                - radarr
+                - sonarr
+    # The downloads, Jellyfin, Radarr and Sonarr use HTTPS
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP

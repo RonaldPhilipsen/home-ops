@@ -1,0 +1,11 @@
+---
+# Lower than the default of 0, so that the node is the first pod to go when
+# k8s-neo-alpha is full. It never pushes out another pod.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/scheduling.k8s.io/priorityclass_v1.json
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: tdarr-node
+value: -100
+preemptionPolicy: Never
+description: Background film conversion, below all other apps

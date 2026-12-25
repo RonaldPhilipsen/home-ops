@@ -39,7 +39,9 @@ request for a new version:
    bash -c 'set -o pipefail; source ./versions.env; sum=$(curl -fsSL "$TDARR_URL" | sha256sum) && echo "${sum%% *}"'
    ```
 
-2. Write it to `TDARR_SHA256` in `versions.env`. Push the change and merge.
+2. Write it to `TDARR_SHA256` in `kubernetes/apps/media/tdarr-node/app/versions.env`.
+   Push the change and merge. `versions.env` and `hdr-meta` in this folder are only
+   links to that folder, because the node in the cluster uses the same files.
 3. Pull `main` and run `./install.sh`.
 
 Between the merge and step 3, the node does not work. It logs that the versions
@@ -124,7 +126,7 @@ first four is missing or wrong, every file fails.
 | `qp` | Quality, 1 to 51. A lower number gives a better picture and a larger file |
 | `review` | `on`: each result waits for your approval. `off`: it replaces the original at once |
 | `arr` | `radarr`, `sonarr` or `none`: the program that must read the new file |
-| `arr_url` | Address of that program. The desktop must be able to reach it |
+| `arr_url` | Address of that program. Each node must be able to reach it |
 | `arr_api_key` | API key of that program. Set it as a secret variable |
 
 The flow also uses two global variables. They tell Jellyfin to read each new file

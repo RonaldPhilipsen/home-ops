@@ -10,7 +10,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: tdarr
   # The internal gateway forwards TCP port 8266 (TCPRoute tdarr-node) straight
-  # to the pod and keeps the client address, so only the desktop with the
+  # to the pod and keeps the client address, so only the desktop with its
   # Tdarr node is allowed here.
   ingress:
     - fromCIDR:
@@ -19,13 +19,30 @@ spec:
         - ports:
             - port: "8266"
               protocol: TCP
-  # The namespace policy allows every port from some namespaces. No pod needs
-  # the node port, so it is denied for all of them.
+  # The namespace policy allows every port from some namespaces. Only the pod
+  # tdarr-node in this namespace needs the node port, so it is denied for all
+  # other pods. NotIn also matches a pod without the label.
   ingressDeny:
     - fromEndpoints:
+        # All other namespaces. Without Exists, NotIn also matches clients that
+        # are not pods, and the desktop would be denied.
         - matchExpressions:
             - key: k8s:io.kubernetes.pod.namespace
               operator: Exists
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - media
+        # The other pods of this namespace
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: In
+              values:
+                - media
+            - key: k8s:app.kubernetes.io/name
+              operator: NotIn
+              values:
+                - tdarr-node
       toPorts:
         - ports:
             - port: "8266"
