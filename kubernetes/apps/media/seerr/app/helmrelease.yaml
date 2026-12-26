@@ -200,8 +200,8 @@ spec:
       app:
         hostnames: ["requests.rphilipsen.nl"]
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
             sectionName: https
         rules:
           - backendRefs:

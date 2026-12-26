@@ -8,36 +8,45 @@ spec:
   hostnames:
     - pyroscope.rphilipsen.nl
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: https
   rules:
     # Forward auth at the gateway (see default/restfox). Only lldap_admin gets in.
-    - filters:
-        - type: ExternalAuth
-          externalAuth:
-            protocol: HTTP
-            backendRef:
-              name: authelia
-              namespace: security
-              port: 9091
-            http:
-              path: /api/authz/ext-authz/
-              allowedHeaders:
-                - accept
-                - cookie
-                - proxy-authorization
-                - x-forwarded-for
-                - x-forwarded-host
-                - x-forwarded-proto
-              # Without this list, the gateway copies all headers of the Authelia
-              # response into the request, and its Content-Type replaces the
-              # one of the client.
-              allowedResponseHeaders:
-                - remote-user
-                - remote-groups
-                - remote-email
-                - remote-name
-      backendRefs:
+    - backendRefs:
         - name: pyroscope
           port: 4040
+---
+# The gateway asks Authelia before it forwards a request. Only the group
+# lldap_admin gets in.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: pyroscope
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: pyroscope
+  extAuth:
+    # Without an answer from Authelia, nobody gets in
+    failOpen: false
+    headersToExtAuth:
+      - accept
+      - cookie
+      - proxy-authorization
+      - x-forwarded-for
+      - x-forwarded-host
+      - x-forwarded-proto
+    http:
+      path: /api/authz/ext-authz/
+      backendRefs:
+        - name: authelia
+          namespace: security
+          port: 9091
+      headersToBackend:
+        - remote-user
+        - remote-groups
+        - remote-email
+        - remote-name

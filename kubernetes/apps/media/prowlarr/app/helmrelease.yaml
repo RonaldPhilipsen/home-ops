@@ -244,8 +244,8 @@ spec:
       app:
         hostnames: ["{{ .Release.Name }}.rphilipsen.nl"]
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
             sectionName: https
         rules:
           # The app has no login of its own (auth method External), so the
@@ -253,30 +253,8 @@ spec:
           # auth). Authelia allows only the group lldap_admin: see the prowlarr
           # rule in security/authelia/app/config/configuration.yaml. The
           # gateway fails closed when Authelia does not answer.
-          - filters:
-              - type: ExternalAuth
-                externalAuth:
-                  protocol: HTTP
-                  backendRef:
-                    name: authelia
-                    namespace: security
-                    port: 9091
-                  http:
-                    path: /api/authz/ext-authz/
-                    allowedHeaders:
-                      - accept
-                      - cookie
-                      - proxy-authorization
-                      - x-forwarded-for
-                      - x-forwarded-host
-                      - x-forwarded-proto
-                    allowedResponseHeaders:
-                      - remote-user
-                      - remote-groups
-                      - remote-email
-                      - remote-name
-            # HTTPS backend; BackendTLSPolicy prowlarr (tls.yaml) verifies it
-            backendRefs:
+          # HTTPS backend; BackendTLSPolicy prowlarr (tls.yaml) verifies it
+          - backendRefs:
               - name: *app
                 port: *tlsport
 

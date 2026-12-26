@@ -224,10 +224,26 @@ spec:
           expose: public
         hostnames: ["git.rphilipsen.nl"]
         parentRefs:
-          - name: external
-            namespace: kube-system
+          - name: envoy-external
+            namespace: envoy-gateway
+            sectionName: https
+          - name: tunnel
+            namespace: envoy-gateway
+            sectionName: https
+          - name: public
+            namespace: envoy-gateway
             sectionName: https
         rules:
+          # The name connects the rate limit in ratelimit.yaml to this rule
+          - name: login
+            matches:
+              - path:
+                  type: Exact
+                  value: /user/login
+                method: POST
+            backendRefs:
+              - identifier: app
+                port: *port
           - backendRefs:
               - identifier: app
                 port: *port

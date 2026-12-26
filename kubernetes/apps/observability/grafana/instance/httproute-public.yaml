@@ -16,8 +16,11 @@ metadata:
 spec:
   hostnames: ["grafana.rphilipsen.nl"]
   parentRefs:
-    - name: external
-      namespace: kube-system
+    - name: tunnel
+      namespace: envoy-gateway
+      sectionName: https
+    - name: public
+      namespace: envoy-gateway
       sectionName: https
   rules:
     - matches:

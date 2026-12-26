@@ -125,8 +125,14 @@ spec:
           expose: public
         hostnames: ["trek.rphilipsen.nl"]
         parentRefs:
-          - name: external
-            namespace: kube-system
+          - name: envoy-external
+            namespace: envoy-gateway
+            sectionName: https
+          - name: tunnel
+            namespace: envoy-gateway
+            sectionName: https
+          - name: public
+            namespace: envoy-gateway
             sectionName: https
         rules:
           - backendRefs:

@@ -89,3 +89,11 @@ spec:
         - ports:
             - port: "8081"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP

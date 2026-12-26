@@ -7,15 +7,14 @@ kind: Gateway
 metadata:
   name: envoy-external
   annotations:
-    external-dns.kubernetes.io/target: &hostname envoy-external.rphilipsen.nl
+    external-dns.kubernetes.io/target: external.rphilipsen.nl
   labels:
     gateway: envoy-external
 spec:
   gatewayClassName: envoy
   infrastructure:
     annotations:
-      external-dns.kubernetes.io/hostname: *hostname
-      lbipam.cilium.io/ips: "172.16.21.32"
+      lbipam.cilium.io/ips: "172.16.21.30"
     parametersRef:
       group: gateway.envoyproxy.io
       kind: EnvoyProxy

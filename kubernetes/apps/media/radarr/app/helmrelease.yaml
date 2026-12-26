@@ -217,8 +217,8 @@ spec:
       app:
         hostnames: ["{{ .Release.Name }}.rphilipsen.nl"]
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
             sectionName: https
         rules:
           # HTTPS backend; BackendTLSPolicy radarr (tls.yaml) verifies it

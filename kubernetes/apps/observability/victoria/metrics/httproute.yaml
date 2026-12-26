@@ -8,36 +8,11 @@ spec:
   hostnames:
     - alertmanager.rphilipsen.nl
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: https
   rules:
     # Forward auth at the gateway (see default/restfox). Only lldap_admin gets in.
-    - filters:
-        - type: ExternalAuth
-          externalAuth:
-            protocol: HTTP
-            backendRef:
-              name: authelia
-              namespace: security
-              port: 9091
-            http:
-              path: /api/authz/ext-authz/
-              allowedHeaders:
-                - accept
-                - cookie
-                - proxy-authorization
-                - x-forwarded-for
-                - x-forwarded-host
-                - x-forwarded-proto
-              # Without this list, the gateway copies all headers of the Authelia
-              # response into the request, and its Content-Type replaces the
-              # one of the client.
-              allowedResponseHeaders:
-                - remote-user
-                - remote-groups
-                - remote-email
-                - remote-name
-      backendRefs:
+    - backendRefs:
         - name: vmalertmanager-vmetrics
           port: 9093

@@ -8,3 +8,4 @@ resources:
   - ./netpol.yaml
   - ../../media-nfs.yaml
   - ./gateway-l4.yaml
+  - ./securitypolicy.yaml

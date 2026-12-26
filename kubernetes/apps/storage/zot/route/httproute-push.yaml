@@ -12,8 +12,8 @@ metadata:
 spec:
   hostnames: ["registry-push.rphilipsen.nl"]
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: https
   rules:
     - matches:

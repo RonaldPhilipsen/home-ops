@@ -91,8 +91,8 @@ spec:
         # can write to home-ops. Forgejo sends its webhook through this gateway too.
         # Only the HTTPS listener. Without a sectionName the route also
         # attaches to the plain HTTP listeners and is served unencrypted there.
-        - name: internal
-          namespace: kube-system
+        - name: envoy-internal
+          namespace: envoy-gateway
           sectionName: https
       hostnames:
         - "{{ .Release.Name }}.rphilipsen.nl"

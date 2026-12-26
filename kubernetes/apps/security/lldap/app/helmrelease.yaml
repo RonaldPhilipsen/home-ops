@@ -197,37 +197,15 @@ spec:
       main:
         hostnames: ["ldap.rphilipsen.nl"]
         parentRefs:
-          - name: internal
-            namespace: kube-system
-            port: 443
+          - name: envoy-internal
+            namespace: envoy-gateway
+            sectionName: https
         rules:
           # Forward auth at the gateway (see default/restfox). Only lldap_admin
           # gets in, and then LLDAP asks for its own login. The gateway fails
           # closed when Authelia does not answer: ../../authelia/README.md tells
           # how to reach LLDAP then.
-          - filters:
-              - type: ExternalAuth
-                externalAuth:
-                  protocol: HTTP
-                  backendRef:
-                    name: authelia
-                    namespace: security
-                    port: 9091
-                  http:
-                    path: /api/authz/ext-authz/
-                    allowedHeaders:
-                      - accept
-                      - cookie
-                      - proxy-authorization
-                      - x-forwarded-for
-                      - x-forwarded-host
-                      - x-forwarded-proto
-                    allowedResponseHeaders:
-                      - remote-user
-                      - remote-groups
-                      - remote-email
-                      - remote-name
-            backendRefs:
+          - backendRefs:
               - name: lldap
                 port: *port
     persistence:

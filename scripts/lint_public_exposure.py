@@ -2,7 +2,6 @@
 """Enforce the `expose: public` label on every route bound to a public gateway.
 
 The internet reaches these gateways:
-  - `external` (kubernetes/apps/kube-system/cilium/gateway/external.yaml)
   - `tunnel` and `public` (kubernetes/apps/envoy-gateway/envoy-gateway/config)
 Binding to one of them must be an explicit, labeled decision: every such route carries
 the label `expose: public`. The gateway `envoy-external` serves the LAN only.
@@ -25,7 +24,7 @@ try:
 except ImportError:
     sys.exit("pyyaml is required: pip install pyyaml")
 
-PUBLIC_GATEWAYS = {"external", "tunnel", "public"}
+PUBLIC_GATEWAYS = {"tunnel", "public"}
 EXPOSE_LABEL = "expose"
 PUBLIC_VALUE = "public"
 ROOT = Path(__file__).resolve().parent.parent / "kubernetes"

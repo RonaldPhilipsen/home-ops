@@ -44,9 +44,17 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    # Jellyfin via https://jellyfin.rphilipsen.nl: Cilium checks gateway
-    # traffic against the backend pod, so this needs the backend port here
-    # and a matching ingress rule in the jellyfin namespace.
+    # The LAN gateway, for https://jellyfin.rphilipsen.nl and for the Jellyfin
+    # plugin of Grayjay with its login page on https://rphilipsen.nl
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
+              protocol: TCP
+    # Jellyfin and nginx-static behind the old Cilium gateway
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: jellyfin
@@ -54,9 +62,6 @@ spec:
         - ports:
             - port: "8920"
               protocol: TCP
-    # The Jellyfin plugin of Grayjay and its login page are on
-    # https://rphilipsen.nl, a route to nginx-static. The default namespace
-    # allows the gateway as the source.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: default

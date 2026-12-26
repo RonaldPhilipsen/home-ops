@@ -11,6 +11,10 @@ spec:
         - remote-node
     - fromEntities:
         - ingress
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
     # The webhook of Forgejo, through renovate-webhook.rphilipsen.nl. Cilium
     # checks gateway traffic with the identity of the first sender.
     - fromEndpoints:
@@ -100,6 +104,14 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
               protocol: TCP
     # The Renovate repository cache in the Garage S3 bucket
     - toEndpoints:

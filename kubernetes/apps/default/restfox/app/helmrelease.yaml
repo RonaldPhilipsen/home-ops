@@ -105,8 +105,14 @@ spec:
           expose: public
         hostnames: ["restfox.rphilipsen.nl"]
         parentRefs:
-          - name: external
-            namespace: kube-system
+          - name: envoy-external
+            namespace: envoy-gateway
+            sectionName: https
+          - name: tunnel
+            namespace: envoy-gateway
+            sectionName: https
+          - name: public
+            namespace: envoy-gateway
             sectionName: https
         rules:
           # Restfox has no login, and its /proxy endpoint fetches any URL for
@@ -114,28 +120,6 @@ spec:
           # (forward auth). Authelia allows only the group lldap_admin: see
           # the restfox rule in security/authelia/app/config/configuration.yaml.
           # The gateway fails closed when Authelia does not answer.
-          - filters:
-              - type: ExternalAuth
-                externalAuth:
-                  protocol: HTTP
-                  backendRef:
-                    name: authelia
-                    namespace: security
-                    port: 9091
-                  http:
-                    path: /api/authz/ext-authz/
-                    allowedHeaders:
-                      - accept
-                      - cookie
-                      - proxy-authorization
-                      - x-forwarded-for
-                      - x-forwarded-host
-                      - x-forwarded-proto
-                    allowedResponseHeaders:
-                      - remote-user
-                      - remote-groups
-                      - remote-email
-                      - remote-name
-            backendRefs:
+          - backendRefs:
               - name: *app
                 port: *port

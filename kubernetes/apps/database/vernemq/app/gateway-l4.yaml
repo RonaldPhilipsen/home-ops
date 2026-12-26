@@ -9,8 +9,8 @@ metadata:
     external-dns.kubernetes.io/hostname: mqtt.rphilipsen.nl
 spec:
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: vernemq
   rules:
     - backendRefs:
@@ -27,8 +27,8 @@ metadata:
     external-dns.kubernetes.io/hostname: mqtt.rphilipsen.nl
 spec:
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: vernemq-tls
   rules:
     - backendRefs:

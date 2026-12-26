@@ -131,6 +131,24 @@ spec:
               protocol: TCP
             - port: "10443" # Port 443 of the Service
               protocol: TCP
+    # Git over SSH, only for the LAN
+    - fromCIDRSet:
+        - cidr: 172.16.0.0/16 # includes 172.16.99.0/24, Mgmt with the admin workstation
+          except:
+            - 172.16.0.0/24 # the Default VLAN: no access
+      toPorts:
+        - ports:
+            - port: "10022" # Port 22 of the Service
+              protocol: TCP
+    # Minecraft, also from the internet: the router forwards both ports
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "25565"
+              protocol: TCP
+            - port: "19132"
+              protocol: UDP
   egress:
     - toEndpoints:
         - matchExpressions:
@@ -157,6 +175,9 @@ spec:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-name: envoy-internal
   ingress:
+    # An app sees only the proxy and not the pod behind it. A pod that can reach
+    # this gateway for one name can therefore open all names of it. Login checks
+    # still apply. CI jobs must not get egress to this gateway.
     # The LAN and all pods. The entity all needs one policy map entry. The
     # entity cluster needs one for each identity, and each CI job has its own.
     - fromEntities:
@@ -166,6 +187,34 @@ spec:
             - port: "10080" # Port 80 of the Service
               protocol: TCP
             - port: "10443" # Port 443 of the Service
+              protocol: TCP
+    # MQTT, BitTorrent peers and the syslog of the network devices. The ports
+    # 25575 and 25585 (Minecraft RCON and metrics) stay closed.
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "1883"
+              protocol: TCP
+            - port: "8883"
+              protocol: TCP
+            - port: "50413"
+              protocol: TCP
+            - port: "5514"
+              protocol: UDP
+    # The apps see only the address of the proxy, so these two rules decide who
+    # can connect.
+    - fromCIDR:
+        - 172.16.10.24/32 # Home Assistant, to the ESPHome builder
+      toPorts:
+        - ports:
+            - port: "6055"
+              protocol: TCP
+    - fromCIDR:
+        - 172.16.99.10/32 # odin, the desktop with its Tdarr node
+      toPorts:
+        - ports:
+            - port: "8266"
               protocol: TCP
   egress:
     - toEndpoints:

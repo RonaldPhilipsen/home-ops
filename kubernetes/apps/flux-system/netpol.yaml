@@ -14,6 +14,10 @@ spec:
         - ingress
     - fromEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
+    - fromEndpoints:
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
     - fromEndpoints:
         - matchLabels:
@@ -85,6 +89,14 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
+              protocol: TCP
 ---
 # The publish workflow calls the webhook of notification-controller after a release.
 # The controller then reads the public keys that sign the identity tokens of Forgejo
@@ -123,6 +135,14 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
               protocol: TCP
 ---
 # notification-controller sends the Flux alerts to Alertmanager.

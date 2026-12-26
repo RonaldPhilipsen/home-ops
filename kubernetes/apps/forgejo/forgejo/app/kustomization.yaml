@@ -8,6 +8,7 @@ resources:
   - ./helmrelease.yaml
   - ./spiffeid.yaml
   - ./tls.yaml
+  - ./ratelimit.yaml
 configMapGenerator:
   - name: forgejo-env
     envs:

@@ -9,3 +9,4 @@ resources:
   - ./externalsecret.yaml
   - ./spiffeid.yaml
   - ./netpol.yaml
+  - ./securitypolicy.yaml

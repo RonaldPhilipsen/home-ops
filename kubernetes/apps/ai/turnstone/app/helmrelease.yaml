@@ -467,8 +467,8 @@ spec:
       app:
         hostnames: ["turnstone.rphilipsen.nl"]
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
             sectionName: https
         rules:
           # The console serves these two without a login: its metrics, and the

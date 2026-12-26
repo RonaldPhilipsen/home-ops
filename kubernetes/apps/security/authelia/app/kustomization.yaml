@@ -10,7 +10,6 @@ resources:
   - ./forgejo-secretstore.yaml
   - ./helmrelease.yaml
   - ./referencegrant.yaml
-  - ./referencegrant-observability.yaml
   - ./spiffeid.yaml
   - ./tls.yaml
   - ./discus.yaml
@@ -23,6 +22,7 @@ resources:
   - ./tdarr-secretstore.yaml
   - ./toolhive-secretstore.yaml
   - ./turnstone-secretstore.yaml
+  - ./ratelimit.yaml
 configMapGenerator:
   - name: authelia-config-tpl
     files:

@@ -1,0 +1,34 @@
+---
+# The gateway asks Authelia before it forwards a request. Authelia allows only the
+# group lldap_admin: see security/authelia/app/config/configuration.yaml.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: vernemq
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: vernemq
+  extAuth:
+    # Without an answer from Authelia, nobody gets in
+    failOpen: false
+    headersToExtAuth:
+      - accept
+      - cookie
+      - proxy-authorization
+      - x-forwarded-for
+      - x-forwarded-host
+      - x-forwarded-proto
+    http:
+      path: /api/authz/ext-authz/
+      backendRefs:
+        - name: authelia
+          namespace: security
+          port: 9091
+      headersToBackend:
+        - remote-user
+        - remote-groups
+        - remote-email
+        - remote-name

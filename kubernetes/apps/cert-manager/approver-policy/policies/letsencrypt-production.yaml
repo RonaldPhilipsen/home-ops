@@ -42,7 +42,6 @@ spec:
     namespace:
       matchNames:
         - cert-manager # rphilipsen-nl-production (wildcard)
-        - kube-system # rphilipsen-nl-production (Cilium gateway wildcard)
         - envoy-gateway # rphilipsen-nl-wildcard, rphilipsen-nl-apex
         - database # vernemq-tls
         - network # omada-controller

@@ -6,6 +6,10 @@
 # The plugin returns the targets of a whole DNSEndpoint for each name in it.
 # Names with different targets need separate DNSEndpoints.
 #
+# The plugin answers with the addresses of all gateways of a route. It uses only
+# the gateways with an address on the LAN (class envoy), not those of the class
+# envoy-cluster.
+#
 # To hide a resource, for example a public name with a different address on the
 # LAN, set the label k8s-gateway.dns/ignore: "true" on it.
 # yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
@@ -61,6 +65,7 @@ spec:
             parameters: rphilipsen.nl
             configBlock: |-
               resources HTTPRoute TLSRoute GRPCRoute Service DNSEndpoint
+              gatewayClasses envoy
               ttl 60
           - name: prometheus
             parameters: 0.0.0.0:9153

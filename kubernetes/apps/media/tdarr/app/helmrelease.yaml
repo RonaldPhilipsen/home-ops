@@ -113,8 +113,8 @@ spec:
       app:
         hostnames: ["{{ .Release.Name }}.rphilipsen.nl"]
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
             sectionName: https
         rules:
           # Plain HTTP: Tdarr has no TLS of its own

@@ -456,37 +456,13 @@ spec:
       route:
         enabled: true
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
+            sectionName: https
         hostnames: ["vmalert.rphilipsen.nl"]
         # Forward auth at the gateway: the route asks Authelia before it
         # forwards a request (the same filter as default/restfox). Only the
         # group lldap_admin gets in: see security/authelia configuration.yaml.
-        filters: &forward-auth
-          - type: ExternalAuth
-            externalAuth:
-              protocol: HTTP
-              backendRef:
-                name: authelia
-                namespace: security
-                port: 9091
-              http:
-                path: /api/authz/ext-authz/
-                allowedHeaders:
-                  - accept
-                  - cookie
-                  - proxy-authorization
-                  - x-forwarded-for
-                  - x-forwarded-host
-                  - x-forwarded-proto
-                # Without this list, the gateway copies all headers of the Authelia
-                # response into the request, and its Content-Type replaces the
-                # one of the client.
-                allowedResponseHeaders:
-                  - remote-user
-                  - remote-groups
-                  - remote-email
-                  - remote-name
 
     grafana:
       enabled: false
@@ -558,10 +534,10 @@ spec:
       route:
         enabled: true
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
+            sectionName: https
         hostnames: ["vmsingle.rphilipsen.nl"]
-        filters: *forward-auth
 
     vlsingle:
       enabled: true
@@ -645,10 +621,10 @@ spec:
       route:
         enabled: true
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
+            sectionName: https
         hostnames: ["vlogs.rphilipsen.nl"]
-        filters: *forward-auth
         extraRules:
           - filters:
               - type: RequestRedirect
@@ -738,10 +714,10 @@ spec:
       route:
         enabled: true
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
+            sectionName: https
         hostnames: ["vtraces.rphilipsen.nl"]
-        filters: *forward-auth
 
     internal:
       vmauth:
@@ -817,10 +793,10 @@ spec:
       route:
         enabled: true
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
+            sectionName: https
         hostnames: ["vmagent.rphilipsen.nl"]
-        filters: *forward-auth
 
     defaultDatasources:
       grafanaOperator:

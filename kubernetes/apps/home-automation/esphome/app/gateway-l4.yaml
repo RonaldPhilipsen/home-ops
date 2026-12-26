@@ -9,8 +9,8 @@ metadata:
     external-dns.kubernetes.io/hostname: esphome-build.rphilipsen.nl
 spec:
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: esphome-peer-link-pairing
   rules:
     - backendRefs:

@@ -4,8 +4,6 @@ kind: TCPRoute
 metadata:
   name: minecraft
   namespace: games
-  labels:
-    expose: public
   # No external-dns instance reads this route. The LAN A record to the gateway
   # is in network/external-dns-omada/app/dnsendpoint-l4.yaml. The public
   # record is a CNAME to home.rphilipsen.nl (the WAN address, port-forwarded
@@ -15,8 +13,8 @@ metadata:
     external-dns.kubernetes.io/hostname: mc.rphilipsen.nl
 spec:
   parentRefs:
-    - name: external
-      namespace: kube-system
+    - name: envoy-external
+      namespace: envoy-gateway
       sectionName: minecraft
   rules:
     - backendRefs:
@@ -28,14 +26,12 @@ kind: UDPRoute
 metadata:
   name: minecraft-bedrock
   namespace: games
-  labels:
-    expose: public
   annotations:
     external-dns.kubernetes.io/controller: none
 spec:
   parentRefs:
-    - name: external
-      namespace: kube-system
+    - name: envoy-external
+      namespace: envoy-gateway
       sectionName: minecraft-bedrock
   rules:
     - backendRefs:
@@ -52,8 +48,8 @@ metadata:
     external-dns.kubernetes.io/hostname: mc-rcon.rphilipsen.nl
 spec:
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: minecraft-rcon
   rules:
     - backendRefs:
@@ -70,8 +66,8 @@ metadata:
     external-dns.kubernetes.io/hostname: mc-metrics.rphilipsen.nl
 spec:
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: minecraft-metrics
   rules:
     - backendRefs:

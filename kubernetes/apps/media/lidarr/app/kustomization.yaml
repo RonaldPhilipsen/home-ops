@@ -10,3 +10,4 @@ resources:
   - ./spiffeid.yaml
   - ./netpol.yaml
   - ../../media-nfs.yaml
+  - ./securitypolicy.yaml

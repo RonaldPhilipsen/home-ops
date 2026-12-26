@@ -13,6 +13,10 @@ spec:
         - ingress
     - fromEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
+    - fromEndpoints:
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: default
     - fromEndpoints:
         - matchLabels:

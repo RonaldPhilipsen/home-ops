@@ -83,6 +83,15 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+    # The Envoy gateway tunnel. The rules below are for the Cilium gateway.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: tunnel
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
+              protocol: TCP
     - toEntities:
         - ingress
     - toEndpoints:

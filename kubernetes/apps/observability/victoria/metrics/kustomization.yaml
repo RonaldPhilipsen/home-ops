@@ -13,4 +13,5 @@ resources:
   - ./httproute.yaml
   - ./vmbackup.yaml
   - ./tls.yaml
+  - ./securitypolicy.yaml
 

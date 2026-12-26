@@ -14,4 +14,5 @@ resources:
   - ./prometheusrule.yaml
   - ./public.yaml
   - ./redirect.yaml
+  - ./service-tunnel.yaml
   - ./tunnel.yaml

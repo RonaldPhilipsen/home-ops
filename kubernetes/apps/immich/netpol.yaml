@@ -13,6 +13,10 @@ spec:
         - ingress
     - fromEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
+    - fromEndpoints:
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: database
     - fromEndpoints:
         - matchLabels:
@@ -55,6 +59,14 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
+              protocol: TCP
     - toFQDNs:
         - matchName: auth.rphilipsen.nl
       toPorts:
@@ -83,6 +95,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    # Garage, through s3.rphilipsen.nl
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
               protocol: TCP
     - toEndpoints: # Garage in the cluster (direct or through the internal gateway)
         - matchLabels:

@@ -9,8 +9,8 @@ metadata:
     external-dns.kubernetes.io/hostname: syslog.rphilipsen.nl
 spec:
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: syslog
   rules:
     - backendRefs:

@@ -8,8 +8,8 @@ spec:
   hostnames:
     - toolhive.rphilipsen.nl
   parentRefs:
-    - name: internal
-      namespace: kube-system
+    - name: envoy-internal
+      namespace: envoy-gateway
       sectionName: https
   rules:
     # Only the paths that an MCP client needs: MCP itself, which requires a

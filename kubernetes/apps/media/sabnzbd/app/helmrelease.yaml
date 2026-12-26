@@ -133,8 +133,8 @@ spec:
       app:
         hostnames: ["sab.rphilipsen.nl", "sabnzbd.rphilipsen.nl"]
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
             sectionName: https
         rules:
           # SABnzbd has no login of its own, so the gateway asks Authelia before
@@ -143,30 +143,8 @@ spec:
           # security/authelia/app/config/configuration.yaml. The gateway fails
           # closed when Authelia does not answer. The Arr apps use the service
           # address, so this does not affect them.
-          - filters:
-              - type: ExternalAuth
-                externalAuth:
-                  protocol: HTTP
-                  backendRef:
-                    name: authelia
-                    namespace: security
-                    port: 9091
-                  http:
-                    path: /api/authz/ext-authz/
-                    allowedHeaders:
-                      - accept
-                      - cookie
-                      - proxy-authorization
-                      - x-forwarded-for
-                      - x-forwarded-host
-                      - x-forwarded-proto
-                    allowedResponseHeaders:
-                      - remote-user
-                      - remote-groups
-                      - remote-email
-                      - remote-name
-            # HTTPS backend; BackendTLSPolicy sabnzbd (tls.yaml) verifies it
-            backendRefs:
+          # HTTPS backend; BackendTLSPolicy sabnzbd (tls.yaml) verifies it
+          - backendRefs:
               - name: *app
                 port: *tlsport
     persistence:

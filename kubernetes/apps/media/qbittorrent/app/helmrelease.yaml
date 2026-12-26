@@ -77,6 +77,8 @@ spec:
                 grep -q '^\[WebUI\]' "$f" || printf '\n[WebUI]\n' >> "$f"
                 sed -i -E '/^(HTTPS\\|AuthSubnetWhitelist|CSRFProtection=|LocalHostAuth=)/d' "$f"
                 sed -i '/^\[WebUI\]$/a HTTPS\\Enabled=true\nHTTPS\\CertificatePath=/tls/tls.crt\nHTTPS\\KeyPath=/tls/tls.key\nAuthSubnetWhitelistEnabled=true\nAuthSubnetWhitelist=10.42.0.0/16\nLocalHostAuth=true\nCSRFProtection=true' "$f"
+                # Incoming peers all have the address of a gateway proxy
+                sed -i -E '/^Session\\MultiConnectionsPerIp=/d; /^\[BitTorrent\]$/a Session\\MultiConnectionsPerIp=true' "$f"
                 sed -n '/^\[WebUI\]/,/^\[/p' "$f" | grep -E '^(\[WebUI\]|HTTPS|AuthSubnet|LocalHostAuth|CSRF)'
             securityContext:
               allowPrivilegeEscalation: false
@@ -108,8 +110,8 @@ spec:
       app:
         hostnames: ["qb.rphilipsen.nl"]
         parentRefs:
-          - name: internal
-            namespace: kube-system
+          - name: envoy-internal
+            namespace: envoy-gateway
             sectionName: https
         rules:
           # The Web UI can run programs in the pod, so the gateway asks
@@ -117,30 +119,8 @@ spec:
           # allows only the group lldap_admin: see the qb rule in
           # security/authelia/app/config/configuration.yaml. The gateway
           # fails closed when Authelia does not answer.
-          - filters:
-              - type: ExternalAuth
-                externalAuth:
-                  protocol: HTTP
-                  backendRef:
-                    name: authelia
-                    namespace: security
-                    port: 9091
-                  http:
-                    path: /api/authz/ext-authz/
-                    allowedHeaders:
-                      - accept
-                      - cookie
-                      - proxy-authorization
-                      - x-forwarded-for
-                      - x-forwarded-host
-                      - x-forwarded-proto
-                    allowedResponseHeaders:
-                      - remote-user
-                      - remote-groups
-                      - remote-email
-                      - remote-name
-            # HTTPS backend; BackendTLSPolicy qbittorrent (tls.yaml) verifies it
-            backendRefs:
+          # HTTPS backend; BackendTLSPolicy qbittorrent (tls.yaml) verifies it
+          - backendRefs:
               - name: *app
                 port: *port
 

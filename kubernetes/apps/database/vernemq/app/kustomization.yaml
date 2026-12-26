@@ -12,3 +12,4 @@ resources:
   - ./netpol.yaml
   - ./certificate.yaml
   - ./tls.yaml
+  - ./securitypolicy.yaml

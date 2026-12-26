@@ -33,12 +33,15 @@ spec:
             patch: |
               - op: add
                 path: /spec/rules/0/filters
-                value:
+                value: &forwardedProto
                   - type: RequestHeaderModifier
                     requestHeaderModifier:
                       set:
                         - name: X-Forwarded-Proto
                           value: https
+              - op: add
+                path: /spec/rules/1/filters
+                value: *forwardedProto
           # app-template's schema allows neither pod.volumes nor container
           # volumeMounts, so the db-bridge volumes and their mounts are added
           # here (strategic merge: containers and volumes merge by name).
@@ -210,10 +213,26 @@ spec:
           expose: public
         hostnames: ["auth.rphilipsen.nl"]
         parentRefs:
-          - name: external
-            namespace: kube-system
+          - name: envoy-external
+            namespace: envoy-gateway
+            sectionName: https
+          - name: tunnel
+            namespace: envoy-gateway
+            sectionName: https
+          - name: public
+            namespace: envoy-gateway
             sectionName: https
         rules:
+          # The name connects the rate limit in ratelimit.yaml to this rule
+          - name: login
+            matches:
+              - path:
+                  type: Exact
+                  value: /api/firstfactor
+                method: POST
+            backendRefs:
+              - name: authelia
+                port: 9091
           - backendRefs:
               - name: authelia
                 port: 9091

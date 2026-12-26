@@ -6,10 +6,13 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: public
+  annotations:
+    # Without a target, external-dns publishes the cluster address of this gateway
+    external-dns.kubernetes.io/target: external.rphilipsen.nl
   labels:
     gateway: public
 spec:
-  gatewayClassName: envoy
+  gatewayClassName: envoy-cluster
   infrastructure:
     parametersRef:
       group: gateway.envoyproxy.io

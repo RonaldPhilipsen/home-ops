@@ -46,6 +46,15 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # The scan jobs download the images from Zot, through image-cache.rphilipsen.nl
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
+              protocol: TCP
     # The scan jobs download the images from Zot in the cluster, through the
     # internal gateway. Cilium checks gateway traffic with this rule.
     - toEndpoints:

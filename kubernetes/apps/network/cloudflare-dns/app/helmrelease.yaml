@@ -46,7 +46,7 @@ spec:
     extraArgs:
       - --cloudflare-dns-records-per-page=1000
       - --cloudflare-proxied
-      - --gateway-name=external
+      - --gateway-name=tunnel
     triggerLoopOnEvent: true
     # The routes move to another gateway. With sync, external-dns deletes the
     # public records in the moment that a route has no accepted gateway, and

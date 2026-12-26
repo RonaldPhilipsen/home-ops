@@ -33,6 +33,7 @@ spec:
               operator: NotIn
               values:
                 - media
+                - envoy-gateway # its own policy admits only the desktop
         # The other pods of this namespace
         - matchExpressions:
             - key: k8s:io.kubernetes.pod.namespace
@@ -69,6 +70,14 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
               protocol: TCP
     - toFQDNs:
         - matchName: auth.rphilipsen.nl

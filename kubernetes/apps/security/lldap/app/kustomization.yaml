@@ -9,3 +9,4 @@ resources:
   - ./spiffeid.yaml
   - ./netpol.yaml
   - ./tls.yaml
+  - ./securitypolicy.yaml

@@ -12,7 +12,7 @@ metadata:
   labels:
     gateway: tunnel
 spec:
-  gatewayClassName: envoy
+  gatewayClassName: envoy-cluster
   infrastructure:
     parametersRef:
       group: gateway.envoyproxy.io

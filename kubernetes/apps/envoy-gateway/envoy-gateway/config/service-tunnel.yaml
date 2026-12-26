@@ -1,0 +1,16 @@
+---
+# cloudflared connects here. The Service that Envoy Gateway creates has a hash
+# in its name.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tunnel
+spec:
+  selector:
+    app.kubernetes.io/component: proxy
+    app.kubernetes.io/managed-by: envoy-gateway
+    gateway.envoyproxy.io/owning-gateway-name: tunnel
+  ports:
+    - name: https
+      port: 443
+      targetPort: 10443

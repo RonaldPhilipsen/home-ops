@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
 # L4 (TCP/UDP) gateway route records for the LAN. A records pointing at the
-# Cilium Gateway IPs (172.16.21.30 external, 172.16.21.31 internal); the omada instance's `crd`
+# gateway IPs (172.16.21.30 envoy-external, 172.16.21.31 envoy-internal); the omada instance's `crd`
 # source publishes them to the Omada DNS server. The TCP/UDP routes themselves
 # are opted out of external-dns (controller: none) because a gateway `target`
 # annotation would turn these into CNAMEs to the Cloudflare Tunnel, which is
@@ -42,5 +42,28 @@ spec:
       recordType: A
       targets: ["172.16.21.31"]
     - dnsName: "syslog.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.21.31"]
+---
+# The routes are CNAMEs to these two names. The records do not come from the
+# Services of the gateways, so they stay when an address moves to another
+# gateway. k8s-gateway needs one DNSEndpoint for each target.
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: gateway-external
+spec:
+  endpoints:
+    - dnsName: "external.rphilipsen.nl"
+      recordType: A
+      targets: ["172.16.21.30"]
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: gateway-internal
+spec:
+  endpoints:
+    - dnsName: "internal.rphilipsen.nl"
       recordType: A
       targets: ["172.16.21.31"]

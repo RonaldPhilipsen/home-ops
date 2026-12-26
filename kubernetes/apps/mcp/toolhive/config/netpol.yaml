@@ -23,6 +23,14 @@ spec:
         - ports:
             - port: "4483"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "4483"
+              protocol: TCP
     # The vMCP fetches its own JWKS from toolhive.rphilipsen.nl. Cilium
     # checks gateway traffic with the original identities on both sides, so
     # the vMCP must be allowed to reach itself.
@@ -58,6 +66,15 @@ spec:
       toPorts:
         - ports:
             - port: "9090"
+              protocol: TCP
+    # Itself, through toolhive.rphilipsen.nl
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
               protocol: TCP
     # Itself, through the internal gateway (see the ingress rule above)
     - toEndpoints:
@@ -103,6 +120,15 @@ spec:
       toPorts:
         - ports:
             - port: "4318"
+              protocol: TCP
+    # Authelia, through auth.rphilipsen.nl
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
               protocol: TCP
     # Its OAuth server calls Authelia (discovery, token, JWKS, userinfo)
     # through auth.rphilipsen.nl, whose LB IP resolves in-cluster to the
