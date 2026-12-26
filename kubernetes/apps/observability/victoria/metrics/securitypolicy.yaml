@@ -7,10 +7,6 @@ apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
   name: victoria-metrics
-  annotations:
-    # Without this, a revert of the move to Envoy Gateway deletes the login check
-    # before Helm changes the route. Remove it when the move is final.
-    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   targetRefs:
     - group: gateway.networking.k8s.io

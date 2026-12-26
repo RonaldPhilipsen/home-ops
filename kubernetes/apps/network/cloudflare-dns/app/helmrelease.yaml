@@ -48,11 +48,7 @@ spec:
       - --cloudflare-proxied
       - --gateway-name=tunnel
     triggerLoopOnEvent: true
-    # The routes move to another gateway. With sync, external-dns deletes the
-    # public records in the moment that a route has no accepted gateway, and
-    # resolvers remember a missing name for 30 minutes. Set it back to sync
-    # after the move.
-    policy: upsert-only
+    policy: sync
     sources:
       - "gateway-httproute"
       - "gateway-grpcroute"
