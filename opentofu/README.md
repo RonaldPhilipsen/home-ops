@@ -263,8 +263,8 @@ The runner logs in to OVH as a service account. Do this once, before you merge t
 1. Keep the zone at Cloudflare. If the transfer form asks for name servers, enter the two in `domains.tf`.
 2. Transfer the domain in the OVH control panel, and wait until the transfer is complete.
 3. Add the domain to the resources of the IAM policy.
-4. Make sure that `ds_records` in `domains.tf` agrees with the DNSSEC page of the zone at Cloudflare.
-5. Set `at_ovh` to `true` for the domain, and run a plan on your workstation:
+4. Add the domain to `domains.tf`. If the zone has DNSSEC, copy the key from the DNSSEC page of the zone at Cloudflare to `ds_records`. The transfer can remove the DS record, and OpenTofu then restores it.
+5. Run a plan on your workstation:
 
     ```sh
     ./workstation.sh ovh init

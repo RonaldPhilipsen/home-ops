@@ -12,14 +12,13 @@ provider "ovh" {
 }
 
 locals {
-  active = { for name, domain in local.domains : name => domain if domain.at_ovh }
-  signed = { for name, domain in local.active : name => domain if length(domain.ds_records) > 0 }
+  signed = { for name, domain in local.domains : name => domain if length(domain.ds_records) > 0 }
 }
 
 # A transferred domain already has name servers, so each run adopts them. This
 # also restores a lost state.
 import {
-  for_each = local.active
+  for_each = local.domains
   to       = ovh_domain_name_servers.this[each.key]
   id       = each.key
 }
@@ -31,7 +30,7 @@ import {
 }
 
 resource "ovh_domain_name_servers" "this" {
-  for_each = local.active
+  for_each = local.domains
   domain   = each.key
 
   dynamic "servers" {
