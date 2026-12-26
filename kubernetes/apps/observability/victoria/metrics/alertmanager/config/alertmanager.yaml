@@ -9,10 +9,21 @@ route:
       matchers:
         - alertname = "InfoInhibitor"
     # Fires for about an hour for each new vulnerability (trivy-operator), so a
-    # resolved message tells nothing
+    # resolved message tells nothing. At most one email in 6 hours.
     - receiver: email-no-resolved
       matchers:
         - alertname = "TrivyNewVulnerability"
+      group_by: ["alertname"]
+      group_interval: 6h
+    # Flux sends one event for each object and each retry. One outage gives
+    # events for many objects, so put them all in one email in each hour.
+    - receiver: email-no-resolved
+      matchers:
+        - alertname =~ "Flux.+"
+        - alertname !~ "FluxInstance(Absent|NotReady)"
+      group_by: ["severity"]
+      group_wait: 2m
+      group_interval: 1h
     - receiver: "null"
       matchers:
         - alertname = "Watchdog"
