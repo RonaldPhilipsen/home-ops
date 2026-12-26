@@ -148,8 +148,8 @@ spec:
                     key: FORGEJO_OAUTH_CLIENT_SECRET
               # The GitHub theme, only the style sheets. The templates of the same
               # release fit one Forgejo version and can break the next one.
-              THEME_URL: https://github.com/whereareiam/forgejo-github-theme/releases/download/2.0.1/theme-github-base.tar.gz
-              THEME_SHA256: 993465346534d6fae898442fa1288296f7d429a6eb5397a6d910782eb19d5c20
+              THEME_URL: https://github.com/whereareiam/forgejo-github-theme/releases/download/2.0.2/theme-github-base.tar.gz
+              THEME_SHA256: 5f64f3652013a9939419fa7908ccb4526fa17bc822e2a88c527ea67b89887896
             resources:
               requests: &requests
                 cpu: 100m
