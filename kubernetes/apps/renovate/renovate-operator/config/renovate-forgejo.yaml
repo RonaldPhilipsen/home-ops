@@ -80,6 +80,12 @@ spec:
             ],
             "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
             "automerge": true
+          },
+          {
+            "description": ["Forgejo does not support the artifact actions from version 4"],
+            "matchFileNames": [".forgejo/workflows/**"],
+            "matchPackageNames": ["actions/upload-artifact", "actions/download-artifact"],
+            "allowedVersions": "<4"
           }
         ]
     - name: RENOVATE_DEPENDENCY_DASHBOARD
