@@ -108,10 +108,11 @@ spec:
         - ports:
             - port: "8443"
               protocol: TCP
-    # Zot in the cluster, through registry-push.rphilipsen.nl on the internal gateway.
-    # Cilium checks gateway traffic with this rule, after the gateway changes the path.
-    # The paths keep pull request code out of the image cache, because the gateway adds
-    # the login there.
+    # Zot in the cluster, through its own address (registry-cluster.rphilipsen.nl).
+    # Pull request code can reach it too. Without a login, Zot only lets it read the
+    # manifests, and it accepts a push only from the publish workflow on main. The
+    # image cache needs a login that only the gateway adds, and the jobs cannot reach
+    # the gateways for internal names.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: storage
@@ -120,10 +121,6 @@ spec:
         - ports:
             - port: "5000"
               protocol: TCP
-          rules:
-            http:
-              - path: /v2/
-              - path: /v2/home-ops/manifests/.*
     # The webhook of Flux. Port 9292 of notification-controller serves only webhooks.
     # Code from pull requests can reach it too, but Flux accepts only the identity
     # token of the publish workflow on main.

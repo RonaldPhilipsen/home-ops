@@ -46,7 +46,9 @@ spec:
     # the noop registry, sync deletes every rphilipsen.nl record that is not in
     # the cluster, also one that somebody added by hand. Add a DNSEndpoint
     # instead.
-    policy: sync
+    # It is upsert-only while the routes move to another gateway, so no record
+    # disappears during the move. Set it back to sync after the move.
+    policy: upsert-only
     registry: noop
     # `crd` publishes the L4 gateway A-records (see
     # external-dns-omada/app/dnsendpoint-l4.yaml) to this (stable) LAN
