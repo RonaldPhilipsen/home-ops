@@ -104,11 +104,11 @@ spec:
                 # Each Trivy scan, Forgejo Actions task and Renovate run is a
                 # Job with a unique name, and so a new workload label. The
                 # agent never drops those series, until the response is too
-                # large to scrape. A Trivy scan pod is the destination of the
-                # requests, a task or Renovate pod is the source.
+                # large to scrape. Hubble counts the HTTP response, so the pod
+                # that sends the request is the destination of the flow.
                 excludeFilters:
-                  - destination_pod: ["trivy-system/scan-"]
-                  - source_pod:
+                  - destination_pod:
+                      - trivy-system/scan-
                       - forgejo-runner/forgejo-runner-task-
                       - forgejo-runner-docker/forgejo-runner-task-
                       - forgejo-runner-home-ops/forgejo-runner-task-
