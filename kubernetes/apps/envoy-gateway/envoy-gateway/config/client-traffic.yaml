@@ -1,0 +1,122 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/clienttrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: envoy-external
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+  clientIPDetection:
+    directSourceIP: {}
+  headers:
+    earlyRequestHeaders:
+      # A client can set these to any address
+      remove:
+        - X-Forwarded-For
+        - CF-Connecting-IP
+    lateResponseHeaders:
+      set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000; includeSubDomains
+  tls:
+    alpnProtocols: ["h2", "http/1.1"]
+  timeout:
+    http:
+      # An idle WebSocket stays open for an hour
+      streamIdleTimeout: 1h
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/clienttrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: envoy-internal
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-internal
+  clientIPDetection:
+    directSourceIP: {}
+  headers:
+    earlyRequestHeaders:
+      # A client can set these to any address
+      remove:
+        - X-Forwarded-For
+        - CF-Connecting-IP
+    lateResponseHeaders:
+      set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000; includeSubDomains
+  tls:
+    alpnProtocols: ["h2", "http/1.1"]
+  timeout:
+    http:
+      # An idle WebSocket stays open for an hour
+      streamIdleTimeout: 1h
+---
+# Cloudflare sets CF-Connecting-IP and overwrites a value from the visitor.
+# Only cloudflared reaches this gateway (netpol.yaml).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/clienttrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: tunnel
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: tunnel
+  clientIPDetection:
+    customHeader:
+      name: CF-Connecting-IP
+      failClosed: true
+  headers:
+    earlyRequestHeaders:
+      # Envoy does not add this header when it reads the address from a custom
+      # header. This also overwrites a value from the visitor.
+      set:
+        - name: X-Forwarded-For
+          value: "%REQ(CF-Connecting-IP)%"
+    lateResponseHeaders:
+      set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000; includeSubDomains
+  tls:
+    alpnProtocols: ["h2", "http/1.1"]
+  timeout:
+    http:
+      # An idle WebSocket stays open for an hour
+      streamIdleTimeout: 1h
+---
+# The header is required. If it were optional, a client in the cluster could
+# connect without it or send a false one.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/clienttrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: public
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: public
+  proxyProtocol: {}
+  headers:
+    earlyRequestHeaders:
+      # A client can set these to any address
+      remove:
+        - X-Forwarded-For
+        - CF-Connecting-IP
+    lateResponseHeaders:
+      set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000; includeSubDomains
+  tls:
+    alpnProtocols: ["h2", "http/1.1"]
+  timeout:
+    http:
+      # An idle WebSocket stays open for an hour
+      streamIdleTimeout: 1h

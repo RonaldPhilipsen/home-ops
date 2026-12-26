@@ -866,6 +866,93 @@ spec:
         - storageclasses
         - validatingwebhookconfigurations
         - volumeattachments
+      # The conditions of the Gateway API resources, for the alerts in
+      # envoy-gateway/envoy-gateway/config/prometheusrule.yaml
+      customResourceState:
+        enabled: true
+        config:
+          spec:
+            resources:
+              - groupVersionKind: {group: gateway.networking.k8s.io, version: v1, kind: Gateway}
+                metricNamePrefix: gateway_api
+                labelsFromPath: &object-name
+                  name: [metadata, name]
+                  namespace: [metadata, namespace]
+                metrics:
+                  - name: gateway_programmed
+                    help: The gateway is ready for traffic
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, conditions, "[type=Programmed]"]
+                        valueFrom: [status]
+              - groupVersionKind: {group: gateway.networking.k8s.io, version: v1, kind: HTTPRoute}
+                metricNamePrefix: gateway_api
+                labelsFromPath: *object-name
+                metrics: &route-metrics
+                  - name: route_accepted
+                    help: The gateway accepted the route
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, parents]
+                        labelsFromPath:
+                          gateway: [parentRef, name]
+                        valueFrom: [conditions, "[type=Accepted]", status]
+                  - name: route_resolved_refs
+                    help: All references of the route exist
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, parents]
+                        labelsFromPath:
+                          gateway: [parentRef, name]
+                        valueFrom: [conditions, "[type=ResolvedRefs]", status]
+              - groupVersionKind: {group: gateway.networking.k8s.io, version: v1, kind: GRPCRoute}
+                metricNamePrefix: gateway_api
+                labelsFromPath: *object-name
+                metrics: *route-metrics
+              - groupVersionKind: {group: gateway.networking.k8s.io, version: v1, kind: TCPRoute}
+                metricNamePrefix: gateway_api
+                labelsFromPath: *object-name
+                metrics: *route-metrics
+              - groupVersionKind: {group: gateway.networking.k8s.io, version: v1, kind: UDPRoute}
+                metricNamePrefix: gateway_api
+                labelsFromPath: *object-name
+                metrics: *route-metrics
+              - groupVersionKind: {group: gateway.envoyproxy.io, version: v1alpha1, kind: SecurityPolicy}
+                metricNamePrefix: gateway_api
+                labelsFromPath: *object-name
+                metrics: &policy-metrics
+                  - name: policy_accepted
+                    help: The policy is active on its target
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, ancestors]
+                        labelsFromPath:
+                          target: [ancestorRef, name]
+                        valueFrom: [conditions, "[type=Accepted]", status]
+              - groupVersionKind: {group: gateway.envoyproxy.io, version: v1alpha1, kind: ClientTrafficPolicy}
+                metricNamePrefix: gateway_api
+                labelsFromPath: *object-name
+                metrics: *policy-metrics
+              - groupVersionKind: {group: gateway.envoyproxy.io, version: v1alpha1, kind: BackendTrafficPolicy}
+                metricNamePrefix: gateway_api
+                labelsFromPath: *object-name
+                metrics: *policy-metrics
+      rbac:
+        extraRules:
+          - apiGroups: ["gateway.networking.k8s.io"]
+            resources: ["gateways", "httproutes", "grpcroutes", "tcproutes", "udproutes"]
+            verbs: ["list", "watch"]
+          - apiGroups: ["gateway.envoyproxy.io"]
+            resources: ["securitypolicies", "clienttrafficpolicies", "backendtrafficpolicies"]
+            verbs: ["list", "watch"]
+          # kube-state-metrics looks up which resources exist
+          - apiGroups: ["apiextensions.k8s.io"]
+            resources: ["customresourcedefinitions"]
+            verbs: ["list", "watch"]
 
     kubelet:
       enabled: true

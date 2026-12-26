@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: envoy-gateway-crds
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 15m
+      ref:
+        tag: 1.10.1
+        digest: sha256:92b534099e79f63c4ed7e444635acae7caf6396308d6d5fbefb183c8640d86c6
+      url: oci://docker.io/envoyproxy/gateway-crds-helm
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    crds:
+      # kube-system/gateway-api-crds owns the Gateway API CRDs
+      gatewayAPI:
+        enabled: false
+      envoyGateway:
+        enabled: true

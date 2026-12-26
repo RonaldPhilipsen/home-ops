@@ -1,0 +1,14 @@
+---
+# The Envoy Gateway controller, the gateways and their Envoy proxies. The
+# private keys of the public certificates are here too, so keep other
+# workloads out of this namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: _
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

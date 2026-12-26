@@ -1,0 +1,44 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: envoy-gateway
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 15m
+      ref:
+        tag: 1.10.1
+        digest: sha256:6f8228d0f6828ae86956ac0654d64d5687b6cfc61af41dc163f69e42f1599058
+      url: oci://docker.io/envoyproxy/gateway-helm
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    # The HelmRelease envoy-gateway-crds installs the CRDs
+    crds:
+      enabled: false
+    # Only zone-aware routing needs this webhook on the start of proxy pods
+    topologyInjector:
+      enabled: false
+    deployment:
+      # The proxies keep their last configuration while the controller is away
+      replicas: 1
+      envoyGateway:
+        image:
+          repository: docker.io/envoyproxy/gateway
+          # renovate: datasource=docker depName=docker.io/envoyproxy/gateway
+          tag: v1.10.1@sha256:2a44052a88f02ae07e693543b19f88a8b800e6487433b9ec63d3eefff05cf9fd
+        resources:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+          limits:
+            memory: 1Gi

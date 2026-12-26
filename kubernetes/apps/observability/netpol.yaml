@@ -192,6 +192,8 @@ spec:
               protocol: TCP
             - port: "10258" # descheduler
               protocol: TCP
+            - port: "19001" # Envoy Gateway and its proxies
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: trivy-system

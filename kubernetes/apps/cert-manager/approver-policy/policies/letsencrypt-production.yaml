@@ -23,6 +23,7 @@ spec:
             self in {
               'cert-manager': ['rphilipsen.nl', '*.rphilipsen.nl'],
               'kube-system': ['rphilipsen.nl', '*.rphilipsen.nl'],
+              'envoy-gateway': ['rphilipsen.nl', '*.rphilipsen.nl'],
               'database': ['mqtt.rphilipsen.nl'],
               'network': ['omada.rphilipsen.nl'],
               'storage': ['registry-cluster.rphilipsen.nl', 'manifests.rphilipsen.nl']
@@ -42,6 +43,7 @@ spec:
       matchNames:
         - cert-manager # rphilipsen-nl-production (wildcard)
         - kube-system # rphilipsen-nl-production (Cilium gateway wildcard)
+        - envoy-gateway # rphilipsen-nl-wildcard, rphilipsen-nl-apex
         - database # vernemq-tls
         - network # omada-controller
         - storage # zot-tls

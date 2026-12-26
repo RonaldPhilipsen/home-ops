@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Enforce the `expose: public` label on every route bound to the external gateway.
+"""Enforce the `expose: public` label on every route bound to a public gateway.
 
-The `external` gateway (kubernetes/apps/kube-system/cilium/gateway/external.yaml)
-exposes its https/minecraft listeners to the internet with `allowedRoutes.from: All`,
-so any route binding to it is publicly reachable. Binding to it must therefore be an
-explicit, labeled decision: every such route carries the label `expose: public`.
+The internet reaches these gateways:
+  - `external` (kubernetes/apps/kube-system/cilium/gateway/external.yaml)
+  - `tunnel` and `public` (kubernetes/apps/envoy-gateway/envoy-gateway/config)
+Binding to one of them must be an explicit, labeled decision: every such route carries
+the label `expose: public`. The gateway `envoy-external` serves the LAN only.
 
 This script fails when:
-  - a route binds to the external gateway without the `expose: public` label, or
-  - a route carries `expose: public` but does not bind to the external gateway (stale label).
+  - a route binds to a public gateway without the `expose: public` label, or
+  - a route carries `expose: public` but does not bind to a public gateway (stale label).
 
 Route definitions are checked in:
   - standalone Gateway API resources (HTTPRoute/TCPRoute/UDPRoute/GRPCRoute)
@@ -24,7 +25,7 @@ try:
 except ImportError:
     sys.exit("pyyaml is required: pip install pyyaml")
 
-EXTERNAL_GATEWAY = "external"
+PUBLIC_GATEWAYS = {"external", "tunnel", "public"}
 EXPOSE_LABEL = "expose"
 PUBLIC_VALUE = "public"
 ROOT = Path(__file__).resolve().parent.parent / "kubernetes"
@@ -68,8 +69,8 @@ def iter_route_definitions(doc):
             return
 
 
-def is_external(parent_refs):
-    return any(isinstance(ref, dict) and ref.get("name") == EXTERNAL_GATEWAY for ref in parent_refs)
+def is_bound_to_public(parent_refs):
+    return any(isinstance(ref, dict) and ref.get("name") in PUBLIC_GATEWAYS for ref in parent_refs)
 
 
 def is_public(labels):
@@ -93,13 +94,13 @@ def main():
             name = (doc.get("metadata") or {}).get("name", f"doc-{idx + 1}")
             for location, parent_refs, labels in iter_route_definitions(doc):
                 checked_routes += 1
-                external = is_external(parent_refs)
+                bound = is_bound_to_public(parent_refs)
                 public = is_public(labels)
                 where = f"{path.relative_to(ROOT.parent)}: {doc.get('kind')}/{name} ({location})"
-                if external and not public:
-                    violations.append(f"{where} binds to the '{EXTERNAL_GATEWAY}' gateway but lacks the '{EXPOSE_LABEL}: {PUBLIC_VALUE}' label")
-                elif not external and public:
-                    violations.append(f"{where} carries '{EXPOSE_LABEL}: {PUBLIC_VALUE}' but does not bind to the '{EXTERNAL_GATEWAY}' gateway (stale label)")
+                if bound and not public:
+                    violations.append(f"{where} binds to a public gateway but lacks the '{EXPOSE_LABEL}: {PUBLIC_VALUE}' label")
+                elif not bound and public:
+                    violations.append(f"{where} carries '{EXPOSE_LABEL}: {PUBLIC_VALUE}' but does not bind to a public gateway (stale label)")
 
     if violations:
         print(f"FAIL: {len(violations)} public-exposure label violation(s):", file=sys.stderr)

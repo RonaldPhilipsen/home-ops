@@ -1,0 +1,54 @@
+---
+# The metrics gateway_api_* come from the custom resource configuration of
+# kube-state-metrics (observability/victoria/metrics/helmrelease.yaml).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: envoy-gateway
+spec:
+  groups:
+    - name: envoy-gateway.rules
+      rules:
+        - alert: EnvoyGatewayUnavailable
+          expr: |-
+            kube_deployment_status_replicas_available{namespace="envoy-gateway"}
+              < kube_deployment_spec_replicas{namespace="envoy-gateway"}
+          for: 10m
+          annotations:
+            summary: >-
+              Deployment {{ $labels.deployment }} has only {{ $value }} available pods.
+          labels:
+            severity: critical
+
+        - alert: GatewayNotProgrammed
+          expr: |-
+            gateway_api_gateway_programmed == 0
+          for: 10m
+          annotations:
+            summary: >-
+              Gateway {{ $labels.namespace }}/{{ $labels.name }} is not programmed.
+          labels:
+            severity: critical
+
+        - alert: GatewayRouteNotAccepted
+          expr: |-
+            {__name__=~"gateway_api_route_(accepted|resolved_refs)"} == 0
+          for: 10m
+          annotations:
+            summary: >-
+              {{ $labels.customresource_kind }} {{ $labels.namespace }}/{{ $labels.name }}
+              has a problem on gateway {{ $labels.gateway }}.
+          labels:
+            severity: critical
+
+        - alert: EnvoyGatewayPolicyNotAccepted
+          expr: |-
+            gateway_api_policy_accepted == 0
+          for: 10m
+          annotations:
+            summary: >-
+              {{ $labels.customresource_kind }} {{ $labels.namespace }}/{{ $labels.name }}
+              is not active on {{ $labels.target }}.
+          labels:
+            severity: critical

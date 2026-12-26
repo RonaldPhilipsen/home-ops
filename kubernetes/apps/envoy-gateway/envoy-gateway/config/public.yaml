@@ -1,0 +1,68 @@
+---
+# The entry for a tunnel that forwards the TLS connection of the visitor and
+# puts a PROXY protocol header with the visitor address in front.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/gateway_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  labels:
+    gateway: public
+spec:
+  gatewayClassName: envoy
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: cluster
+  listeners:
+    - name: https
+      hostname: "*.rphilipsen.nl"
+      port: 443
+      protocol: HTTPS
+      # The internet reaches this listener.
+      # Allowed namespaces are listed explicitly so a new app namespace cannot publish hostnames by accident.
+      # Keep it to namespaces that publish a public route.
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
+          - kind: GRPCRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values:
+                  - default
+                  - forgejo
+                  - games
+                  - immich
+                  - jellyfin
+                  - observability
+                  - renovate
+                  - security
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: rphilipsen-nl-wildcard-tls
+    # Wildcard hostnames never match the apex, so the apex gets its own listener.
+    - name: https-apex
+      hostname: "rphilipsen.nl"
+      port: 443
+      protocol: HTTPS
+      # The apex hostname is served by routes in default only.
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: rphilipsen-nl-apex-tls

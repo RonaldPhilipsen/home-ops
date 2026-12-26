@@ -1,0 +1,26 @@
+---
+# Two certificates on purpose. When two listeners share a certificate, Envoy
+# Gateway turns HTTP/2 off for both, and gRPC needs HTTP/2.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: rphilipsen-nl-wildcard
+spec:
+  secretName: rphilipsen-nl-wildcard-tls
+  issuerRef:
+    name: letsencrypt-production
+    kind: ClusterIssuer
+  dnsNames: ["*.rphilipsen.nl"]
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: rphilipsen-nl-apex
+spec:
+  secretName: rphilipsen-nl-apex-tls
+  issuerRef:
+    name: letsencrypt-production
+    kind: ClusterIssuer
+  dnsNames: ["rphilipsen.nl"]

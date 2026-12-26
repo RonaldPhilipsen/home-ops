@@ -1,0 +1,165 @@
+---
+# The services that only the LAN uses
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/gateway_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: envoy-internal
+  annotations:
+    external-dns.kubernetes.io/target: &hostname envoy-internal.rphilipsen.nl
+  labels:
+    gateway: envoy-internal
+spec:
+  gatewayClassName: envoy
+  infrastructure:
+    annotations:
+      external-dns.kubernetes.io/hostname: *hostname
+      lbipam.cilium.io/ips: "172.16.21.33"
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: lan
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      hostname: "*.rphilipsen.nl"
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https
+      hostname: "*.rphilipsen.nl"
+      port: 443
+      protocol: HTTPS
+      # Allowed namespaces are listed explicitly so a new app namespace cannot publish hostnames by accident.
+      # Add the namespace of a new HTTPRoute here.
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values:
+                  - ai
+                  - database
+                  - flux-system
+                  - home-automation
+                  - kube-system
+                  - mcp
+                  - media
+                  - observability
+                  - renovate
+                  - security
+                  - storage
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: rphilipsen-nl-wildcard-tls
+    - name: minecraft-rcon
+      protocol: TCP
+      port: 25575
+      # Only games may attach to this listener: RCON admin port
+      # To hand it to another namespace, change the selector deliberately.
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: games
+    - name: minecraft-metrics
+      protocol: TCP
+      port: 25585
+      # Only games may attach to this listener: metrics port
+      # To hand it to another namespace, change the selector deliberately.
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: games
+    - name: vernemq
+      protocol: TCP
+      port: 1883
+      # Only database may attach to this listener: MQTT broker
+      # To hand it to another namespace, change the selector deliberately.
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: database
+    - name: vernemq-tls
+      protocol: TCP
+      port: 8883
+      # Only database may attach to this listener: MQTT broker (TLS)
+      # To hand it to another namespace, change the selector deliberately.
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: database
+    - name: esphome-peer-link-pairing
+      protocol: TCP
+      port: 6055
+      # Only home-automation may attach to this listener: ESPHome remote build pairing
+      # To hand it to another namespace, change the selector deliberately.
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: home-automation
+    - name: qbittorrent
+      protocol: TCP
+      port: 50413
+      # Only media may attach to this listener: BitTorrent peer port
+      # To hand it to another namespace, change the selector deliberately.
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+    - name: tdarr-node
+      protocol: TCP
+      port: 8266
+      # Only media may attach to this listener: Tdarr node connection
+      # To hand it to another namespace, change the selector deliberately.
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+    - name: syslog
+      protocol: UDP
+      port: 5514
+      # Only observability may attach to this listener: syslog ingest
+      # To hand it to another namespace, change the selector deliberately.
+      allowedRoutes:
+        kinds:
+          - kind: UDPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
