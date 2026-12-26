@@ -53,9 +53,35 @@ spec:
         {
           "$schema": "https://docs.renovatebot.com/renovate-schema.json",
           "extends": [
-            'config:recommended'
+            'config:best-practices'
           ]
         }
+    # The rules for every repository. The configuration in a repository comes
+    # after them and can override them.
+    - name: RENOVATE_GLOBAL_EXTENDS
+      value: '["config:best-practices", ":semanticCommits"]'
+    # Each datasource has its own form of the names: images and charts, actions
+    # and releases on GitHub, Go modules, and the same on Forgejo. Renovate merges
+    # only after the checks of the pull request pass. A major update waits for a
+    # person.
+    - name: RENOVATE_PACKAGE_RULES
+      value: |
+        [
+          {
+            "description": ["Auto-merge non-major updates from my own packages"],
+            "matchPackageNames": [
+              "ghcr.io/ronaldphilipsen/**",
+              "ronaldphilipsen/**",
+              "github.com/ronaldphilipsen/**",
+              "https://github.com/ronaldphilipsen/**",
+              "git.rphilipsen.nl/ronald245/**",
+              "https://git.rphilipsen.nl/ronald245/**",
+              "ronald245/**"
+            ],
+            "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+            "automerge": true
+          }
+        ]
     - name: RENOVATE_DEPENDENCY_DASHBOARD
       value: "true"
     # The commands that a repository can run after an update (postUpgradeTasks).
