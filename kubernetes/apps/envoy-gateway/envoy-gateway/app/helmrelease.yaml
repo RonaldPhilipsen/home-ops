@@ -22,7 +22,7 @@ spec:
     remediation:
       retries: 3
   values:
-    # The HelmRelease envoy-gateway-crds installs the CRDs
+    # The Kustomization envoy-gateway-crds installs the CRDs
     crds:
       enabled: false
     # Only zone-aware routing needs this webhook on the start of proxy pods

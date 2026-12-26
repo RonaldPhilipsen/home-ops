@@ -1,0 +1,18 @@
+---
+# The definitions (CRDs) of Envoy Gateway, as plain files from the chart of the
+# controller. The separate CRD chart does not work with Helm: its release is
+# larger than a Kubernetes Secret can be (1 MiB).
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/ocirepository-source-v1.json
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: envoy-gateway-crds
+spec:
+  interval: 15m
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: extract
+  ref:
+    tag: 1.10.1
+    digest: sha256:6f8228d0f6828ae86956ac0654d64d5687b6cfc61af41dc163f69e42f1599058
+  url: oci://docker.io/envoyproxy/gateway-helm

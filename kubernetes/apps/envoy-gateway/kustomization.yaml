@@ -9,4 +9,5 @@ components:
 resources:
   - ./namespace.yaml
   - ./netpol.yaml
+  - ./envoy-gateway/ocirepository.yaml
   - ./envoy-gateway/ks.yaml

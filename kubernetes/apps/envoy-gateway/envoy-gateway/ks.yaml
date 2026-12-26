@@ -4,7 +4,7 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app envoy-gateway-crds
-  namespace: &namespace envoy-gateway
+  namespace: envoy-gateway
 spec:
   commonMetadata:
     labels:
@@ -13,14 +13,14 @@ spec:
     - name: gateway-api-crds
       namespace: kube-system
   interval: 1h
-  path: ./kubernetes/apps/envoy-gateway/envoy-gateway/crds
+  # The Gateway API definitions in the folder above this one are not applied.
+  # kube-system/gateway-api-crds owns them.
+  path: ./gateway-helm/charts/crds/crds/generated
   prune: true
   retryInterval: 2m
   sourceRef:
     kind: OCIRepository
-    name: flux-system
-    namespace: flux-system
-  targetNamespace: *namespace
+    name: envoy-gateway-crds
   timeout: 5m
   wait: true
 ---
