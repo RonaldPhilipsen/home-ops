@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Run OpenTofu in "services", "pihole" or "lldap" with the secrets from 1Password.
-# Usage: workstation.sh <services|pihole|lldap> <arguments of tofu>...
+# Run OpenTofu in "services", "pihole", "lldap" or "ovh" with the secrets from 1Password.
+# Usage: workstation.sh <services|pihole|lldap|ovh> <arguments of tofu>...
 set -Eeuo pipefail
 
-directory="${1:?services, pihole or lldap}"
+directory="${1:?services, pihole, lldap or ovh}"
 shift
 cd "$(dirname "$(readlink -f "${0}")")/${directory}"
 
@@ -36,6 +36,11 @@ case "${directory}" in
         # Needs a port-forward to LLDAP, see "LLDAP groups" in README.md
         TF_VAR_lldap_http_url=${TF_VAR_lldap_http_url:-http://127.0.0.1:17170}
         export LLDAP_PASSWORD TF_VAR_lldap_http_url
+        ;;
+    ovh)
+        OVH_CLIENT_ID=$(admin_read ovh/OVH_CLIENT_ID)
+        OVH_CLIENT_SECRET=$(admin_read ovh/OVH_CLIENT_SECRET)
+        export OVH_CLIENT_ID OVH_CLIENT_SECRET
         ;;
     *)
         echo "unknown directory: ${directory}" >&2

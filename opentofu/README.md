@@ -1,6 +1,6 @@
 # OpenTofu
 
-This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, and for the groups in LLDAP. Each subdirectory is a separate configuration with its own state:
+This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for the groups in LLDAP, and for the domains at OVH. Each subdirectory is a separate configuration with its own state:
 
 | Directory | Content | Access |
 | --- | --- | --- |
@@ -8,21 +8,23 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, and fo
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
+| `ovh` | The name servers and DS records of the domains at OVH | The OVH API, as a service account |
 
 ## Runs in the cluster
 
-tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/tofu-system/tofu-controller`. It reads `services`, `pihole` and `lldap` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password.
+tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/tofu-system/tofu-controller`. It reads `services`, `pihole`, `lldap` and `ovh` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password.
 
-After a merge to `main`, the controller makes a plan and applies it without approval. If a run fails, the Flux Kustomization `tofu-nas` or `tofu-lldap` fails and sends an alert. To see the state and the last plan, run these commands:
+After a merge to `main`, the controller makes a plan and applies it without approval. If a run fails, the Flux Kustomization `tofu-nas`, `tofu-lldap` or `tofu-ovh` fails and sends an alert. To see the state and the last plan, run these commands:
 
 ```sh
 kubectl -n tofu-system get terraforms
 kubectl -n tofu-system get configmap tfplan-default-services -o jsonpath='{.data.tfplan}'
 kubectl -n tofu-system get configmap tfplan-default-pihole -o jsonpath='{.data.tfplan}'
 kubectl -n tofu-system get configmap tfplan-default-lldap -o jsonpath='{.data.tfplan}'
+kubectl -n tofu-system get configmap tfplan-default-ovh -o jsonpath='{.data.tfplan}'
 ```
 
-The controller and its runners run in the namespace `tofu-system`. The state is in the secrets `tfstate-default-services`, `tfstate-default-pihole` and `tfstate-default-lldap` there. The runners can read every secret in `tofu-system`, so keep other secrets out of it.
+The controller and its runners run in the namespace `tofu-system`. The state is in the secrets `tfstate-default-services`, `tfstate-default-pihole`, `tfstate-default-lldap` and `tfstate-default-ovh` there. The runners can read every secret in `tofu-system`, so keep other secrets out of it.
 
 The controller has its own state in the cluster. Use your workstation for `services` only for a repair or when the cluster is down. Use it for `pihole` only when the cluster is down. The state on your workstation does not know the changes from the cluster.
 
@@ -234,6 +236,45 @@ cd opentofu
 
 The script uses `http://127.0.0.1:17170`. For another address, set `TF_VAR_lldap_http_url`.
 
+## Domains at OVH
+
+`ovh/domains.tf` lists the domains. OVH holds the registration, and Cloudflare serves the DNS records. OpenTofu manages only the link between them: the name servers and the DS records. A DS record is the fingerprint of the DNSSEC key in the parent zone. You manage the transfer, the renewal and the contacts in the OVH control panel.
+
+Each run adopts the values that exist at OVH. If the state is lost, the next run restores it, so the state has no backup.
+
+### Create the credentials
+
+The runner logs in to OVH as a service account. Do this once, before you merge the configuration:
+
+1. Create a service account with the OAuth2 flow `CLIENT_CREDENTIALS`, see the [OVH guide](https://help.ovhcloud.com/csm/en-manage-service-account?id=kb_article_view&sysparm_article=KB0059343).
+2. Save the ID and the secret in the 1Password item `ovh` in the vault `Kubernetes-admin`. Name the fields `OVH_CLIENT_ID` and `OVH_CLIENT_SECRET`.
+3. After the first transfer, create an IAM policy for the service account. Select the domain as the resource, and allow only these actions:
+
+    ```text
+    domain:apiovh:nameServer/get
+    domain:apiovh:nameServer/edit
+    domain:apiovh:dsRecord/get
+    domain:apiovh:dsRecord/create
+    domain:apiovh:task/get
+    ```
+
+### Transfer a domain
+
+1. Keep the zone at Cloudflare. If the transfer form asks for name servers, enter the two in `domains.tf`.
+2. Transfer the domain in the OVH control panel, and wait until the transfer is complete.
+3. Add the domain to the resources of the IAM policy.
+4. Make sure that `ds_records` in `domains.tf` agrees with the DNSSEC page of the zone at Cloudflare.
+5. Set `at_ovh` to `true` for the domain, and run a plan on your workstation:
+
+    ```sh
+    ./workstation.sh ovh init
+    ./workstation.sh ovh plan
+    ```
+
+6. Read the plan. It must import the domain and must not destroy anything. Then merge the change.
+
+If you turn DNSSEC off, first remove the DS record at OVH. Wait for at least one day, and then turn DNSSEC off at Cloudflare. The other order makes the domain unreachable.
+
 ## Secrets and state
 
 The secrets come from 1Password, and they are not in the plan or the state. Prepare your workstation once:
@@ -249,7 +290,7 @@ The state is a local file in each directory, and Git ignores it. If you lose the
 
 ## Install or update
 
-For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change to `host`, apply only `host`. The cluster applies later changes to the other directories. The script `workstation.sh` gets the secrets for `services` and `pihole`.
+For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change to `host`, apply only `host`. The cluster applies later changes to the other directories. The script `workstation.sh` gets the secrets for all directories except `host`.
 
 ```sh
 cd opentofu

@@ -1,0 +1,22 @@
+---
+# The name servers and DS records of the domains at OVH, see opentofu/README.md
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: ovh
+spec:
+  approvePlan: auto
+  storeReadablePlan: human
+  interval: 1h
+  retryInterval: 15m
+  path: ./opentofu/ovh
+  sourceRef:
+    kind: OCIRepository
+    name: home-ops
+  # A destroy sets the name servers of OVH, and the domains go offline
+  destroyResourcesOnDeletion: false
+  runnerPodTemplate:
+    spec:
+      envFrom:
+        - secretRef:
+            name: tofu-ovh

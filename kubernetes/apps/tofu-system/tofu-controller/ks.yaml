@@ -74,3 +74,31 @@ spec:
   targetNamespace: tofu-system
   timeout: 10m
   wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tofu-ovh
+spec:
+  # Not on tofu-nas, for the same reason as tofu-lldap
+  dependsOn:
+    - name: tofu-controller
+    - name: onepassword-connect
+      namespace: external-secrets
+  # A failed Terraform resource sends an alert, see tofu-nas
+  healthCheckExprs:
+    - apiVersion: infra.contrib.fluxcd.io/v1alpha2
+      kind: Terraform
+      failed: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'False')
+      current: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'True')
+  interval: 10m
+  path: ./kubernetes/apps/tofu-system/tofu-controller/ovh
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: tofu-system
+  timeout: 10m
+  wait: true
