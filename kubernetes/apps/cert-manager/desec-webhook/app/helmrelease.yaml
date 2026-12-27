@@ -1,0 +1,46 @@
+---
+# cert-manager has no solver for deSEC. This webhook writes the DNS-01 records
+# of the domains at deSEC, see the solver in ../../cert-manager/app/clusterissuer.yaml.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app desec-webhook
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 0.1.7
+        digest: sha256:af7b8c44f8f482e62e0619a12953f736a1e0519bd00f331f384f6b174f5dfb06
+      url: oci://ghcr.io/pr0ton11/helm/cert-manager-desec-webhook
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    fullnameOverride: *app
+    # The same name is in the solver of the ClusterIssuer
+    groupName: acme.rphilipsen.nl
+    # The webhook can read only this Secret
+    secretName:
+      - desec-webhook-secret
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: ghcr.io/pr0ton11/cert-manager-desec-webhook
+      # renovate: datasource=docker depName=ghcr.io/pr0ton11/cert-manager-desec-webhook
+      tag: 0.1.7@sha256:18e890515fd934b1322325f8a94aacd4b465ca01dba7cbb4598e11d75ad491f6
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      readOnlyRootFilesystem: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi

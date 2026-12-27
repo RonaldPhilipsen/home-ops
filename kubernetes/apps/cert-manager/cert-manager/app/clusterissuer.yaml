@@ -17,3 +17,14 @@ spec:
               key: api-token
         selector:
           dnsZones: ["rphilipsen.nl"]
+      # The domains at deSEC, through ../../desec-webhook
+      - dns01:
+          webhook:
+            groupName: acme.rphilipsen.nl
+            solverName: desec
+            config:
+              apiKeySecretRef:
+                name: desec-webhook-secret
+                key: token
+        selector:
+          dnsZones: ["lisro.nl", "philipsen.dev"]
