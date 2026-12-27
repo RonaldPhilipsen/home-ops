@@ -8,7 +8,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for th
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
-| `ovh` | The name servers and DS records of the domains at OVH | The OVH API, as a service account |
+| `ovh` | The name servers and DS records of the domains at OVH, the zones at deSEC | The OVH API, as a service account, and the deSEC API |
 
 ## Runs in the cluster
 
@@ -238,7 +238,7 @@ The script uses `http://127.0.0.1:17170`. For another address, set `TF_VAR_lldap
 
 ## Domains at OVH
 
-`ovh/domains.tf` lists the domains. OVH holds the registration, and Cloudflare serves the DNS records. OpenTofu manages only the link between them: the name servers and the DS records. A DS record is the fingerprint of the DNSSEC key in the parent zone. You manage the transfer, the renewal and the contacts in the OVH control panel.
+`ovh/domains.tf` lists the domains. OVH holds the registration. Cloudflare serves the DNS records of `rphilipsen.nl`, and the other domains move to deSEC. At OVH, OpenTofu manages only the name servers and the DS records. A DS record is the fingerprint of the DNSSEC key in the parent zone. You manage the transfer, the renewal and the contacts in the OVH control panel.
 
 Each run adopts the values that exist at OVH. If the state is lost, the next run restores it, so the state has no backup.
 
@@ -260,7 +260,7 @@ The runner logs in to OVH as a service account. Do this once, before you merge t
 
 ### Transfer a domain
 
-1. Keep the zone at Cloudflare. If the transfer form asks for name servers, enter the two in `domains.tf`.
+1. Keep the zone at Cloudflare. If the transfer form asks for name servers, enter the two of Cloudflare in `domains.tf`.
 2. Transfer the domain in the OVH control panel, and wait until the transfer is complete.
 3. Add the domain to the resources of the IAM policy.
 4. Add the domain to `domains.tf`. If the zone has DNSSEC, copy the key from the DNSSEC page of the zone at Cloudflare to `ds_records`. The transfer can remove the DS record, and OpenTofu then restores it.
@@ -274,6 +274,30 @@ The runner logs in to OVH as a service account. Do this once, before you merge t
 6. Read the plan. It must import the domain and must not destroy anything. Then merge the change.
 
 If you turn DNSSEC off, first remove the DS record at OVH. Wait for at least one day, and then turn DNSSEC off at Cloudflare. The other order makes the domain unreachable.
+
+### Move a domain to deSEC
+
+deSEC is a DNS host without a proxy or tunnels. `ovh/desec.tf` holds the records of each zone there. OpenTofu deletes records that are not in this file.
+
+The runner uses an API token of deSEC with the permission to create domains. The token is in the 1Password item `desec` in the vault `Kubernetes-admin`, in the field `DESEC_API_TOKEN`. Without it, all of `ovh` fails.
+
+The value `desec` in `domains.tf` is the stage of the domain. Merge one stage at a time:
+
+1. Export the zone from Cloudflare, and compare it with the records in `desec.tf`.
+2. Set the stage to `zone`. After the run, make sure that deSEC gives the correct answers:
+
+    ```sh
+    dig @ns1.desec.io philipsen.dev MX
+    dig @ns1.desec.io philipsen.dev TXT
+    ```
+
+3. Make sure that the domain has no DS record: `dig philipsen.dev DS +short` shows nothing. If it has one, first turn DNSSEC off as described above.
+4. Set the stage to `delegated`. OVH then uses the name servers of deSEC.
+5. Wait for two days, until no resolver has the old name servers. Keep the zone at Cloudflare during this time.
+6. Set the stage to `signed`. OVH then gets the DS record with the key from deSEC.
+7. Make sure that `dig philipsen.dev MX +dnssec` shows the flag `ad`. Then delete the zone at Cloudflare.
+
+To go back from `signed`, set the stage to `delegated` and wait for two days before you change the name servers.
 
 ## Secrets and state
 

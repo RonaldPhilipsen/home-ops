@@ -40,7 +40,8 @@ case "${directory}" in
     ovh)
         OVH_CLIENT_ID=$(admin_read ovh/OVH_CLIENT_ID)
         OVH_CLIENT_SECRET=$(admin_read ovh/OVH_CLIENT_SECRET)
-        export OVH_CLIENT_ID OVH_CLIENT_SECRET
+        DESEC_API_TOKEN=$(admin_read desec/DESEC_API_TOKEN)
+        export OVH_CLIENT_ID OVH_CLIENT_SECRET DESEC_API_TOKEN
         ;;
     *)
         echo "unknown directory: ${directory}" >&2

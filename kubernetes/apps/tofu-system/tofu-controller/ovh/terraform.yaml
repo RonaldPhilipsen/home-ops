@@ -1,5 +1,6 @@
 ---
-# The name servers and DS records of the domains at OVH, see opentofu/README.md
+# The name servers and DS records of the domains at OVH, and the zones at deSEC,
+# see opentofu/README.md
 apiVersion: infra.contrib.fluxcd.io/v1alpha2
 kind: Terraform
 metadata:

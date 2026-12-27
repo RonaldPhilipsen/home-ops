@@ -4,15 +4,29 @@ locals {
   #
   # ds_records holds the DNSSEC key of the zone at Cloudflare (DNS > Settings >
   # DNSSEC). An incorrect key makes the domain unreachable. An empty list means
-  # that OpenTofu does not manage the DS records of the domain.
+  # that OpenTofu does not manage the DS records of the domain. For a domain
+  # with the stage "signed", the key comes from deSEC and this list is ignored.
+  #
+  # desec is the stage of the move from Cloudflare to deSEC. Move one stage at a
+  # time, see "Move a domain to deSEC" in README.md:
+  #   off        Cloudflare serves the domain
+  #   zone       deSEC has the zone and its records, but Cloudflare serves it
+  #   delegated  the name servers at OVH are those of deSEC
+  #   signed     OVH also has the DS record, so resolvers check DNSSEC
   domains = {
+    # The number of domains at deSEC is limited. It grows when a domain is
+    # signed, so philipsen.dev goes first.
     "lisro.nl" = {
+      desec      = "off"
       ds_records = []
     }
     "philipsen.dev" = {
+      desec      = "zone"
       ds_records = []
     }
+    # Stays at Cloudflare for the tunnel, external-dns and the certificates
     "rphilipsen.nl" = {
+      desec = "off"
       ds_records = [{
         tag        = 2371
         algorithm  = "ECDSAP256SHA256"
@@ -23,5 +37,6 @@ locals {
   }
 
   # Cloudflare gave the same pair to all three zones
-  name_servers = ["aitana.ns.cloudflare.com", "norm.ns.cloudflare.com"]
+  cloudflare_name_servers = ["aitana.ns.cloudflare.com", "norm.ns.cloudflare.com"]
+  desec_name_servers      = ["ns1.desec.io", "ns2.desec.org"]
 }

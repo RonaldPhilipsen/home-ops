@@ -33,3 +33,37 @@ provider "registry.opentofu.org/ovh/ovh" {
     "zh:fc7ce7745bc4b90ee6b6aac2b5db3658819cc37b715a4b248afeb279068f06fd",
   ]
 }
+
+provider "registry.opentofu.org/timofurrer/desec" {
+  version     = "0.7.0"
+  constraints = "0.7.0"
+  hashes = [
+    "h1:JYJhnU1tvGOtN3iTBl41hnPKaKMHF+hMLRORvyEPM6U=",
+    "h1:Ke9mFxMb9/B3g/GbpUpr81ZqyMA3usXu3/Eo7e4uTd4=",
+    "h1:R0kRKq/5XxYCamfyh7RMEk3lcsOGaoN8z1/j6pPPYZc=",
+    "h1:TTcE9wAPSJB/Gu/9UoEM2DdHFsyZsyL8a4Ri/XN+JJ8=",
+    "h1:UY/cPmZx4lIHpE27vieBsMAMxdWZBiahX3APliHnw1k=",
+    "h1:V/IyIFdNNRy6OnzCTUwpExmX6oVJ6MSTHax/jUyMLTs=",
+    "h1:WxfHbq5AMoS7VP5dAvxtFVezqBgxA1jFZwi9IkHDisk=",
+    "h1:ZOfWP4ZErIo4IhsRRm8RmmsIFL2I9I3EKBmZYQov5zo=",
+    "h1:aXbqSG30y1jlKMPrxgT3DvWBEmcGnDBKlL1NF0Ojk5w=",
+    "h1:dZSQ32oFTgWXPuUgyOXrgn3cnsBd+AnEJPasJtGrl0c=",
+    "h1:qJAwiZlEmgph7x27XMEXezgux1VP4AvSxBwP/u6oD1I=",
+    "h1:ux87Ik1JWnaN4gIJVN0opNFyfvvTB3TB/gIDKac5S4s=",
+    "h1:x5FCQRNx6xRmeCqOPBbqAJlFN9E7fmYMkIlskhaYNVo=",
+    "zh:0ef2d96198cda0851714306cd913f97ac5f31ebad2a0c3574d86812841f9ff8f",
+    "zh:13788f768d770ab4b0effe48e88412f56efb2315c2e7eacd0d48e24c406c3894",
+    "zh:239e47a1dddd447956a68ccfa06830fff1a4780d1f86529701002e1d0f4fc54d",
+    "zh:29e0ef6358750323f15514423c9107c767520c9f9acdbae310307494495c8bdd",
+    "zh:51e18c19e2661669ed266e8a2df8bb3a9c929df6ab5eecfacad2252c2a9701d4",
+    "zh:608b8bac6e0aca206201d6efc485e6c91174323633f676cc6254b355eaebc9a1",
+    "zh:6f93299cd7d4fdc16ddd70c123150b894dd325ca35748e1e78d8f34844ef3af7",
+    "zh:890df766e9b839623b1f0437355032a3c006226a6c200cd911e15ee1a9014e9f",
+    "zh:90d2f9d911b4ebcddb1c90759003a4dd58beb672c88cac7b90b94e9ad7597a19",
+    "zh:972ece214414c57c705b3140f78fb6d7db4fa359a51ecd903c694fbd299bdf78",
+    "zh:a3d5fb1f8c20feed1e1933fa502eb91c1d4f60ecb2d253736ca856b25273d155",
+    "zh:c436de524c9d508986ed7561ff0e47632d1017a8be9d4d999b227646cc1a9ae3",
+    "zh:c589aa3e24b20c15bfb4985c05685bc32863cd811c695d4f7d9c806541a03ca9",
+    "zh:ccbafe703185c76144b809d5b2c5b3f047ac0fef2ebf4cb4debd1d0b94629200",
+  ]
+}
