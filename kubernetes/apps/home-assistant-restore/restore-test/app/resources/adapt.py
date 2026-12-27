@@ -16,6 +16,9 @@ STORAGE = CONFIG / ".storage"
 DATABASE = CONFIG / "home-assistant_v2.db"
 WORK = Path("/work")
 WINDOW = 2 * 3600
+# Home Assistant removes the devices of these integrations in a container: the
+# apps of the Supervisor and the board of the Yellow
+SUPERVISOR = {"hassio", "homeassistant_yellow"}
 MATTER_NODE = re.compile(r"deviceid_[0-9A-F]+-([0-9A-F]+)-MatterNodeDevice")
 
 
@@ -57,6 +60,28 @@ def remove_storage_box_login(storage: Path) -> None:
     shutil.rmtree(storage / "sftp_storage", ignore_errors=True)
     if (storage / "sftp_storage").exists():
         raise SystemExit("FAIL adapt: cannot remove the login of the Storage Box")
+
+
+def http_port(storage: Path) -> int:
+    """Return the port on which the restored Home Assistant listens."""
+    path = storage / "http"
+    data = json.loads(path.read_text())["data"] if path.exists() else {}
+    return (data.get("stable") or {}).get("server_port", 8123)
+
+
+def all_devices(registry: dict) -> list[dict]:
+    """Return the devices that Home Assistant lists: also the parts of a device."""
+    return registry["data"]["devices"] + registry["data"].get("child_devices", [])
+
+
+def count_items(items: list[dict], entries: dict) -> int:
+    """Count the devices or entities that Home Assistant keeps in a container."""
+    kept = {
+        entry["entry_id"]
+        for entry in entries["data"]["entries"]
+        if entry["domain"] not in SUPERVISOR
+    }
+    return sum(1 for item in items if item["config_entry_id"] in kept | {None})
 
 
 def matter_nodes(device_registry: dict) -> list[int]:
@@ -121,8 +146,9 @@ def main() -> None:
     entities = json.loads((STORAGE / "core.entity_registry").read_text())
     expected = {
         **backup,
-        "devices": len(devices["data"]["devices"]),
-        "entities": len(entities["data"]["entities"]),
+        "port": http_port(STORAGE),
+        "devices": count_items(all_devices(devices), entries),
+        "entities": count_items(entities["data"]["entities"], entries),
         "matter_nodes": matter_nodes(devices),
         "history_entities": recent_entities(
             DATABASE, datetime.fromisoformat(backup["date"]).timestamp()

@@ -181,6 +181,12 @@ spec:
               env:
                 - name: LISTEN_ADDRESS
                   value: 127.0.0.1
+                # The Matter network of the Home Assistant app. The image has
+                # other defaults, and then it starts an empty network.
+                - name: FABRIC_ID
+                  value: "2"
+                - name: VENDOR_ID
+                  value: "4939"
               securityContext: *securityContext
               resources:
                 requests:

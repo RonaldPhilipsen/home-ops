@@ -140,8 +140,9 @@ async def wait_for_nodes(
 class HomeAssistant:
     """The API of the restored instance."""
 
-    def __init__(self, session) -> None:
+    def __init__(self, session, port: int) -> None:
         self.session = session
+        self.port = port
         self.auth = json.loads((STORAGE / "auth").read_text())
         self.base = ""
 
@@ -164,7 +165,8 @@ class HomeAssistant:
         state = "no answer"
         while time.monotonic() < end:
             # The certificate in the backup belongs to the real host name
-            for self.base in ("https://127.0.0.1:8123", "http://127.0.0.1:8123"):
+            for scheme in ("https", "http"):
+                self.base = f"{scheme}://127.0.0.1:{self.port}"
                 try:
                     config = await self.get("config")
                 except aiohttp.ClientResponseError as err:
@@ -203,7 +205,7 @@ async def main() -> int:
     async with aiohttp.ClientSession(
         connector=aiohttp.TCPConnector(ssl=False), timeout=aiohttp.ClientTimeout(total=60)
     ) as session:
-        ha = HomeAssistant(session)
+        ha = HomeAssistant(session, expected["port"])
 
         async def age() -> str:
             return check_age(expected["date"], datetime.now(UTC))

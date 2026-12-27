@@ -83,6 +83,53 @@ class StorageBoxLoginTest(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text()), entries(SUN))
 
 
+class HttpPortTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.storage = Path(directory.name)
+
+    def write(self, data: dict):
+        (self.storage / "http").write_text(json.dumps({"version": 3, "data": data}))
+
+    def test_port_of_the_active_configuration(self):
+        self.write({"stable": {"server_port": 443}, "pending": None})
+        self.assertEqual(adapt.http_port(self.storage), 443)
+
+    def test_default_port_without_a_configured_port(self):
+        self.write({"stable": None, "pending": None})
+        self.assertEqual(adapt.http_port(self.storage), 8123)
+
+    def test_default_port_without_the_file(self):
+        self.assertEqual(adapt.http_port(self.storage), 8123)
+
+
+class RegistryCountTest(unittest.TestCase):
+    ENTRIES = {
+        "data": {
+            "entries": [
+                {"entry_id": "hue", "domain": "hue"},
+                {"entry_id": "apps", "domain": "hassio"},
+                {"entry_id": "board", "domain": "homeassistant_yellow"},
+            ]
+        }
+    }
+
+    def test_items_of_the_supervisor_do_not_count(self):
+        items = [
+            {"config_entry_id": "hue"},
+            {"config_entry_id": None},
+            {"config_entry_id": "apps"},
+            {"config_entry_id": "board"},
+            {"config_entry_id": "removed"},
+        ]
+        self.assertEqual(adapt.count_items(items, self.ENTRIES), 2)
+
+    def test_child_devices_count(self):
+        registry = {"data": {"devices": [{"id": "a"}], "child_devices": [{"id": "b"}]}}
+        self.assertEqual([item["id"] for item in adapt.all_devices(registry)], ["a", "b"])
+
+
 class MatterNodesTest(unittest.TestCase):
     def test_matter_nodes_ignores_bridged_and_other_devices(self):
         fabric = "00000000000000FF"
