@@ -15,6 +15,9 @@ spec:
       namespace: kube-system
     - name: generic-device-plugin
       namespace: kube-system
+    # The password of the backup repository
+    - name: onepassword-connect
+      namespace: external-secrets
   path: ./kubernetes/apps/grayjay-desktop/grayjay-desktop/app
   prune: true
   sourceRef:
