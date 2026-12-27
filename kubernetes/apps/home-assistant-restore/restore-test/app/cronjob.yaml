@@ -12,8 +12,6 @@ kind: CronJob
 metadata:
   name: restore-test
 spec:
-  # Suspended until a restore by hand passes
-  suspend: true
   schedule: "0 12 * * 0"
   timeZone: Europe/Amsterdam
   concurrencyPolicy: Forbid
@@ -21,9 +19,10 @@ spec:
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
-      # A failed job keeps KubeJobFailed firing for as long as it exists. Six
-      # days, so that it is gone before the next run.
-      ttlSecondsAfterFinished: 518400
+      # Long enough for KubeJobFailed. If a container before the check fails,
+      # the later containers stay in the state "waiting", and one hour after the
+      # start KubeContainerWaiting also fires. The log store keeps the logs.
+      ttlSecondsAfterFinished: 2400
       backoffLimit: 0
       activeDeadlineSeconds: 10800
       template:

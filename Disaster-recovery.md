@@ -474,10 +474,6 @@ To run the test now:
     kubectl -n home-assistant-restore logs --follow --all-containers --pod-running-timeout=10m job/restore-test-manual
     ```
 
-2. Delete the job.
-
-    ```sh
-    kubectl -n home-assistant-restore delete job restore-test-manual
-    ```
+2. The cluster deletes the job 40 minutes after its end. After that, look for the namespace `home-assistant-restore` in the log store.
 
 If the test says that the image is too old, merge the Renovate pull request that updates `ghcr.io/home-assistant/home-assistant` first.
