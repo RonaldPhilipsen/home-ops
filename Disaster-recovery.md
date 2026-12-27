@@ -451,3 +451,33 @@ If the cluster still operates, do not delete its volumes. They are then the only
 3. Garage on the NAS now has a new ID. Follow "Restore Garage" for the zone `nas` with the address 172.16.20.7, but run the commands in the pod `garage-0`. Use `kubectl -n storage exec garage-0 -c app -- /garage -c /etc/garage/garage.toml` in place of `garage`. Leave out `--allow-missing-data` in step 6.
 4. The registry is empty. Run the workflow `publish-manifests.yaml` on GitHub to fill it. If the workflow cannot run, use "Publish from a workstation" in [opentofu/README.md](opentofu/README.md).
 5. Update the UUIDs in this document.
+
+## Test the Home Assistant backup
+
+Home Assistant runs on a Home Assistant Yellow and not in the cluster. Each night, it writes an encrypted backup to the NAS and to the Hetzner Storage Box. Each Sunday, the cluster downloads the newest backup from the Storage Box, restores it into containers and deletes them again. The containers can reach only the Storage Box. The test removes the login of Home Assistant for the Storage Box from the restored copy. The files are in `kubernetes/apps/home-assistant-restore`.
+
+The test proves that the encryption key in 1Password is correct, and that the configuration, the history, the Matter network and the Thread network data are in the backup. It does not test these parts:
+
+- the restore function of Home Assistant OS on a new Yellow
+- the Zigbee and Thread radio
+- the other apps
+- the copy of the backup on the NAS
+
+The item `home-assistant-restore` in the `Kubernetes` vault has the login of a read-only account of the Storage Box and the encryption key (`backup-password`). If you change the key in Home Assistant, change it there also.
+
+To run the test now:
+
+1. Start the test. In the log of the container `check`, each line is one check.
+
+    ```sh
+    kubectl -n home-assistant-restore create job --from=cronjob/restore-test restore-test-manual
+    kubectl -n home-assistant-restore logs --follow --all-containers --pod-running-timeout=10m job/restore-test-manual
+    ```
+
+2. Delete the job.
+
+    ```sh
+    kubectl -n home-assistant-restore delete job restore-test-manual
+    ```
+
+If the test says that the image is too old, merge the Renovate pull request that updates `ghcr.io/home-assistant/home-assistant` first.

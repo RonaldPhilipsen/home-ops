@@ -1,0 +1,27 @@
+---
+# KubeJobFailed covers a test that fails. This alert covers a test that does
+# not run, for example a suspended CronJob. Before the first good test, the
+# time counts from the creation of the CronJob.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: home-assistant-restore-test
+spec:
+  groups:
+    - name: home-assistant-restore-test.rules
+      rules:
+        - alert: HomeAssistantRestoreTestStale
+          expr: |-
+            time() - (
+              max(kube_cronjob_status_last_successful_time{namespace="home-assistant-restore", cronjob="restore-test"})
+              or
+              max(kube_cronjob_created{namespace="home-assistant-restore", cronjob="restore-test"})
+            ) > 9 * 86400
+          for: 1h
+          annotations:
+            summary: The restore test of the Home Assistant backup did not pass for nine days
+            description: |
+              The last good restore test was {{ $value | humanizeDuration }} ago. Look at the job restore-test in the namespace home-assistant-restore.
+          labels:
+            severity: warning

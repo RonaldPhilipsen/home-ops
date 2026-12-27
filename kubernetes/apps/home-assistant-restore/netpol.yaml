@@ -1,0 +1,50 @@
+---
+# The restored Home Assistant holds the real credentials of the house, so it
+# must not reach the house or the internet.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  ingress:
+    - {}
+  egress:
+    - {}
+---
+# The only exception is the Hetzner Storage Box, over SFTP on port 23, for the
+# download. A rule applies to the whole pod, so the restored Home Assistant can
+# also connect. It has no login there, because adapt.py removes it. Do not
+# allow anything else. Cilium learns the addresses for toFQDNs from the DNS
+# rule, so that rule must stay.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-storage-box-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: restore-test
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*.your-storagebox.de"
+    - toFQDNs:
+        - matchPattern: "*.your-storagebox.de"
+      toPorts:
+        - ports:
+            - port: "23"
+              protocol: TCP

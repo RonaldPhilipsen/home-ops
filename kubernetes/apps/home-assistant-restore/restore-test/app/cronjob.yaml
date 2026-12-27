@@ -1,0 +1,243 @@
+---
+# Downloads the newest offsite backup of Home Assistant, restores it into
+# containers and makes sure that the data is complete. The restored copy has
+# the real credentials and automations of the house, so the pod reaches only
+# the Storage Box (netpol.yaml), and the container adapt removes the login of
+# the Storage Box from the copy before Home Assistant starts. run_local.sh in
+# scripts/tests/home_assistant_restore runs the same containers on a
+# workstation, without the download.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/cronjob.json
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: restore-test
+spec:
+  # Suspended until a restore by hand passes
+  suspend: true
+  schedule: "0 12 * * 0"
+  timeZone: Europe/Amsterdam
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # A failed job keeps KubeJobFailed firing for as long as it exists. Six
+      # days, so that it is gone before the next run.
+      ttlSecondsAfterFinished: 518400
+      backoffLimit: 0
+      activeDeadlineSeconds: 10800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/component: restore-test
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          # This node has the most free space and memory
+          nodeSelector:
+            kubernetes.io/hostname: k8s-neo-alpha
+          # Asks for the name of the Storage Box as it is, without the search
+          # domains of the cluster. The network policy allows only that name.
+          dnsConfig:
+            options:
+              - name: ndots
+                value: "1"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # The only container that gets the login of the Storage Box
+            - name: download
+              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "/scripts/download.py"]
+              env:
+                - name: SFTP_KNOWN_HOSTS_FILE
+                  value: /secrets/known_hosts
+              envFrom:
+                - secretRef:
+                    name: home-assistant-restore-download
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: known-hosts
+                  mountPath: /secrets
+                  readOnly: true
+            # Decrypts the backup. The only container that gets the key.
+            - name: prepare
+              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "/scripts/prepare.py"]
+              env:
+                - name: TMPDIR
+                  value: /data/work/tmp
+              envFrom:
+                - secretRef:
+                    name: home-assistant-restore-key
+              securityContext: &securityContext
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources: &smallResources
+                requests:
+                  cpu: 500m
+                  memory: 512Mi
+                limits:
+                  memory: 2Gi
+              # The whole volume and no subPath: the kubelet creates a missing
+              # subPath folder for root, and this script must own the folders.
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: data
+                  mountPath: /data
+            # The restore code of Home Assistant itself. It writes the result to
+            # a file, and the next container reads it. The log can have names
+            # of files, so it stays in the pod.
+            - name: restore
+              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              imagePullPolicy: IfNotPresent
+              command:
+                - sh
+                - -c
+                - python3 -P -m homeassistant --config /config >/work/restore.log 2>&1 || true
+              env: &env
+                - name: HOME
+                  value: /work/tmp
+                - name: TMPDIR
+                  value: /work/tmp
+              securityContext: *securityContext
+              resources: *smallResources
+              volumeMounts: &volumeMounts
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: data
+                  mountPath: /config
+                  subPath: config
+                - name: data
+                  mountPath: /matter
+                  subPath: matter
+                - name: data
+                  mountPath: /otbr
+                  subPath: otbr
+                - name: data
+                  mountPath: /ssl
+                  subPath: ssl
+                - name: data
+                  mountPath: /work
+                  subPath: work
+            - name: adapt
+              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "/scripts/adapt.py"]
+              env: *env
+              securityContext: *securityContext
+              resources: *smallResources
+              volumeMounts: *volumeMounts
+            # The logs of the two servers have names of devices and people, so
+            # they go to a file in the pod and not to the log store.
+            - name: matter-server
+              image: ghcr.io/matter-js/matterjs-server:1.6.2@sha256:586a52ccca1f6818f852751c0df6668a5111fc25384bb24478a27b566b994dbb
+              imagePullPolicy: IfNotPresent
+              restartPolicy: Always
+              command:
+                - sh
+                - -c
+                - >-
+                  exec node --enable-source-maps
+                  /app/node_modules/matter-server/dist/esm/MatterServer.js
+                  >/work/matter-server.log 2>&1
+              env:
+                - name: LISTEN_ADDRESS
+                  value: 127.0.0.1
+              securityContext: *securityContext
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  subPath: matter
+                - name: data
+                  mountPath: /work
+                  subPath: work
+            - name: home-assistant
+              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              imagePullPolicy: IfNotPresent
+              restartPolicy: Always
+              command:
+                - sh
+                - -c
+                - >-
+                  exec python3 -P -m homeassistant --config /config
+                  >/work/home-assistant.log 2>&1
+              env: *env
+              securityContext: *securityContext
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 1Gi
+                limits:
+                  memory: 4Gi
+              volumeMounts: *volumeMounts
+          containers:
+            - name: check
+              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "/scripts/check.py"]
+              env: *env
+              securityContext: *securityContext
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts: *volumeMounts
+          volumes:
+            - name: backup
+              emptyDir:
+                sizeLimit: 20Gi
+            - name: known-hosts
+              secret:
+                secretName: home-assistant-restore-download
+                items:
+                  - key: known_hosts
+                    path: known_hosts
+            - name: scripts
+              configMap:
+                name: restore-scripts
+            # The decrypted data. The kubelet deletes it when the pod ends.
+            - name: data
+              emptyDir:
+                sizeLimit: 60Gi
