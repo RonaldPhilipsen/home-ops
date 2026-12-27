@@ -14,14 +14,14 @@ locals {
   #   delegated  the name servers at OVH are those of deSEC
   #   signed     OVH also has the DS record, so resolvers check DNSSEC
   domains = {
-    # deSEC limits the number of domains for each account. The limit grows when a
-    # domain is signed.
+    # deSEC refuses a second domain until philipsen.dev is signed: the limit of
+    # the account grows with each signed domain.
     "lisro.nl" = {
-      desec      = "zone"
+      desec      = "off"
       ds_records = []
     }
     "philipsen.dev" = {
-      desec      = "delegated"
+      desec      = "signed"
       ds_records = []
     }
     # Stays at Cloudflare for the tunnel, external-dns and the certificates
