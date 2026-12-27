@@ -17,7 +17,7 @@ locals {
     # deSEC limits the number of domains for each account. The limit grows with each
     # signed domain.
     "lisro.nl" = {
-      desec      = "zone"
+      desec      = "delegated"
       ds_records = []
     }
     "philipsen.dev" = {
