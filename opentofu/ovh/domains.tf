@@ -21,7 +21,7 @@ locals {
       ds_records = []
     }
     "philipsen.dev" = {
-      desec      = "zone"
+      desec      = "delegated"
       ds_records = []
     }
     # Stays at Cloudflare for the tunnel, external-dns and the certificates
