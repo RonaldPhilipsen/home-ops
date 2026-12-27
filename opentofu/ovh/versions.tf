@@ -4,7 +4,7 @@ terraform {
   required_providers {
     desec = {
       source  = "timofurrer/desec"
-      version = "0.8.0"
+      version = "0.8.1"
     }
     ovh = {
       source  = "ovh/ovh"
