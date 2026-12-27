@@ -883,6 +883,7 @@ spec:
                         path: [status, parents]
                         labelsFromPath:
                           gateway: [parentRef, name]
+                          reason: [conditions, "[type=ResolvedRefs]", reason]
                         valueFrom: [conditions, "[type=ResolvedRefs]", status]
               - groupVersionKind: {group: gateway.networking.k8s.io, version: v1, kind: GRPCRoute}
                 metricNamePrefix: gateway_api

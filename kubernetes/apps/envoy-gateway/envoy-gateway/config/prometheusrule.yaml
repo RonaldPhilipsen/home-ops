@@ -31,9 +31,12 @@ spec:
           labels:
             severity: critical
 
+        # EndpointsNotFound means that the application has no ready pod, for
+        # example because it is scaled to 0. The workload alerts cover a pod
+        # that fails.
         - alert: GatewayRouteNotAccepted
           expr: |-
-            {__name__=~"gateway_api_route_(accepted|resolved_refs)"} == 0
+            {__name__=~"gateway_api_route_(accepted|resolved_refs)", reason!="EndpointsNotFound"} == 0
           for: 10m
           annotations:
             summary: >-
