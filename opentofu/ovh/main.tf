@@ -70,8 +70,8 @@ resource "ovh_domain_name_servers" "this" {
     prevent_destroy = true
   }
 
-  # deSEC must have the records before it serves the domain
-  depends_on = [desec_records.this]
+  # deSEC must have the zone before it serves the domain
+  depends_on = [desec_domain.this]
 }
 
 resource "ovh_domain_ds_records" "this" {

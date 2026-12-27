@@ -1,0 +1,96 @@
+---
+# The records of the zones at deSEC: Proton Mail. OpenTofu makes the zones
+# (opentofu/ovh). Write TXT values without quotes and host names without a
+# final dot, because the webhook adds both.
+#
+# If you remove a record here, external-dns also deletes it at deSEC. Without
+# these objects it deletes the mail records, so Flux must not prune them.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: lisro-nl
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    dns.rphilipsen.nl/lan: "false"
+    k8s-gateway.dns/ignore: "true"
+spec:
+  endpoints:
+    - dnsName: "lisro.nl"
+      recordType: MX
+      recordTTL: 3600
+      targets:
+        - "10 mail.protonmail.ch"
+        - "20 mailsec.protonmail.ch"
+    - dnsName: "lisro.nl"
+      recordType: TXT
+      recordTTL: 3600
+      targets:
+        - "protonmail-verification=3b6ea0b5a4dbd525594530e5d44dff2084496004"
+        - "v=spf1 include:_spf.protonmail.ch mx ip6:2a02:58:cd:1300::/64 ~all"
+    - dnsName: "_dmarc.lisro.nl"
+      recordType: TXT
+      recordTTL: 3600
+      targets:
+        - "v=DMARC1; p=none; rua=mailto:webmaster@rphilipsen.nl"
+    - dnsName: "protonmail._domainkey.lisro.nl"
+      recordType: CNAME
+      recordTTL: 3600
+      targets:
+        - "protonmail.domainkey.dfonhvjxw3fn5cjklzxu7fnlatttxdmv52w6t5mk32mpf6q3k7hsq.domains.proton.ch"
+    - dnsName: "protonmail2._domainkey.lisro.nl"
+      recordType: CNAME
+      recordTTL: 3600
+      targets:
+        - "protonmail2.domainkey.dfonhvjxw3fn5cjklzxu7fnlatttxdmv52w6t5mk32mpf6q3k7hsq.domains.proton.ch"
+    - dnsName: "protonmail3._domainkey.lisro.nl"
+      recordType: CNAME
+      recordTTL: 3600
+      targets:
+        - "protonmail3.domainkey.dfonhvjxw3fn5cjklzxu7fnlatttxdmv52w6t5mk32mpf6q3k7hsq.domains.proton.ch"
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: philipsen-dev
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    dns.rphilipsen.nl/lan: "false"
+    k8s-gateway.dns/ignore: "true"
+spec:
+  endpoints:
+    - dnsName: "philipsen.dev"
+      recordType: MX
+      recordTTL: 3600
+      targets:
+        - "10 mail.protonmail.ch"
+        - "20 mailsec.protonmail.ch"
+    - dnsName: "philipsen.dev"
+      recordType: TXT
+      recordTTL: 3600
+      targets:
+        - "protonmail-verification=d7abbdc4f138cf2275556102351fd31dcc971cbd"
+        - "v=spf1 include:_spf.protonmail.ch ~all"
+    - dnsName: "_dmarc.philipsen.dev"
+      recordType: TXT
+      recordTTL: 3600
+      targets:
+        - "v=DMARC1; p=quarantine"
+    - dnsName: "protonmail._domainkey.philipsen.dev"
+      recordType: CNAME
+      recordTTL: 3600
+      targets:
+        - "protonmail.domainkey.d3ogkv2g53bgxdramht4vnr4tfw5m66d252oubjpkv7x63bmpmmja.domains.proton.ch"
+    - dnsName: "protonmail2._domainkey.philipsen.dev"
+      recordType: CNAME
+      recordTTL: 3600
+      targets:
+        - "protonmail2.domainkey.d3ogkv2g53bgxdramht4vnr4tfw5m66d252oubjpkv7x63bmpmmja.domains.proton.ch"
+    - dnsName: "protonmail3._domainkey.philipsen.dev"
+      recordType: CNAME
+      recordTTL: 3600
+      targets:
+        - "protonmail3.domainkey.d3ogkv2g53bgxdramht4vnr4tfw5m66d252oubjpkv7x63bmpmmja.domains.proton.ch"

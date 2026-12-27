@@ -277,14 +277,14 @@ If you turn DNSSEC off, first remove the DS record at OVH. Wait for at least one
 
 ### Move a domain to deSEC
 
-deSEC is a DNS host without a proxy or tunnels. `ovh/desec.tf` holds the records of each zone there. OpenTofu deletes records that are not in this file.
+deSEC is a DNS host without a proxy or tunnels. `ovh/desec.tf` makes the zones there. The app [external-dns-desec](../kubernetes/apps/network/external-dns-desec/) writes the records from `app/dnsendpoint.yaml`. It deletes a record that you remove from this file. It ignores records without its ownership record, a TXT record that starts with `k8s-`.
 
-The runner uses an API token of deSEC with the permission to create domains. The token is in the 1Password item `desec` in the vault `Kubernetes-admin`, in the field `DESEC_API_TOKEN`. Without it, all of `ovh` fails.
+The runner uses an API token of deSEC with the permission to create domains. external-dns uses the same token. The token is in the 1Password item `desec` in the vault `Kubernetes-admin`, in the field `DESEC_API_TOKEN`. Without it, all of `ovh` fails.
 
 The value `desec` in `domains.tf` is the stage of the domain. Merge one stage at a time:
 
-1. Export the zone from Cloudflare, and compare it with the records in `desec.tf`.
-2. Set the stage to `zone`. After the run, make sure that deSEC gives the correct answers:
+1. Set the stage to `zone`.
+2. Export the zone from Cloudflare, and add all its records to `app/dnsendpoint.yaml`. Add the domain to `DESEC_DOMAIN_FILTER` and `domainFilters` in `app/helmrelease.yaml`. Then make sure that deSEC gives the correct answers:
 
     ```sh
     dig @ns1.desec.io philipsen.dev MX

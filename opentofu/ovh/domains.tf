@@ -10,7 +10,7 @@ locals {
   # desec is the stage of the move from Cloudflare to deSEC. Move one stage at a
   # time, see "Move a domain to deSEC" in README.md:
   #   off        Cloudflare serves the domain
-  #   zone       deSEC has the zone and its records, but Cloudflare serves it
+  #   zone       deSEC has the zone, but Cloudflare serves the domain
   #   delegated  the name servers at OVH are those of deSEC
   #   signed     OVH also has the DS record, so resolvers check DNSSEC
   domains = {

@@ -1,0 +1,119 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app external-dns-desec
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 1.24.0
+        digest: sha256:1273036048cd516dfd077a27b653c15c28aba69b676ec3b081e00be90abec8a5
+      url: oci://registry.k8s.io/external-dns/charts/external-dns
+  # Run the webhook as a native sidecar, so that external-dns starts only after
+  # the webhook read the zones. See external-dns-omada.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: external-dns-desec
+            patch: |
+              - op: test
+                path: /spec/template/spec/containers/1/name
+                value: webhook
+              - op: add
+                path: /spec/template/spec/initContainers
+                value: []
+              - op: move
+                from: /spec/template/spec/containers/1
+                path: /spec/template/spec/initContainers/0
+              - op: add
+                path: /spec/template/spec/initContainers/0/restartPolicy
+                value: Always
+              - op: add
+                path: /spec/template/spec/initContainers/0/startupProbe
+                value:
+                  httpGet:
+                    path: /readyz
+                    port: http-webhook
+                  periodSeconds: 2
+                  timeoutSeconds: 3
+                  failureThreshold: 150
+  values:
+    # The chart default has no digest, so the tag could be moved.
+    image:
+      repository: registry.k8s.io/external-dns/external-dns
+      # renovate: datasource=docker depName=registry.k8s.io/external-dns/external-dns
+      tag: v0.24.0@sha256:a80a146d2540fa138565e404f0625157271071a06093021f27ae19d8316d10f9
+    fullnameOverride: *app
+    provider:
+      name: webhook
+      webhook:
+        image:
+          repository: ghcr.io/desec-community/external-dns-desec-webhook-rs
+          tag: v0.1.3@sha256:7db898889d01f5ac05ba2ffff6118e33d1f8fab3aecc1e1a986662a6b84bf8f7
+        env:
+          - name: DESEC_TOKEN_FILE
+            value: /etc/desec/token
+          # Keep in sync with domainFilters
+          - name: DESEC_DOMAIN_FILTER
+            value: "lisro.nl,philipsen.dev"
+          # The webhook reads the zones on this schedule. The default of 3
+          # minutes uses a quarter of the 2000 requests per day of the account.
+          - name: WEBHOOK_REFRESH_INTERVAL
+            value: 10m
+        extraVolumeMounts:
+          - name: desec-token
+            mountPath: /etc/desec
+            readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+    extraVolumes:
+      - name: desec-token
+        secret:
+          secretName: &secret external-dns-desec-secret
+    # A change of a DNSEndpoint starts a run at once. The interval limits the
+    # retries of a record that deSEC refuses, because deSEC allows 300 writes per
+    # day for each domain.
+    interval: 1h
+    triggerLoopOnEvent: true
+    # external-dns changes and deletes only records with its own ownership
+    # record. It also skips each name that has a record of another owner, so do
+    # not add records by hand to a name that is in a DNSEndpoint.
+    policy: sync
+    registry: txt
+    txtOwnerId: desec
+    txtPrefix: "k8s-%{record_type}." # The ownership records must stay inside the zone
+    sources: ["crd"]
+    managedRecordTypes:
+      - A
+      - AAAA
+      - CAA
+      - CNAME
+      - DS
+      - HTTPS
+      - MX
+      - NAPTR
+      - NS
+      - PTR
+      - SRV
+      - SSHFP
+      - SVCB
+      - TLSA
+      - TXT
+    domainFilters:
+      - lisro.nl
+      - philipsen.dev
+    serviceMonitor:
+      enabled: true
+    podAnnotations:
+      secret.reloader.stakater.com/reload: *secret

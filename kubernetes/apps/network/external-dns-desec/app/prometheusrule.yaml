@@ -1,0 +1,28 @@
+---
+# deSEC allows 2000 requests per day for the account, which OpenTofu shares, and
+# 300 writes per day for each domain.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: external-dns-desec
+spec:
+  groups:
+    - name: external-dns-desec.rules
+      rules:
+        - alert: DesecThrottled
+          expr: |-
+            sum(increase(webhook_desec_requests_total{outcome=~"throttled|would_block"}[1h])) > 0
+          annotations:
+            summary: >-
+              deSEC limits the requests of external-dns. DNS changes wait until the limit ends.
+          labels:
+            severity: warning
+
+        - alert: DesecRequestsHigh
+          expr: |-
+            sum(increase(webhook_desec_requests_total[6h])) > 200
+          annotations:
+            summary: >-
+              external-dns sent {{ $value | humanize }} requests to deSEC in 6 hours. About 40 is normal, and the account can send 2000 per day.
+          labels:
+            severity: warning

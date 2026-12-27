@@ -150,8 +150,9 @@ spec:
             - port: "80"
               protocol: TCP
 ---
-# external-dns (Cloudflare, Pi-hole, Omada) and the Omada certificate sync:
-# HTTPS to the Cloudflare API and to the Pi-hole and Omada hosts on the LAN.
+# external-dns (Cloudflare, deSEC, Pi-hole, Omada) and the Omada certificate
+# sync: HTTPS to the Cloudflare and deSEC APIs, and to the Pi-hole and Omada
+# hosts on the LAN.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

@@ -110,6 +110,8 @@ Two more `external-dns` instances write to [Cloudflare](https://www.cloudflare.c
 - `cloudflare-dns` reads the HTTPRoutes and GRPCRoutes on the `external` gateway. It publishes proxied records, and the traffic comes in through the Cloudflare Tunnel.
 - `cloudflare-dns-private` reads only DNSEndpoints with the label `dns.rphilipsen.nl/public=true`. It publishes DNS-only records: the WAN address for `home`, `mc` and `vpn`, and LAN addresses for the NAS names that must resolve when Pi-hole is down.
 
+`external-dns-desec` writes the records of `lisro.nl` and `philipsen.dev` to [deSEC](https://desec.io/). It reads them from the DNSEndpoints in [external-dns-desec](./kubernetes/apps/network/external-dns-desec/).
+
 ---
 
 ## 💾 Multi-homed storage

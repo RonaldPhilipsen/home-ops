@@ -12,6 +12,7 @@ resources:
   - ./cloudflare-tunnel/ks.yaml
   - ./cloudflare-dns/ks.yaml
   - ./wan-dns/ks.yaml
+  - ./external-dns-desec/ks.yaml
   - ./external-dns-omada/ks.yaml
   - ./omada-dashboards/ks.yaml
   - ./cloudflare-workers/ks.yaml
