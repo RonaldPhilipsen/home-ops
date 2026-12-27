@@ -10,8 +10,8 @@ spec:
     spec:
       interval: 15m
       ref:
-        tag: 0.5.16
-        digest: sha256:a62140b7a64610f9240db9aae1293d26f16ce287bd929e957c7731416cba19e6
+        tag: 0.5.17
+        digest: sha256:0357608d3b364bb56bd1c2d83fbb0811fba1e2bfc94eeecb6bbdc3619cdc1b24
       url: oci://ghcr.io/home-operations/charts/tuppr
       # Accept only charts that the release workflow of tuppr signed
       verify:
