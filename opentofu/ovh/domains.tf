@@ -14,10 +14,10 @@ locals {
   #   delegated  the name servers at OVH are those of deSEC
   #   signed     OVH also has the DS record, so resolvers check DNSSEC
   domains = {
-    # deSEC refuses a second domain until philipsen.dev is signed: the limit of
-    # the account grows with each signed domain.
+    # deSEC limits the number of domains for each account. The limit grows with each
+    # signed domain.
     "lisro.nl" = {
-      desec      = "off"
+      desec      = "zone"
       ds_records = []
     }
     "philipsen.dev" = {
