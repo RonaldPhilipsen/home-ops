@@ -57,6 +57,10 @@ spec:
               imagePullPolicy: IfNotPresent
               command: ["python3", "/scripts/download.py"]
               env:
+                # asyncssh asks for the local user name, and the image has no
+                # name for user 1000
+                - name: USER
+                  value: home-assistant
                 - name: SFTP_KNOWN_HOSTS_FILE
                   value: /secrets/known_hosts
               envFrom:

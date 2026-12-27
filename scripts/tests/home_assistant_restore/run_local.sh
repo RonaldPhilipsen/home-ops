@@ -28,7 +28,8 @@ podman unshare chmod 2777 "$dir"
 
 podman network create --internal --disable-dns "$pod" >/dev/null
 podman pod create --name "$pod" --network "$pod" --userns keep-id:uid=1000,gid=1000 >/dev/null
-ha=(podman run --pod "$pod" --user 1000:1000 --cap-drop all
+# Podman adds the user to /etc/passwd, but Kubernetes does not
+ha=(podman run --passwd=false --pod "$pod" --user 1000:1000 --cap-drop all
     --security-opt label=disable --security-opt no-new-privileges
     -v "$app/resources:/scripts:ro" -v "$backup:/backup/backup.tar:ro"
 )
@@ -41,7 +42,7 @@ ha+=(-v "$dir/config:/config" -v "$dir/matter:/matter" -v "$dir/otbr:/otbr"
 "${ha[@]}" --rm --entrypoint sh "$ha_image" -c \
     'python3 -P -m homeassistant --config /config >/work/restore.log 2>&1 || true'
 "${ha[@]}" --rm --entrypoint python3 "$ha_image" /scripts/adapt.py
-podman run --pod "$pod" --name "$pod-matter" --detach --user 1000:1000 --cap-drop all \
+podman run --passwd=false --pod "$pod" --name "$pod-matter" --detach --user 1000:1000 --cap-drop all \
     --security-opt label=disable -e LISTEN_ADDRESS=127.0.0.1 -v "$dir/matter:/data" \
     "$matter_image" >/dev/null
 "${ha[@]}" --name "$pod-ha" --detach --entrypoint python3 "$ha_image" \
