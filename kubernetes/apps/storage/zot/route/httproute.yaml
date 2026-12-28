@@ -1,5 +1,5 @@
 ---
-# The image cache for the nodes and the scan jobs of trivy-operator. containerd names
+# The image cache for the nodes, the CI jobs with Docker and the scan jobs of trivy-operator. containerd names
 # the original registry in ns, and Zot stores the images of ghcr.io under /v2/ghcr.io/.
 # Other registries get a 404, and containerd then uses the original registry.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
@@ -16,6 +16,10 @@ spec:
     - name: envoy-internal
       namespace: envoy-gateway
       sectionName: https
+    # Port 5443, for the CI jobs
+    - name: envoy-internal
+      namespace: envoy-gateway
+      sectionName: image-cache
   rules:
     - matches:
         - path:

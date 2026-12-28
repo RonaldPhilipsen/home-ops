@@ -58,6 +58,25 @@ spec:
         certificateRefs:
           - kind: Secret
             name: rphilipsen-nl-wildcard-tls
+    # CI jobs can reach only this port of the gateway. Every route here is open to
+    # code from pull requests, so attach nothing but the image cache.
+    - name: image-cache
+      hostname: image-cache.rphilipsen.nl
+      port: 5443
+      protocol: HTTPS
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: storage
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: rphilipsen-nl-wildcard-tls
     - name: minecraft-rcon
       protocol: TCP
       port: 25575

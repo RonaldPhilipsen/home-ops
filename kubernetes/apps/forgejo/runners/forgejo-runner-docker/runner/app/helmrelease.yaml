@@ -172,6 +172,10 @@ spec:
               # The same path as in the job, for "docker run -v"
               - name: shared
                 mountPath: /shared
+              # Rootless Docker reads this path and not /etc/docker
+              - name: registry-hosts
+                mountPath: /root/.config/docker/certs.d
+                readOnly: true
             startupProbe:
               exec:
                 command:
@@ -200,9 +204,19 @@ spec:
                 value: "1"
               - name: DOCKER_CERT_PATH
                 value: /certs/client
+              # Not in the home directory: a mount there makes ~/.docker
+              # read-only for the user of the job
+              - name: BUILDX_CONFIG
+                value: /buildx
             volumeMounts:
               - name: docker-certs
                 mountPath: /certs
+                readOnly: true
+              - name: buildx
+                mountPath: /buildx
+              - name: image-cache
+                mountPath: /buildx/buildkitd.default.toml
+                subPath: buildkitd.default.toml
                 readOnly: true
         volumes:
           - name: docker-storage
@@ -210,3 +224,24 @@ spec:
               sizeLimit: 30Gi
           - name: docker-certs
             emptyDir: {}
+          - name: buildx
+            emptyDir: {}
+          - name: image-cache
+            configMap:
+              name: image-cache
+          - name: registry-hosts
+            configMap:
+              name: image-cache
+              items:
+                - key: hosts.toml
+                  path: docker.io/hosts.toml
+                - key: hosts.toml
+                  path: ghcr.io/hosts.toml
+                - key: hosts.toml
+                  path: quay.io/hosts.toml
+                - key: hosts.toml
+                  path: registry.k8s.io/hosts.toml
+                - key: hosts.toml
+                  path: cgr.dev/hosts.toml
+                - key: hosts.toml
+                  path: mirror.gcr.io/hosts.toml

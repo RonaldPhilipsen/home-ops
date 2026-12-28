@@ -177,7 +177,7 @@ spec:
   ingress:
     # An app sees only the proxy and not the pod behind it. A pod that can reach
     # this gateway for one name can therefore open all names of it. Login checks
-    # still apply. CI jobs must not get egress to this gateway.
+    # still apply. CI jobs must not get egress to these two ports.
     # The LAN and all pods. The entity all needs one policy map entry. The
     # entity cluster needs one for each identity, and each CI job has its own.
     - fromEntities:
@@ -187,6 +187,15 @@ spec:
             - port: "10080" # Port 80 of the Service
               protocol: TCP
             - port: "10443" # Port 443 of the Service
+              protocol: TCP
+    # The image cache for the CI jobs. Only the route image-cache uses this port.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: forgejo-runner-docker
+            app.kubernetes.io/name: forgejo-job
+      toPorts:
+        - ports:
+            - port: "5443"
               protocol: TCP
     # MQTT, BitTorrent peers and the syslog of the network devices. The ports
     # 25575 and 25585 (Minecraft RCON and metrics) stay closed.

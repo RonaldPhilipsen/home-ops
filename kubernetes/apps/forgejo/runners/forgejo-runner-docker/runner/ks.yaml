@@ -16,6 +16,12 @@ spec:
     # Forgejo registers the runner when it starts
     - name: forgejo
       namespace: forgejo
+    # The jobs download images through this route. If its port drops the packets,
+    # BuildKit waits for minutes before it uses the original registry.
+    - name: zot-route
+      namespace: storage
+    - name: envoy-gateway-config
+      namespace: envoy-gateway
   prune: true
   sourceRef:
     kind: OCIRepository

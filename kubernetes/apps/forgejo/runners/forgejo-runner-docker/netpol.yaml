@@ -109,6 +109,16 @@ spec:
         - ports:
             - port: "8089"
               protocol: TCP
+    # The image cache. This port of the internal gateway serves nothing else. Never
+    # allow port 10443, because it opens all internal services.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "5443"
+              protocol: TCP
   # The jobs have no service account token and never call the Kubernetes API.
   # Deny rules win over the allow rules.
   egressDeny:

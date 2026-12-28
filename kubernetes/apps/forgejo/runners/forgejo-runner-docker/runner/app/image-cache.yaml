@@ -1,0 +1,30 @@
+---
+# Sends the image downloads of the jobs through Zot in the cluster. Docker and
+# BuildKit use the original registry when the cache does not answer. The cache has
+# no logins, so it never serves private images. Pushes always go to the original.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/core/configmap_v1.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: image-cache
+data:
+  # For dockerd, the same file for each registry
+  hosts.toml: |
+    [host."https://image-cache.rphilipsen.nl:5443"]
+      capabilities = ["pull", "resolve"]
+      dial_timeout = "3s"
+  # For the BuildKit containers of "docker buildx create". A workflow that gives its
+  # own BuildKit configuration replaces this file.
+  buildkitd.default.toml: |
+    [registry."docker.io"]
+      mirrors = ["image-cache.rphilipsen.nl:5443"]
+    [registry."ghcr.io"]
+      mirrors = ["image-cache.rphilipsen.nl:5443"]
+    [registry."quay.io"]
+      mirrors = ["image-cache.rphilipsen.nl:5443"]
+    [registry."registry.k8s.io"]
+      mirrors = ["image-cache.rphilipsen.nl:5443"]
+    [registry."cgr.dev"]
+      mirrors = ["image-cache.rphilipsen.nl:5443"]
+    [registry."mirror.gcr.io"]
+      mirrors = ["image-cache.rphilipsen.nl:5443"]
