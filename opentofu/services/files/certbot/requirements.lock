@@ -420,9 +420,9 @@ josepy==2.4.0 \
     # via
     #   acme
     #   certbot
-parsedatetime==2.6 \
-    --hash=sha256:4cb368fbb18a0b7231f4d76119165451c8d2e35951455dfee97c62a87b04d455 \
-    --hash=sha256:cb96edd7016872f58479e35879294258c71437195760746faffedb692aef000b
+parsedatetime==2.8 \
+    --hash=sha256:bf0c06ba321abbadb580e8fd2bf6ef1fe26c0b6b866ce2daa0df24a48fb1b096 \
+    --hash=sha256:ca4bcf1b9c7b781b9de6fa96fd6fd6f61029bf19ea4bbe1989b9fc90a003b77e
     # via certbot
 pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy' \
     --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e \
