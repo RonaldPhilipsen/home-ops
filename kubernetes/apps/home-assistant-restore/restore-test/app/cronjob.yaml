@@ -52,7 +52,7 @@ spec:
           initContainers:
             # The only container that gets the login of the Storage Box
             - name: download
-              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              image: ghcr.io/home-assistant/home-assistant:2026.12.4@sha256:c3df3045f5b54ba0d889fe0f584284fb0c0feb249e2cfd93c1908e831d6cbfea
               imagePullPolicy: IfNotPresent
               command: ["python3", "/scripts/download.py"]
               env:
@@ -87,7 +87,7 @@ spec:
                   readOnly: true
             # Decrypts the backup. The only container that gets the key.
             - name: prepare
-              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              image: ghcr.io/home-assistant/home-assistant:2026.12.4@sha256:c3df3045f5b54ba0d889fe0f584284fb0c0feb249e2cfd93c1908e831d6cbfea
               imagePullPolicy: IfNotPresent
               command: ["python3", "/scripts/prepare.py"]
               env:
@@ -121,7 +121,7 @@ spec:
             # a file, and the next container reads it. The log can have names
             # of files, so it stays in the pod.
             - name: restore
-              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              image: ghcr.io/home-assistant/home-assistant:2026.12.4@sha256:c3df3045f5b54ba0d889fe0f584284fb0c0feb249e2cfd93c1908e831d6cbfea
               imagePullPolicy: IfNotPresent
               command:
                 - sh
@@ -157,7 +157,7 @@ spec:
                   mountPath: /work
                   subPath: work
             - name: adapt
-              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              image: ghcr.io/home-assistant/home-assistant:2026.12.4@sha256:c3df3045f5b54ba0d889fe0f584284fb0c0feb249e2cfd93c1908e831d6cbfea
               imagePullPolicy: IfNotPresent
               command: ["python3", "/scripts/adapt.py"]
               env: *env
@@ -201,7 +201,7 @@ spec:
                   mountPath: /work
                   subPath: work
             - name: home-assistant
-              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              image: ghcr.io/home-assistant/home-assistant:2026.12.4@sha256:c3df3045f5b54ba0d889fe0f584284fb0c0feb249e2cfd93c1908e831d6cbfea
               imagePullPolicy: IfNotPresent
               restartPolicy: Always
               command:
@@ -221,7 +221,7 @@ spec:
               volumeMounts: *volumeMounts
           containers:
             - name: check
-              image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+              image: ghcr.io/home-assistant/home-assistant:2026.12.4@sha256:c3df3045f5b54ba0d889fe0f584284fb0c0feb249e2cfd93c1908e831d6cbfea
               imagePullPolicy: IfNotPresent
               command: ["python3", "/scripts/check.py"]
               env: *env
