@@ -207,8 +207,6 @@ spec:
               protocol: TCP
             - port: "9402" # cert-manager
               protocol: TCP
-            - port: "9942" # LINSTOR satellites
-              protocol: TCP
             - port: "10250" # metrics-server
               protocol: TCP
             - port: "10258" # descheduler
@@ -244,6 +242,26 @@ spec:
       toPorts:
         - ports:
             - port: "2381"
+              protocol: TCP
+
+---
+# The DRBD metrics (9942) of the LINSTOR satellites, which use the host network
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-vmagent-drbd-metrics-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vmagent
+      app.kubernetes.io/instance: vmetrics
+  egress:
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9942"
               protocol: TCP
 
 ---

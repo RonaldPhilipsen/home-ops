@@ -52,6 +52,25 @@ spec:
             - port: "443"
               protocol: TCP
 ---
+# The LINSTOR satellites use the host network, so the controller reaches them
+# on the node addresses.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-linstor-controller-to-satellites
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: linstor-controller
+  egress:
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "3366"
+              protocol: TCP
+---
 # Garage RPC to the third node on the NAS (cm3588). RPC between the two
 # Garage pods goes through their LoadBalancer IPs and ends at storage pods,
 # which the rules above already allow. Ingress from the NAS is world.

@@ -89,6 +89,19 @@
       automerge: false,
     },
     {
+      // A new satellite image restarts the LINSTOR satellites of all nodes at the
+      // same time. The user picks the time.
+      description: ['No automerge for Piraeus, LINSTOR and DRBD'],
+      matchPackageNames: [
+        'quay.io/piraeusdatastore/**',
+        'ghcr.io/piraeusdatastore/**',
+      ],
+      automerge: false,
+      prBodyNotes: [
+        '**This can interrupt the storage of all apps.** A new `piraeus-server` or `drbd-reactor` image, and some operator and chart updates, restart the LINSTOR satellites on all nodes at the same time. Merge at a quiet time, not during backups. Then make sure that `linstor node list` shows all nodes online and that `linstor resource list --faulty` is empty.',
+      ],
+    },
+    {
       // A new major version needs a pg_upgrade and new extension images
       // (see the comments in the Cluster resources). Do it by hand.
       description: ['No major update of the PostgreSQL image'],

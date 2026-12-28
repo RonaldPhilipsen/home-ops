@@ -153,6 +153,13 @@ spec:
       - name: talos
         podTemplate:
           spec:
+            # The kernel binds the DRBD connections to the network of this pod.
+            # In a pod network, each restart of the satellites cuts replication
+            # and freezes the I/O of all volumes. The host network stays. The
+            # host ports are limited in talos/patches/global/network-rules.yaml.
+            # To go back, follow the Piraeus guide: the old addresses stay in
+            # the kernel, so it needs more than the removal of this line.
+            hostNetwork: true
             initContainers:
               - name: drbd-shutdown-guard
                 $patch: delete

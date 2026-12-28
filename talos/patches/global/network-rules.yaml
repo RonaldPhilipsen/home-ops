@@ -87,3 +87,30 @@ portSelector:
 ingress:
   - subnet: 172.16.20.0/23 # nodes
   - subnet: 10.42.0.0/16 # pods
+---
+# The LINSTOR satellites use the host network. 3366 takes commands from the
+# LINSTOR controller without encryption or a login, and 9942 has the DRBD
+# metrics. The controller and vmagent are pods.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: linstor-satellite-ingress
+portSelector:
+  ports:
+    - 3366
+    - 9942
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23 # nodes
+  - subnet: 10.42.0.0/16 # pods: linstor-controller, vmagent
+---
+# DRBD replication between the nodes. LINSTOR gives each volume its own port
+# from this range.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: drbd-ingress
+portSelector:
+  ports:
+    - 7000-7999
+  protocol: tcp
+ingress:
+  - subnet: 172.16.20.0/23 # nodes
