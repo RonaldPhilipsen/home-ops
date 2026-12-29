@@ -238,7 +238,7 @@ The script uses `http://127.0.0.1:17170`. For another address, set `TF_VAR_lldap
 
 ## Domains at OVH
 
-`ovh/domains.tf` lists the domains. OVH holds the registration. Cloudflare serves the DNS records of `rphilipsen.nl`, and the other domains move to deSEC. At OVH, OpenTofu manages only the name servers and the DS records. A DS record is the fingerprint of the DNSSEC key in the parent zone. You manage the transfer, the renewal and the contacts in the OVH control panel.
+`ovh/domains.tf` lists the domains. OVH holds the registration. deSEC serves the DNS records. At OVH, OpenTofu manages only the name servers and the DS records. A DS record is the fingerprint of the DNSSEC key in the parent zone. You manage the transfer, the renewal and the contacts in the OVH control panel.
 
 Each run adopts the values that exist at OVH. If the state is lost, the next run restores it, so the state has no backup.
 
