@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
+# The VPS that is the entry point from the internet (Towonel hub and edge, app
+# vps-edge in the containers repository). The LAN DNS answers for the whole
+# domain, so it needs these names too: the agent in the cluster connects to
+# them. The public records are made by hand in Cloudflare and also have an AAAA
+# record. The house has no IPv6, so it is not here.
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: vps-edge
+spec:
+  endpoints:
+    - dnsName: "hub.rphilipsen.nl"
+      recordType: A
+      targets: ["159.195.20.131"]
+    - dnsName: "edge.rphilipsen.nl"
+      recordType: A
+      targets: ["159.195.20.131"]

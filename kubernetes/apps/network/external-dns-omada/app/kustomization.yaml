@@ -6,6 +6,7 @@ resources:
   - ./dnsendpoint.yaml
   - ./dnsendpoint-l4.yaml
   - ./dnsendpoint-nas.yaml
+  - ./dnsendpoint-vps.yaml
   - ./externalsecret.yaml
   - ./grafanadashboard.yaml
   - ./helmrelease.yaml
