@@ -24,9 +24,8 @@ locals {
       desec      = "signed"
       ds_records = []
     }
-    # Stays at Cloudflare for the tunnel, external-dns and the certificates
     "rphilipsen.nl" = {
-      desec = "off"
+      desec = "zone"
       ds_records = [{
         tag        = 2371
         algorithm  = "ECDSAP256SHA256"

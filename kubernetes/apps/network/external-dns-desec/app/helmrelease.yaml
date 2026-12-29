@@ -94,6 +94,9 @@ spec:
     txtOwnerId: desec
     txtPrefix: "k8s-%{record_type}." # The ownership records must stay inside the zone
     sources: ["crd"]
+    # Only public records, because the other DNSEndpoints hold names and addresses
+    # of the LAN. "true" is for all public zones, "desec" only for deSEC.
+    labelFilter: dns.rphilipsen.nl/public in (true,desec)
     managedRecordTypes:
       - A
       - AAAA
