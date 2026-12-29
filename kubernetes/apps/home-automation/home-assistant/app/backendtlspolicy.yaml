@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/backendtlspolicy_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: home-assistant
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: home-assistant
+      sectionName: https
+  validation:
+    # Home Assistant has its own certificate from Let's Encrypt
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: public-ca
+    hostname: hass.rphilipsen.nl

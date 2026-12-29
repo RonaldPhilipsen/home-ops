@@ -310,3 +310,9 @@ spec:
                 - observability
                 - renovate
                 - security
+    - toCIDR:
+        - 172.16.10.24/32 # Home Assistant, on its own machine
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
