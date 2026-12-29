@@ -62,7 +62,7 @@ spec:
             value: /etc/desec/token
           # Keep in sync with domainFilters
           - name: DESEC_DOMAIN_FILTER
-            value: "lisro.nl,philipsen.dev"
+            value: "lisro.nl,philipsen.dev,rphilipsen.nl"
           # The webhook reads the zones on this schedule. The default of 3
           # minutes uses a quarter of the 2000 requests per day of the account.
           - name: WEBHOOK_REFRESH_INTERVAL
@@ -97,6 +97,12 @@ spec:
     # Only public records, because the other DNSEndpoints hold names and addresses
     # of the LAN. "true" is for all public zones, "desec" only for deSEC.
     labelFilter: dns.rphilipsen.nl/public in (true,desec)
+    # Never publish a private address, also when a record has the label
+    extraArgs:
+      - --exclude-target-net=10.0.0.0/8
+      - --exclude-target-net=172.16.0.0/12
+      - --exclude-target-net=192.168.0.0/16
+      - --exclude-target-net=fc00::/7
     managedRecordTypes:
       - A
       - AAAA
@@ -116,6 +122,7 @@ spec:
     domainFilters:
       - lisro.nl
       - philipsen.dev
+      - rphilipsen.nl
     serviceMonitor:
       enabled: true
     podAnnotations:

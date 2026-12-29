@@ -277,7 +277,7 @@ If you turn DNSSEC off, first remove the DS record at OVH. Wait for at least one
 
 ### Move a domain to deSEC
 
-deSEC is a DNS host without a proxy or tunnels. `ovh/desec.tf` makes the zones there. The app [external-dns-desec](../kubernetes/apps/network/external-dns-desec/) writes the records from `app/dnsendpoint.yaml`. It deletes a record that you remove from this file. It ignores records without its ownership record, a TXT record that starts with `k8s-`.
+deSEC is a DNS host without a proxy or tunnels. `ovh/desec.tf` makes the zones there. The app [external-dns-desec](../kubernetes/apps/network/external-dns-desec/) writes the fixed records from `app/dnsendpoint.yaml`. A second instance, `app/helmrelease-routes.yaml`, writes the names of the apps from their routes on the gateway `public`. The first instance deletes a record that you remove from this file. It ignores records without its ownership record, a TXT record that starts with `k8s-`.
 
 The runner uses an API token of deSEC with the permission to create domains. external-dns uses the same token. The token is in the 1Password item `desec` in the vault `Kubernetes-admin`, in the field `DESEC_API_TOKEN`. Without it, all of `ovh` fails.
 

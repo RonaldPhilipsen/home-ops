@@ -1,6 +1,6 @@
 ---
-# The records of the zones at deSEC: Proton Mail. OpenTofu makes the zones
-# (opentofu/ovh). Write TXT values without quotes and host names without a
+# The records of the zones at deSEC: Proton Mail and the VPS. OpenTofu
+# makes the zones (opentofu/ovh). Write TXT values without quotes and host names without a
 # final dot, because the webhook adds both.
 #
 # If you remove a record here, external-dns also deletes it at deSEC. Without
@@ -96,3 +96,103 @@ spec:
       recordTTL: 3600
       targets:
         - "protonmail3.domainkey.d3ogkv2g53bgxdramht4vnr4tfw5m66d252oubjpkv7x63bmpmmja.domains.proton.ch"
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: rphilipsen-nl
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    dns.rphilipsen.nl/lan: "false"
+    dns.rphilipsen.nl/public: desec
+    k8s-gateway.dns/ignore: "true"
+spec:
+  endpoints:
+    - dnsName: "rphilipsen.nl"
+      recordType: MX
+      recordTTL: 3600
+      targets:
+        - "10 mail.protonmail.ch"
+        - "20 mailsec.protonmail.ch"
+    - dnsName: "rphilipsen.nl"
+      recordType: TXT
+      recordTTL: 3600
+      targets:
+        - "protonmail-verification=0c6c176283a2aa48ea2edf4f86505af123ec3cb7"
+        - "v=spf1 include:_spf.protonmail.ch mx a ip6:2a02:58:cd:1300::/64 ~all"
+    - dnsName: "rphilipsen.nl"
+      recordType: CAA
+      recordTTL: 3600
+      targets:
+        - '0 iodef "mailto:webmaster@rphilipsen.nl"'
+        - '0 issue "letsencrypt.org"'
+        - '0 issuewild "letsencrypt.org"'
+    - dnsName: "_dmarc.rphilipsen.nl"
+      recordType: TXT
+      recordTTL: 3600
+      targets:
+        - "v=DMARC1; p=quarantine; rua=mailto:webmaster@rphilipsen.nl"
+    - dnsName: "protonmail._domainkey.rphilipsen.nl"
+      recordType: CNAME
+      recordTTL: 3600
+      targets:
+        - "protonmail.domainkey.djpg3hnmsapvgudb7ejmr5t2cujtl25g56fyz3eaqxcxzf5paxziq.domains.proton.ch"
+    - dnsName: "protonmail2._domainkey.rphilipsen.nl"
+      recordType: CNAME
+      recordTTL: 3600
+      targets:
+        - "protonmail2.domainkey.djpg3hnmsapvgudb7ejmr5t2cujtl25g56fyz3eaqxcxzf5paxziq.domains.proton.ch"
+    - dnsName: "protonmail3._domainkey.rphilipsen.nl"
+      recordType: CNAME
+      recordTTL: 3600
+      targets:
+        - "protonmail3.domainkey.djpg3hnmsapvgudb7ejmr5t2cujtl25g56fyz3eaqxcxzf5paxziq.domains.proton.ch"
+---
+# The VPS itself. The names of the apps come from their routes on the gateway
+# public, see helmrelease-routes.yaml. The domain itself is here, because it
+# cannot be a CNAME.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/externaldns.k8s.io/dnsendpoint_v1alpha1.json
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: rphilipsen-nl-vps
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    dns.rphilipsen.nl/lan: "false"
+    dns.rphilipsen.nl/public: desec
+    k8s-gateway.dns/ignore: "true"
+spec:
+  endpoints:
+    - dnsName: "rphilipsen.nl"
+      recordType: A
+      recordTTL: 3600
+      targets:
+        - "159.195.20.131"
+    - dnsName: "rphilipsen.nl"
+      recordType: AAAA
+      recordTTL: 3600
+      targets:
+        - "2a0a:4cc0:c1:3c1d:4867:6aff:fe8b:e7ba"
+    - dnsName: "edge.rphilipsen.nl"
+      recordType: A
+      recordTTL: 3600
+      targets:
+        - "159.195.20.131"
+    - dnsName: "edge.rphilipsen.nl"
+      recordType: AAAA
+      recordTTL: 3600
+      targets:
+        - "2a0a:4cc0:c1:3c1d:4867:6aff:fe8b:e7ba"
+    - dnsName: "hub.rphilipsen.nl"
+      recordType: A
+      recordTTL: 3600
+      targets:
+        - "159.195.20.131"
+    - dnsName: "hub.rphilipsen.nl"
+      recordType: AAAA
+      recordTTL: 3600
+      targets:
+        - "2a0a:4cc0:c1:3c1d:4867:6aff:fe8b:e7ba"
