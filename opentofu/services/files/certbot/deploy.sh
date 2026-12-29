@@ -21,20 +21,22 @@ echo "${venv}" >venv
 
 sites=$(setting sites)
 printf '%s\n' "${sites// /$'\n'}" >sites
-(umask 077; printf 'dns_cloudflare_api_token = %s\n' "$(setting cloudflare_api_token)" >cloudflare.ini)
+(umask 077; printf 'dns_desec_token = %s\n' "$(setting desec_api_token)" >desec.ini)
 
 # certbot does nothing until a certificate is almost expired. So test the version,
 # the configuration and the token now, with the staging server of Let's Encrypt.
 "${venv}/bin/certbot" certonly --quiet --dry-run --config cli.ini --domain "${sites%% *}" \
-    --dns-cloudflare-credentials "${PWD}/cloudflare.ini" \
+    --dns-desec-credentials "${PWD}/desec.ini" \
     --config-dir "${PWD}/test/config" --work-dir "${PWD}/test/work" --logs-dir "${PWD}/test/logs"
 
-begin /etc/certbot/venv /etc/certbot/sites /etc/certbot/cli.ini /etc/certbot/cloudflare.ini
+begin /etc/certbot/venv /etc/certbot/sites /etc/certbot/cli.ini /etc/certbot/desec.ini
 put 0640 venv /etc/certbot/venv
-put 0640 cloudflare.ini /etc/certbot/cloudflare.ini
+put 0640 desec.ini /etc/certbot/desec.ini
 put 0640 sites /etc/certbot/sites
 put 0640 cli.ini /etc/certbot/cli.ini
 activate
 healthy
 finish
+# The token of the earlier DNS host
+rm -f /etc/certbot/cloudflare.ini
 find /opt/certbot -mindepth 1 -maxdepth 1 -type d ! -path "${venv}" -exec rm -rf {} +

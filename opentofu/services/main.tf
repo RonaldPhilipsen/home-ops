@@ -47,8 +47,8 @@ variable "otlp_nas_token" {
   sensitive   = true
 }
 
-variable "cloudflare_api_token" {
-  description = "Cloudflare token that can change the DNS records of rphilipsen.nl"
+variable "desec_api_token" {
+  description = "deSEC token that can change only the certificate check records of the sites"
   type        = string
   ephemeral   = true
   sensitive   = true
@@ -143,7 +143,7 @@ module "certbot" {
     # One certificate for each site
     sites = join(" ", sort(fileset("${local.files}/nginx", "*.rphilipsen.nl")))
   }
-  secrets = { cloudflare_api_token = var.cloudflare_api_token }
+  secrets = { desec_api_token = var.desec_api_token }
 
   depends_on = [module.garage]
 }

@@ -87,7 +87,7 @@ Each site has its own certificate and its own key from Let's Encrypt. The name o
 
 certbot runs as the user `certbot`. `certbot.timer` starts it twice a day, and it renews a certificate that is almost expired. Then it copies the certificates to `/etc/nginx/tls`, and systemd reloads nginx. If one renewal fails, the other sites still get their certificates, and `certbot.service` fails.
 
-certbot proves the ownership of a name with a DNS record at Cloudflare. It uses `CLOUDFLARE_DNS_TOKEN` from the item `cloudflare` in the `Kubernetes` vault.
+certbot proves the ownership of a name with a DNS record at deSEC. It uses `DESEC_API_TOKEN` from the item `desec-nas` in the `Kubernetes-admin` vault. This token can write only the record `_acme-challenge.<name>` of each site. If you add a site, first add a policy for its record to the token at deSEC.
 
 `services` installs certbot from PyPI in `/opt/certbot`, with the versions and hashes in `services/files/certbot/requirements.lock`. Before it uses a new version, it requests a test certificate from the staging server of Let's Encrypt. If the test fails, the NAS keeps the previous version. Renovate updates `requirements.in` and the lock file together. To update the lock file yourself, run this command in `services/files/certbot`:
 

@@ -140,9 +140,9 @@
       groupName: 'Pi-hole',
     },
     {
-      // The plugin needs the same version of certbot
+      // Test a new certbot and its plugin together
       description: ['Group certbot and its plugin'],
-      matchPackageNames: ['certbot', 'certbot-dns-cloudflare'],
+      matchPackageNames: ['certbot', 'certbot-dns-desec'],
       groupName: 'certbot',
     },
     {

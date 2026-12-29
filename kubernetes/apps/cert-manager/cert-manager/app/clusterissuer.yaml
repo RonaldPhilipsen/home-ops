@@ -10,13 +10,6 @@ spec:
     privateKeySecretRef:
       name: letsencrypt-production
     solvers:
-      - dns01:
-          cloudflare:
-            apiTokenSecretRef:
-              name: cert-manager-secret
-              key: api-token
-        selector:
-          dnsZones: ["rphilipsen.nl"]
       # The domains at deSEC, through ../../desec-webhook
       - dns01:
           webhook:
@@ -27,4 +20,4 @@ spec:
                 name: desec-webhook-secret
                 key: token
         selector:
-          dnsZones: ["lisro.nl", "philipsen.dev"]
+          dnsZones: ["lisro.nl", "philipsen.dev", "rphilipsen.nl"]
