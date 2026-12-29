@@ -276,6 +276,11 @@ spec:
       env:
         - name: VM_ENABLESTRICTSECURITY
           value: "true"
+      # The operator makes a VMServiceScrape from each ServiceMonitor. With this,
+      # Kubernetes removes it together with the ServiceMonitor. Without it, the
+      # copy stays, and the alert ScrapePoolHasNoTargets fires.
+      operator:
+        enable_converter_ownership: true
       extraArgs:
         # This controller watches the Secrets of all namespaces. There are no
         # VMUser objects. A new one has no effect while this is set.
