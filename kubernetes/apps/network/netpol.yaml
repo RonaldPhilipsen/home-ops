@@ -8,7 +8,14 @@ kind: CiliumNetworkPolicy
 metadata:
   name: allow-local-ingress
 spec:
-  endpointSelector: {}
+  # Not the Towonel agent: it carries traffic from the internet, and Cilium adds
+  # policies together. Its own policy below has everything that it needs.
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - towonel-agent
   ingress:
     # kubelet probes
     - fromEntities:
@@ -110,6 +117,57 @@ spec:
                 - observability
                 - renovate
                 - security
+---
+# The Towonel agent: the VPS (HTTPS to the hub, QUIC to the edge) and the gateway
+# public. No API server, no LAN, no other pods of this namespace.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: towonel-agent
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: towonel-agent
+  ingress:
+    # kubelet probes and metric scrapes
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts: &metrics
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+      toPorts: *metrics
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toCIDR:
+        - 159.195.20.131/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "51820"
+              protocol: UDP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
+              protocol: TCP
 ---
 # blocky: the DNS server of the LAN (LoadBalancer blocky-dns). Upstream
 # resolvers on 53 and 853, deny lists over HTTPS.

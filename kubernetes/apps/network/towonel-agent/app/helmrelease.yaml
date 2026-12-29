@@ -1,0 +1,114 @@
+---
+# The agent connects to the VPS (vps-edge in the containers repository). The VPS
+# sends the connections of visitors through it, still encrypted, to the gateway
+# public. The PROXY protocol header carries the address of the visitor.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &name towonel-agent
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.5.1
+        digest: sha256:6121abfec9cfe6bd03fe2baad60049c19e4410c7289763b2f51e21e59c13ee83
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      towonel-agent:
+        replicas: 2
+        strategy: RollingUpdate
+        podDisruptionBudget:
+          maxUnavailable: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: *name
+        containers:
+          app:
+            image:
+              # Keep the version equal to the one in vps-edge
+              repository: git.ow-ops.eu/towonel/towonel-agent
+              tag: 1.16.0@sha256:66b82df2a9453df42c256eacda5b9633977fcd2237191da447e9deffb4a7a07c
+            env:
+              TOWONEL_AGENT_HEALTH_LISTEN_ADDR: 0.0.0.0:9090
+              # The public key of the VPS (node.key). The agent talks to no other
+              # edge, also if the hub gives one.
+              TOWONEL_AGENT_TRUSTED_EDGES: '["bff69ba18de9c503493af312e0b4a815d787184d1e07b90c21ec5972c20081c1"]'
+              TOWONEL_AGENT_SERVICES: >-
+                [
+                  {
+                    "hostname": "*.rphilipsen.nl",
+                    "origin": "public.envoy-gateway.svc.cluster.local:443",
+                    "tls_mode": {"mode": "passthrough"},
+                    "proxy_protocol": "v2"
+                  },
+                  {
+                    "hostname": "rphilipsen.nl",
+                    "origin": "public.envoy-gateway.svc.cluster.local:443",
+                    "tls_mode": {"mode": "passthrough"},
+                    "proxy_protocol": "v2"
+                  }
+                ]
+            envFrom:
+              - secretRef:
+                  name: towonel-agent-secret
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: &port 9090
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness: *probes
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      # For open connections when the pod stops
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      app:
+        controller: towonel-agent
+        ports:
+          metrics:
+            port: *port
+    serviceMonitor:
+      app:
+        serviceName: towonel-agent
+        endpoints:
+          - port: metrics
