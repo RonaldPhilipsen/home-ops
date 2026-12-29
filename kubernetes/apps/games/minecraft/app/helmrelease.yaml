@@ -52,7 +52,7 @@ spec:
           app:
             image:
               repository: ghcr.io/itzg/minecraft-server
-              tag: 2026.12.1-java25-alpine@sha256:ccc4670d40af93e380f07f14b52e1bc4dbfe486c801d6e29aa69765022c23df6
+              tag: 2026.12.2-java25-alpine@sha256:2a0c507068c8203931e01d6a8ade1458e7808c12c14e0e504f22efc0fef789d9
             probes:
               liveness: &probes
                 enabled: true
