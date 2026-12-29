@@ -54,6 +54,8 @@ spec:
       - host all sonarr all reject
       - hostssl lidarr lidarr all cert
       - host all lidarr all reject
+      - hostssl bazarr bazarr all cert
+      - host all bazarr all reject
       - hostssl prowlarr prowlarr all cert
       - host all prowlarr all reject
       - hostssl lldap lldap all cert
@@ -91,6 +93,11 @@ spec:
         createdb: false
         disablePassword: true
       - name: lidarr
+        login: true
+        superuser: false
+        createdb: false
+        disablePassword: true
+      - name: bazarr
         login: true
         superuser: false
         createdb: false

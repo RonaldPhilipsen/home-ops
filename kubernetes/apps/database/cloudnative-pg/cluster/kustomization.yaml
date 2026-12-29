@@ -15,6 +15,7 @@ resources:
   - ./databases/radarr.yaml
   - ./databases/sonarr.yaml
   - ./databases/lidarr.yaml
+  - ./databases/bazarr.yaml
   - ./databases/prowlarr.yaml
   - ./databases/lldap.yaml
   - ./databases/authelia.yaml

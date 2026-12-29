@@ -1,0 +1,259 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app bazarr
+  namespace: media
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.5.2
+        digest: sha256:81aab42275a1cbb1f627d1eda582c76a9f156437868876db83bef20b6d857c70
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  maxHistory: 3
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  uninstall:
+    keepHistory: false
+  # app-template's schema allows neither pod.volumes nor container
+  # volumeMounts, so the db-bridge volumes and their mounts are added here
+  # (strategic merge: containers merge by name, volumes by name).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: bazarr
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: bazarr
+              spec:
+                template:
+                  spec:
+                    volumes:
+                      # SPIRE agent Workload API socket
+                      - name: spiffe
+                        csi:
+                          driver: csi.spiffe.io
+                          readOnly: true
+                      # SVID files written by spiffe-helper, read by the bridge
+                      - name: svid
+                        emptyDir: {}
+                      # CNPG server CA bundle (trust-manager Bundle postgres-server-ca)
+                      - name: cnpg-ca
+                        configMap:
+                          name: postgres-server-ca
+                    initContainers:
+                      - name: db-bridge
+                        volumeMounts:
+                          - name: spiffe
+                            mountPath: /run/spiffe
+                            readOnly: true
+                          - name: svid
+                            mountPath: /spiffe
+                          - name: cnpg-ca
+                            mountPath: /cnpg-ca
+                            readOnly: true
+  values:
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        supplementalGroups: [1000]
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      bazarr:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # SPIFFE-aware Postgres bridge: spiffe-helper fetches/rotates the
+          # SVID (CN=bazarr); the bridge serves Bazarr on loopback and presents
+          # the SVID to the CNPG rw service (pg_hba "cert"). No DB password
+          # involved. (volumeMounts are added by the postRenderer: the chart
+          # schema does not allow them in values)
+          db-bridge:
+            # native sidecar: the kubelet starts it before the app and
+            # starts the app only after the startup probe passes (the
+            # bridge listens only once it has the SVID), then keeps it
+            # running next to the app
+            restartPolicy: Always
+            image:
+              repository: ghcr.io/ronaldphilipsen/db-bridge
+              tag: 1.4.0@sha256:eae8ae4385aa065f0e4a2830587bc1a595a165a8b2acb88eeb2de0bfbb3f5772
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  periodSeconds: 2
+                  timeoutSeconds: 3
+                  failureThreshold: 45
+              # the bridge listens on loopback only, so a kubelet tcpSocket
+              # probe (which dials the pod IP) can never work; ask the binary
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  initialDelaySeconds: 15
+                  periodSeconds: 15
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                # the namespace default (100m) throttles the bridge
+                cpu: 500m
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+          # Writes the settings that live in Git into config.yaml on every start
+          # (resources/settings.py). Bazarr reads only its database settings
+          # from the environment.
+          settings:
+            dependsOn: db-bridge
+            image: &image
+              repository: ghcr.io/home-operations/bazarr
+              tag: 1.6.3@sha256:5afbb62d26aab61e98f0e238176d0d0e06618c17f48e02a7c201262de2bfe1a9
+            command: ["python", "/settings/settings.py"]
+            envFrom:
+              - secretRef:
+                  name: bazarr-secret
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image: *image
+            env:
+              TZ: Europe/Amsterdam
+              # Postgres through the local db-bridge sidecar, which presents the
+              # SPIFFE SVID of the pod (CN=bazarr) to CNPG (pg_hba "cert").
+              # Nothing checks the password, it is only a placeholder.
+              POSTGRES_ENABLED: "true"
+              POSTGRES_HOST: 127.0.0.1
+              POSTGRES_PORT: "5432"
+              POSTGRES_DATABASE: bazarr
+              POSTGRES_USERNAME: bazarr
+              POSTGRES_PASSWORD: unused-spiffe-cert-auth
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: &ping
+                    path: /api/system/ping
+                    port: &port 6767
+                  periodSeconds: 5
+                  timeoutSeconds: 3
+                  failureThreshold: 60
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: *ping
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 6
+              readiness: *probes
+            resources:
+              requests:
+                cpu: 20m
+                memory: 384Mi
+              limits:
+                # without these, the namespace LimitRange sets 100m and 256Mi
+                cpu: "1"
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+    service:
+      app:
+        controller: bazarr
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames: ["bazarr.rphilipsen.nl"]
+        parentRefs:
+          - name: envoy-internal
+            namespace: envoy-gateway
+            sectionName: https
+        rules:
+          # The login of Bazarr is off, so the gateway asks Authelia before it
+          # forwards a request (securitypolicy.yaml). Bazarr cannot serve TLS
+          # itself, so this hop is HTTP.
+          - backendRefs:
+              - name: *app
+                port: *port
+
+    persistence:
+      settings:
+        type: configMap
+        name: bazarr-settings
+        advancedMounts:
+          bazarr:
+            settings:
+              - path: /settings
+                readOnly: true
+      # advancedMounts: without them, app-template mounts every persistence
+      # item into every container; scope app data to the app container only
+      config:
+        existingClaim: *app
+        advancedMounts:
+          bazarr:
+            settings:
+              - path: /config
+            app:
+              - path: /config
+      data:
+        existingClaim: media-nfs
+        advancedMounts:
+          bazarr:
+            app:
+              # The same paths as in Sonarr and Radarr, so no path mapping is
+              # needed. Bazarr writes the subtitles next to the video files.
+              - path: /data/TV
+                subPath: TV
+              - path: /data/Movies
+                subPath: Movies
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          bazarr:
+            app:
+              - path: /tmp

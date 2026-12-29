@@ -13,6 +13,7 @@ resources:
   - ./sabnzbd/ks.yaml
   - ./seerr/ks.yaml
   - ./lidarr/ks.yaml
+  - ./bazarr/ks.yaml
   - ./sonarr/ks.yaml
   - ./radarr/ks.yaml
   - ./recyclarr/ks.yaml
