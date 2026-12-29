@@ -111,16 +111,10 @@ spec:
           - name: envoy-external
             namespace: envoy-gateway
             sectionName: https
-          - name: tunnel
-            namespace: envoy-gateway
-            sectionName: https
           - name: public
             namespace: envoy-gateway
             sectionName: https
           - name: envoy-external
-            namespace: envoy-gateway
-            sectionName: https-apex
-          - name: tunnel
             namespace: envoy-gateway
             sectionName: https-apex
           - name: public

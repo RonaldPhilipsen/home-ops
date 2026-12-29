@@ -177,7 +177,7 @@ spec:
         # them forever, so every old label set stays active in vmsingle).
         metrics_expiration: 5m
       # Metrics from the spans of the external senders (otlp/external only),
-      # for the Claude Platform and Cloudflare Workers dashboards. The
+      # for the Claude Platform dashboard. The
       # connector keeps no state: it sends delta values per batch, so the
       # dashboards sum them with sum_over_time.
       signal_to_metrics:
@@ -254,39 +254,6 @@ spec:
             histogram:
               buckets: [0.25, 0.5, 1, 2, 5, 10, 20, 30, 60, 120]
               value: Double(span.attributes["gen_ai.response.time_to_first_chunk"])
-          # Cloudflare sets these attributes on the root span of each Worker
-          # invocation only.
-          - name: cloudflare.workers.invocations
-            description: Worker invocations
-            conditions: &cloudflare_root
-              - span.attributes["cloudflare.outcome"] != nil
-            include_resource_attributes: &cloudflare_resource
-              - key: service.name
-            attributes:
-              - key: cloudflare.outcome
-              - key: cloudflare.handler_type
-                default_value: unknown
-            sum:
-              value: "1"
-              monotonic: true
-          - name: cloudflare.workers.cpu_time
-            description: CPU time per Worker invocation
-            unit: ms
-            conditions:
-              - span.attributes["cloudflare.cpu_time_ms"] != nil
-            include_resource_attributes: *cloudflare_resource
-            histogram:
-              buckets: [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 5000, 30000]
-              value: Double(span.attributes["cloudflare.cpu_time_ms"])
-          - name: cloudflare.workers.wall_time
-            description: Wall time per Worker invocation
-            unit: ms
-            conditions:
-              - span.attributes["cloudflare.wall_time_ms"] != nil
-            include_resource_attributes: *cloudflare_resource
-            histogram:
-              buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000]
-              value: Double(span.attributes["cloudflare.wall_time_ms"])
     exporters:
       otlphttp/victoriametrics:
         # HTTPS backends: verify against the internal CA

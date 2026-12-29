@@ -43,7 +43,7 @@ My cluster runs [Talos](https://talos.dev/) on bare metal. The nodes boot the in
 
 - [Cilium](https://cilium.io/): CNI, load balancer IPs, and the [Gateway API](https://gateway-api.sigs.k8s.io/) implementation for the `external` and `internal` gateways.
 - [cert-manager](https://cert-manager.io/docs/) and [trust-manager](https://cert-manager.io/docs/trust/trust-manager/): Let's Encrypt certificates for the gateways, and internal CAs for TLS between services.
-- [external-dns](https://github.com/kubernetes-sigs/external-dns): writes DNS records for the gateway routes to Pi-hole, the Omada controller, and Cloudflare (see [DNS](#-dns)).
+- [external-dns](https://github.com/kubernetes-sigs/external-dns): writes DNS records for the gateway routes to Pi-hole, the Omada controller, and deSEC (see [DNS](#-dns)).
 - [external-secrets](https://github.com/external-secrets/external-secrets/): Kubernetes secrets from [1Password](https://1password.com/).
 - [Piraeus](https://piraeus.io/): replicated block storage with LINSTOR and DRBD.
 - [CloudNativePG](https://cloudnative-pg.io/): Postgres clusters, with backups to Garage.
@@ -89,7 +89,7 @@ The alternative solution to these two problems would be to host a Kubernetes clu
 | Service                                   | Use                                                            | Cost          |
 | ----------------------------------------- | -------------------------------------------------------------- | ------------- |
 | [1Password](https://1password.com/)       | Secrets with [External Secrets](https://external-secrets.io/)  | ~$60/yr       |
-| [Cloudflare](https://www.cloudflare.com/) | Domain, public DNS, Tunnel and Workers                         | Free          |
+| [deSEC](https://desec.io/)                | Public DNS                                                     | Free          |
 | [GitHub](https://github.com/)             | Mirror of this repository and second way to publish the manifests | Free          |
 |                                           |                                                                | Total: ~$5/mo |
 
@@ -105,12 +105,10 @@ I run Pi-hole on the CM3588, so that DNS stays up when I work on the cluster. Th
 
 ### Public DNS
 
-Two more `external-dns` instances write to [Cloudflare](https://www.cloudflare.com/):
+Two more `external-dns` instances write to [deSEC](https://desec.io/):
 
-- `cloudflare-dns` reads the HTTPRoutes and GRPCRoutes on the `external` gateway. It publishes proxied records, and the traffic comes in through the Cloudflare Tunnel.
-- `cloudflare-dns-private` reads only DNSEndpoints with the label `dns.rphilipsen.nl/public=true`. It publishes DNS-only records: the WAN address for `home`, `mc` and `vpn`, and LAN addresses for the NAS names that must resolve when Pi-hole is down.
-
-`external-dns-desec` writes the records of `lisro.nl` and `philipsen.dev` to [deSEC](https://desec.io/). It reads them from the DNSEndpoints in [external-dns-desec](./kubernetes/apps/network/external-dns-desec/).
+- `external-dns-desec-routes` reads the HTTPRoutes and GRPCRoutes on the gateway `public`. The names point to a VPS, and [Towonel](./kubernetes/apps/network/towonel-agent/) carries the traffic from there to the cluster.
+- `external-dns-desec` reads the DNSEndpoints with the label `dns.rphilipsen.nl/public`. It publishes the other records, such as mail and the WAN address for `home`, `mc` and `vpn`. It never publishes a LAN address.
 
 ---
 

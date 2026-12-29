@@ -9,14 +9,13 @@ components:
 resources:
   - ./namespace.yaml
   - ./netpol.yaml
-  - ./cloudflare-tunnel/ks.yaml
   - ./towonel-agent/ks.yaml
-  - ./cloudflare-dns/ks.yaml
+  - ./external-dns-crds/ocirepository.yaml
+  - ./external-dns-crds/ks.yaml
   - ./wan-dns/ks.yaml
   - ./external-dns-desec/ks.yaml
   - ./external-dns-omada/ks.yaml
   - ./omada-dashboards/ks.yaml
-  - ./cloudflare-workers/ks.yaml
   - ./omada-cert-sync/ks.yaml
   - ./external-dns-pihole/ks.yaml
   - ./k8s-gateway/ks.yaml

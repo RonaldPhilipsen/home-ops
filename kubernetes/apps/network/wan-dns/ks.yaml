@@ -9,9 +9,9 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # The DNSEndpoint CRD and cloudflare-dns-private, which publishes the records
+  # The DNSEndpoint CRD
   dependsOn:
-    - name: cloudflare-dns
+    - name: external-dns-crds
       namespace: *namespace
   interval: 1h
   path: ./kubernetes/apps/network/wan-dns/app

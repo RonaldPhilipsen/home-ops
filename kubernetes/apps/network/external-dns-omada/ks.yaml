@@ -8,6 +8,9 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  # The DNSEndpoint CRD
+  dependsOn:
+    - name: external-dns-crds
   interval: 1h
   path: ./kubernetes/apps/network/external-dns-omada/app
   prune: true

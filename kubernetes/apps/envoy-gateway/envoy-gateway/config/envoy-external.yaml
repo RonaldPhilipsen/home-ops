@@ -1,6 +1,6 @@
 ---
 # The public services for the LAN. The internet does not reach this gateway:
-# it uses the gateways tunnel and public.
+# it uses the gateway public.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/gateway_v1.json
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway

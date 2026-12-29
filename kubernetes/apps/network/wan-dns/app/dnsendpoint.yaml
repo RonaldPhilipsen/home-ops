@@ -1,8 +1,7 @@
 ---
-# Public names that point at the WAN address of the house, not at the
-# Cloudflare tunnel. cloudflare-dns-private publishes them (label
-# dns.rphilipsen.nl/public) as DNS-only records. The LAN instances (Omada,
-# Pi-hole) skip them (label dns.rphilipsen.nl/lan: "false"), and so does
+# Public names that point at the WAN address of the house, not at the VPS.
+# external-dns-desec publishes them (label dns.rphilipsen.nl/public). The LAN
+# instances (Omada, Pi-hole) skip them (label dns.rphilipsen.nl/lan: "false"), and so does
 # k8s-gateway (label k8s-gateway.dns/ignore): on the LAN, mc has its own A
 # record to the external gateway (external-dns-omada).
 #
@@ -30,9 +29,6 @@ spec:
       recordType: A
       recordTTL: 300
       targets: ["192.0.2.1"]
-      providerSpecific:
-        - name: external-dns.alpha.kubernetes.io/cloudflare-proxied
-          value: "false"
 ---
 # Services that the router forwards from the WAN address:
 #   mc:  Minecraft, TCP 25565 and UDP 19132 to the external gateway
@@ -52,13 +48,7 @@ spec:
       recordType: CNAME
       recordTTL: 300
       targets: ["home.rphilipsen.nl"]
-      providerSpecific:
-        - name: external-dns.alpha.kubernetes.io/cloudflare-proxied
-          value: "false"
     - dnsName: "vpn.rphilipsen.nl"
       recordType: CNAME
       recordTTL: 300
       targets: ["home.rphilipsen.nl"]
-      providerSpecific:
-        - name: external-dns.alpha.kubernetes.io/cloudflare-proxied
-          value: "false"

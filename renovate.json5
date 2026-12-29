@@ -165,8 +165,6 @@
         'kubernetes/apps/kube-system/intel-device-plugin/gpu/helmrelease.yaml',
         'kubernetes/apps/kube-system/metrics-server/app/helmrelease.yaml',
         'kubernetes/apps/kube-system/reloader/app/helmrelease.yaml',
-        'kubernetes/apps/network/cloudflare-dns/app/helmrelease-private.yaml',
-        'kubernetes/apps/network/cloudflare-dns/app/helmrelease.yaml',
         'kubernetes/apps/network/external-dns-omada/app/helmrelease.yaml',
         'kubernetes/apps/network/external-dns-pihole/app/helmrelease.yaml',
         'kubernetes/apps/observability/grafana/app/helmrelease.yaml',
@@ -353,14 +351,6 @@
       groupName: 'Talos',
       separateMinorPatch: true,
       minimumGroupSize: 6,
-    },
-    {
-      description: ['Group the cloudflared CLI with the tunnel image'],
-      matchPackageNames: [
-        'cloudflare/cloudflared',
-        'docker.io/cloudflare/cloudflared',
-      ],
-      groupName: 'cloudflared',
     },
     {
       description: ['Group the gitleaks CLI with the pre-commit hook'],

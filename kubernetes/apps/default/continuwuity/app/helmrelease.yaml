@@ -118,9 +118,6 @@ spec:
           - name: envoy-external
             namespace: envoy-gateway
             sectionName: https
-          - name: tunnel
-            namespace: envoy-gateway
-            sectionName: https
           - name: public
             namespace: envoy-gateway
             sectionName: https
@@ -133,9 +130,6 @@ spec:
           external-dns.kubernetes.io/external: "true"
         parentRefs:
           - name: envoy-external
-            namespace: envoy-gateway
-            sectionName: https-apex
-          - name: tunnel
             namespace: envoy-gateway
             sectionName: https-apex
           - name: public
@@ -161,9 +155,6 @@ spec:
           external-dns.kubernetes.io/external: "true"
         parentRefs:
           - name: envoy-external
-            namespace: envoy-gateway
-            sectionName: https-apex
-          - name: tunnel
             namespace: envoy-gateway
             sectionName: https-apex
           - name: public

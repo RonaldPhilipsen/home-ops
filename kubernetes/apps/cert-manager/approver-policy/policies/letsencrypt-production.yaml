@@ -1,5 +1,5 @@
 ---
-# Public certificates through the Cloudflare DNS-01 solver. Each namespace
+# Public certificates through the DNS-01 solver of deSEC. Each namespace
 # may only request the names listed for it below; other namespaces are not
 # selected, so their requests are never approved. To add a host, add it to
 # both lists (selector and rule).

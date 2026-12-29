@@ -3,20 +3,16 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: &app cloudflare-tunnel
-  namespace: &namespace network
+  name: external-dns-crds
+  namespace: network
 spec:
-  commonMetadata:
-    labels:
-      app.kubernetes.io/name: *app
   interval: 1h
-  path: ./kubernetes/apps/network/cloudflare-tunnel/app
-  prune: true
+  path: ./external-dns/crds
+  # A deleted definition deletes every DNSEndpoint, and then the DNS records
+  prune: false
   retryInterval: 2m
   sourceRef:
     kind: OCIRepository
-    name: flux-system
-    namespace: flux-system
-  targetNamespace: *namespace
+    name: external-dns-crds
   timeout: 5m
-  wait: false
+  wait: true

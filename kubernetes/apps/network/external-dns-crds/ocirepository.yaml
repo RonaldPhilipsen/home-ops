@@ -1,0 +1,18 @@
+---
+# The definitions (CRDs) of external-dns, as plain files from its chart. Several
+# apps have DNSEndpoints, and Flux can apply those only after the definition.
+# Keep the version equal to the charts of external-dns.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/ocirepository-source-v1.json
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: external-dns-crds
+spec:
+  interval: 15m
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: extract
+  ref:
+    tag: 1.24.0
+    digest: sha256:1273036048cd516dfd077a27b653c15c28aba69b676ec3b081e00be90abec8a5
+  url: oci://registry.k8s.io/external-dns/charts/external-dns

@@ -2,12 +2,11 @@
 # The two OCI registries: Zot on the NAS (see opentofu/) and Zot in the cluster (see
 # storage/zot). Flux must not need a gateway to fetch a fix, so manifests points at
 # the registries themselves. Pi-hole keeps the records when the cluster
-# is down. Pi-hole runs on the NAS, so cloudflare-dns-private also publishes some of
-# them in the public zone. The nodes ask that zone when the NAS is down.
+# is down. When the NAS is down, the nodes ask Blocky, which gets the names from
+# k8s-gateway.
 #
-# registry and registry-cluster have no dns.rphilipsen.nl/public label, so only the
-# LAN DNS has them: Pi-hole, the Omada controller and Blocky through k8s-gateway.
-# A public record would show the address plan of the LAN. The NAS must resolve
+# None of these names has the label dns.rphilipsen.nl/public, because a public
+# record would show the address plan of the LAN. The NAS must resolve
 # registry-cluster through Pi-hole or a hosts entry, because Zot on the NAS syncs
 # from it.
 #
@@ -38,8 +37,6 @@ apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:
   name: registry-manifests
-  labels:
-    dns.rphilipsen.nl/public: "true"
 spec:
   endpoints:
     # Flux reads the manifests from the one that answers
@@ -52,8 +49,6 @@ apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:
   name: registry-routes
-  labels:
-    dns.rphilipsen.nl/public: "true"
 spec:
   endpoints:
     - dnsName: "image-cache.rphilipsen.nl"
@@ -61,13 +56,11 @@ spec:
       targets: ["172.16.21.31"]
 ---
 # OTLP endpoint for senders on the LAN, such as the NAS. The route is on the
-# internal gateway only. The NAS asks the public zone, so it needs this record.
+# internal gateway only. The NAS has a hosts entry for this name.
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
 metadata:
   name: otlp-internal
-  labels:
-    dns.rphilipsen.nl/public: "true"
 spec:
   endpoints:
     - dnsName: "otlp-internal.rphilipsen.nl"

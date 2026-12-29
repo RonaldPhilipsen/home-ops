@@ -23,17 +23,12 @@ spec:
       data:
         token: |
           {{ .anthropic }} anthropic
-          {{ .cloudflare }} cloudflare
           {{ .nas }} nas
           {{ .vps }} vps
   data:
     - secretKey: anthropic
       remoteRef:
         key: otlp-external-anthropic
-        property: password
-    - secretKey: cloudflare
-      remoteRef:
-        key: otlp-external-cloudflare
         property: password
     - secretKey: nas
       remoteRef:
@@ -127,9 +122,6 @@ spec:
     - name: envoy-external
       namespace: envoy-gateway
       sectionName: https
-    - name: tunnel
-      namespace: envoy-gateway
-      sectionName: https
     - name: public
       namespace: envoy-gateway
       sectionName: https
@@ -138,8 +130,6 @@ spec:
         - name: otlp-external
           port: 4319
 ---
-# The tunnel reaches the gateway over HTTP/2 (http2Origin), and Cloudflare
-# passes gRPC only when gRPC is on in the zone's Network settings.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/grpcroute_v1.json
 apiVersion: gateway.networking.k8s.io/v1
 kind: GRPCRoute
@@ -151,9 +141,6 @@ spec:
   hostnames: ["otlp-grpc.rphilipsen.nl"]
   parentRefs:
     - name: envoy-external
-      namespace: envoy-gateway
-      sectionName: https
-    - name: tunnel
       namespace: envoy-gateway
       sectionName: https
     - name: public

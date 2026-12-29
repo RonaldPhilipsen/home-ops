@@ -1,7 +1,7 @@
 ---
 # Base policy for every pod in the namespace. The pods here talk to the
 # outside by design, so each app gets its own egress policy below. This keeps
-# one app (cloudflared, the entry point from the internet) from using the
+# one app from using the
 # allowance of another.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -57,66 +57,6 @@ spec:
         - ports:
             - port: "4317"
               protocol: TCP
----
-# cloudflared: the Cloudflare edge, the external gateway, and the backends of
-# the public routes. Cilium checks gateway traffic with the identity of the
-# first sender, so cloudflared needs egress to each backend as well as to the
-# gateway. The list holds every namespace that has a route on the external
-# gateway: add a namespace here with its first public route.
-#
-# No node ports, no LAN, no API server beyond the base policy.
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: cloudflare-tunnel
-spec:
-  endpointSelector:
-    matchLabels:
-      k8s:app.kubernetes.io/name: cloudflare-tunnel
-  egress:
-    # Cloudflare edge: QUIC and HTTP/2 on 7844, API calls on 443
-    - toCIDRSet:
-        - cidr: 0.0.0.0/0
-          except:
-            - 10.0.0.0/8
-            - 172.16.0.0/12
-            - 192.168.0.0/16
-            - 169.254.0.0/16
-      toPorts:
-        - ports:
-            - port: "7844"
-              protocol: UDP
-            - port: "7844"
-              protocol: TCP
-            - port: "443"
-              protocol: TCP
-    # The Envoy gateway tunnel. The rules below are for the Cilium gateway.
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway
-            k8s:gateway.envoyproxy.io/owning-gateway-name: tunnel
-      toPorts:
-        - ports:
-            - port: "10443" # Port 443 of the Service
-              protocol: TCP
-    - toEntities:
-        - ingress
-    - toEndpoints:
-        - matchExpressions:
-            - key: k8s:io.kubernetes.pod.namespace
-              operator: In
-              values:
-                - ai
-                - default
-                - flux-system
-                - forgejo
-                - games
-                - immich
-                - jellyfin
-                - media
-                - observability
-                - renovate
-                - security
 ---
 # The Towonel agent: the VPS (HTTPS to the hub, QUIC to the edge) and the gateway
 # public. No API server, no LAN, no other pods of this namespace.
@@ -208,9 +148,8 @@ spec:
             - port: "80"
               protocol: TCP
 ---
-# external-dns (Cloudflare, deSEC, Pi-hole, Omada) and the Omada certificate
-# sync: HTTPS to the Cloudflare and deSEC APIs, and to the Pi-hole and Omada
-# hosts on the LAN.
+# external-dns (deSEC, Pi-hole, Omada) and the Omada certificate sync: HTTPS to
+# the deSEC API, and to the Pi-hole and Omada hosts on the LAN.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

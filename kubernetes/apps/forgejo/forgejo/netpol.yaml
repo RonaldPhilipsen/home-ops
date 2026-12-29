@@ -31,8 +31,7 @@ spec:
     matchLabels:
       k8s:app.kubernetes.io/name: forgejo
   ingress:
-    # HTTPS from the external gateway. Cilium checks gateway traffic with the
-    # identity of the first sender, so cloudflared needs its own rule.
+    # HTTPS from the gateways
     - fromEntities:
         - ingress
       toPorts:
@@ -48,14 +47,6 @@ spec:
             - port: "3000"
               protocol: TCP
             - port: "2222"
-              protocol: TCP
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: network
-            k8s:app.kubernetes.io/name: cloudflare-tunnel
-      toPorts:
-        - ports:
-            - port: "3000"
               protocol: TCP
     # The runners, their jobs and Renovate, through git.rphilipsen.nl
     - fromEndpoints:

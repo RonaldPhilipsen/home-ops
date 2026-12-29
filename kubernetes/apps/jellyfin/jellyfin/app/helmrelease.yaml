@@ -153,7 +153,7 @@ spec:
                   "$f"
                 # Jellyfin accepts X-Forwarded-For only from these addresses:
                 # the nodes and the pod network. Traffic from the internet
-                # passes two pods, the Cloudflare tunnel and the gateway.
+                # passes two pods, the Towonel agent and the gateway.
                 # Without this list, Jellyfin sees each client as a local one.
                 # The first command gives an empty element the same two lines
                 # that a filled element has.
@@ -183,9 +183,6 @@ spec:
         hostnames: [*url]
         parentRefs:
           - name: envoy-external
-            namespace: envoy-gateway
-            sectionName: https
-          - name: tunnel
             namespace: envoy-gateway
             sectionName: https
           - name: public

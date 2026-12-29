@@ -1,8 +1,8 @@
 ---
 # Keeps home.rphilipsen.nl on the current WAN address. Cloudflare's trace page
 # reports the address a request comes from; the job patches the home
-# DNSEndpoint only when that address changed. cloudflare-dns-private then
-# updates the record in Cloudflare.
+# DNSEndpoint only when that address changed. external-dns-desec then
+# updates the record at deSEC.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/cronjob.json
 apiVersion: batch/v1
 kind: CronJob
