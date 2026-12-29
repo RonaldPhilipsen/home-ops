@@ -4,3 +4,6 @@
 # kubernetes/apps/network/external-dns-omada/app/dnsendpoint-nas.yaml.
 # Change both together. Zot on the NAS syncs from this name.
 172.16.21.92 registry-cluster.rphilipsen.nl
+# The telemetry of the NAS goes to this name. The address comes from the
+# DNSEndpoint otlp-internal in the same file.
+172.16.21.31 otlp-internal.rphilipsen.nl

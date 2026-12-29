@@ -2,9 +2,11 @@
 apiVersion: v1alpha1
 kind: ResolverConfig
 nameservers:
-  - address: 172.16.20.7
+  - address: 172.16.20.7 # Pi-hole
+  # Blocky in the cluster. It also knows the LAN names, which are not in public
+  # DNS, so Flux and the image cache still work when the NAS is down.
+  - address: 172.16.21.53
   - address: 1.1.1.1
-  - address: 1.0.0.1
 searchDomains:
   disableDefault: true
 hostDNS:
