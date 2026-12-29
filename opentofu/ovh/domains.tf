@@ -26,12 +26,8 @@ locals {
     }
     "rphilipsen.nl" = {
       desec = "zone"
-      ds_records = [{
-        tag        = 2371
-        algorithm  = "ECDSAP256SHA256"
-        flags      = "KEY_SIGNING_KEY"
-        public_key = "mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+KkxLbxILfDLUT0rAK9iUzy1L53eKGQ=="
-      }]
+      # No key during the move, because the zone at deSEC has another one
+      ds_records = []
     }
   }
 
