@@ -116,6 +116,11 @@ spec:
           value: max-age=31536000; includeSubDomains
   tls:
     alpnProtocols: ["h2", "http/1.1"]
+  # The defaults of 64 KiB and 1 MiB limit an upload over the VPS to 10 Mbit/s,
+  # because the client waits for a round trip after each window.
+  http2:
+    initialStreamWindowSize: 2Mi
+    initialConnectionWindowSize: 8Mi
   timeout:
     http:
       # An idle WebSocket stays open for an hour
