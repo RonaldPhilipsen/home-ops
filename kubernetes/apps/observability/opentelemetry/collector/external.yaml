@@ -25,6 +25,7 @@ spec:
           {{ .anthropic }} anthropic
           {{ .cloudflare }} cloudflare
           {{ .nas }} nas
+          {{ .vps }} vps
   data:
     - secretKey: anthropic
       remoteRef:
@@ -37,6 +38,10 @@ spec:
     - secretKey: nas
       remoteRef:
         key: otlp-external-nas
+        property: password
+    - secretKey: vps
+      remoteRef:
+        key: otlp-external-vps
         property: password
 ---
 # Backend TLS for the public receiver, issued by the internal CA. The
