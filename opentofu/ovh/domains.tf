@@ -25,8 +25,7 @@ locals {
       ds_records = []
     }
     "rphilipsen.nl" = {
-      desec = "delegated"
-      # No key during the move, because the zone at deSEC has another one
+      desec      = "signed"
       ds_records = []
     }
   }
