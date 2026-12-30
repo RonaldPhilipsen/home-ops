@@ -85,12 +85,12 @@ Do not create a new array or a new file system. Both commands destroy the data.
     ```sh
     sudo mkdir -p /mnt/storage /exports/{config,Media,Photos,data,Volsync}
     sudo tee -a /etc/fstab <<'EOF'
-    UUID=0f534007-59d8-42ee-b10e-c142cb46611a /mnt/storage btrfs defaults 0 0
-    /mnt/storage/config  /exports/config  none defaults,bind 0 0
-    /mnt/storage/Media   /exports/Media   none defaults,bind 0 0
-    /mnt/storage/Photos  /exports/Photos  none defaults,bind 0 0
-    /mnt/storage/data    /exports/data    none defaults,bind 0 0
-    /mnt/storage/Volsync /exports/Volsync none defaults,bind 0 0
+    UUID=0f534007-59d8-42ee-b10e-c142cb46611a /mnt/storage btrfs defaults,nosuid,nodev 0 0
+    /mnt/storage/config  /exports/config  none defaults,bind,nosuid,nodev 0 0
+    /mnt/storage/Media   /exports/Media   none defaults,bind,nosuid,nodev 0 0
+    /mnt/storage/Photos  /exports/Photos  none defaults,bind,nosuid,nodev 0 0
+    /mnt/storage/data    /exports/data    none defaults,bind,nosuid,nodev 0 0
+    /mnt/storage/Volsync /exports/Volsync none defaults,bind,nosuid,nodev 0 0
     EOF
     sudo systemctl daemon-reload
     sudo mount -a
@@ -100,21 +100,16 @@ Do not create a new array or a new file system. Both commands destroy the data.
 
 ### Share the files with NFS
 
-1. On the NAS, add the shares and load them:
+1. On your workstation, in this repository, copy the list of shares to the NAS. OpenTofu installs the same file later.
 
     ```sh
-    clients="172.16.20.4 172.16.20.5 172.16.20.6 172.16.99.0/24"
-    line="/exports"
-    for c in $clients; do line="$line $c(ro,root_squash,no_subtree_check,fsid=0)"; done
-    echo "$line" | sudo tee -a /etc/exports
-    for share in Media Photos config data Volsync; do
-        line="/exports/$share"
-        for c in $clients; do line="$line $c(rw,no_root_squash,no_subtree_check)"; done
-        echo "$line" | sudo tee -a /etc/exports
-    done
-    sudo sed -i '/^\/exports /s|$| 172.16.10.24(ro,all_squash,subtree_check,fsid=0)|' /etc/exports
-    sudo sed -i '/^\/exports\/Media /s|$| 172.16.10.24(ro,all_squash,subtree_check)|' /etc/exports
-    sudo exportfs -ra
+    scp opentofu/host/files/nfs/exports 172.16.20.7:/tmp/exports
+    ```
+
+    Then install it on the NAS. You load it in step 5.
+
+    ```sh
+    sudo install -m 0644 -o root -g root /tmp/exports /etc/exports
     ```
 
     The clients are the three Kubernetes nodes and the management VLAN (Mgmt, VLAN 99, 172.16.99.0/24), where the admin workstation is. Home Assistant (172.16.10.24) gets only its backups and read-only Media. Do not add the default LAN, `*` or a wider range, because NFS trusts the client address and `no_root_squash` gives root access to the files. The Garage data is in `/mnt/storage/garage`, outside the exports, so no share shows it. A client with root can still reach it through an export of the array that has `no_subtree_check`.
@@ -130,10 +125,11 @@ Do not create a new array or a new file system. Both commands destroy the data.
 
     If `ls` shows a file, move it to the array before the `chmod`. Never add `crossmnt` or `nohide` to the line of 172.16.10.24, because then Home Assistant can enter the four shares.
 
-3. Create the user and the folder for the Home Assistant backups. The backups are in an image with its own file system, because an NFS export is no boundary inside a file system.
+3. Create the user and the folder for the Home Assistant backups. The backups are in an image with its own file system, because an NFS export is no boundary inside a file system. The number 989 is in the list of shares. If another user or group has it, take a free number, and change `anonuid` and `anongid` in `opentofu/host/files/nfs/exports` and in `/etc/exports`.
 
     ```sh
-    sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin ha-backup
+    sudo groupadd --system --gid 989 ha-backup
+    sudo useradd --system --uid 989 --gid 989 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin ha-backup
     sudo install -d -m 0700 /mnt/storage/home-assistant
     sudo mkdir -p /exports/home-assistant
     ```
@@ -145,7 +141,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo mkfs.ext4 -m 0 -T largefile -L ha-backups /mnt/storage/home-assistant/backups.img
     ```
 
-5. Mount the image and export it.
+5. Mount the image, and load the shares.
 
     ```sh
     echo "/mnt/storage/home-assistant/backups.img /exports/home-assistant ext4 loop,nofail,nosuid,nodev,noexec,noatime,discard,x-systemd.requires-mounts-for=/mnt/storage,x-systemd.before=nfs-server.service 0 0" | sudo tee -a /etc/fstab
@@ -153,7 +149,6 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo mount /exports/home-assistant
     sudo chown -R ha-backup:ha-backup /exports/home-assistant
     sudo chmod 0700 /exports/home-assistant
-    echo "/exports/home-assistant 172.16.10.24(rw,sync,sec=sys,all_squash,anonuid=$(id -u ha-backup),anongid=$(id -g ha-backup),no_subtree_check,mountpoint)" | sudo tee -a /etc/exports
     sudo exportfs -ra
     ```
 

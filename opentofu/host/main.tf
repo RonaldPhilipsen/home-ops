@@ -112,7 +112,19 @@ module "hosts" {
   depends_on = [module.otelcol]
 }
 
-# Fixed ports for the NFSv3 helpers, so that the firewall can allow them
+# The data disk and the shares without setuid programs and device files
+module "mounts" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/mounts"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.hosts]
+}
+
+# The NFS exports, and fixed ports for the NFSv3 helpers, so that the firewall can
+# allow them
 module "nfs" {
   source = "./service"
 
@@ -120,7 +132,7 @@ module "nfs" {
   files         = "${path.module}/files/nfs"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.hosts]
+  depends_on = [module.mounts]
 }
 
 # Only the ports in use, each from the networks that need it. After garage and

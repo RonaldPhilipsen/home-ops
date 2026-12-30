@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for th
 
 | Directory | Content | Access |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the fixed NFS ports, the firewall, the IPv6 router | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the mount options of the shares, the NFS exports and fixed ports, the firewall, the IPv6 router | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
@@ -139,7 +139,7 @@ The module `firewall` in `host` lets only the ports in use into the NAS. It uses
 
 The rules also accept ping, IPv6 neighbor discovery, DHCP answers, the loopback interface and the answers to connections that the NAS opened. All private networks means 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16, because devices on several VLANs use DNS and the time server of the NAS. The rules drop all other IPv6 to the NAS itself. The IPv6 traffic of the home devices has its own table, see [IPv6](#ipv6).
 
-The kopiur repositories mount paths such as `/exports/Volsync/kopia`, and only NFSv3 finds those paths. NFSv3 needs mountd, statd and lockd, and these get a new port at each start. The module `nfs` gives them fixed ports in `/etc/nfs.conf.d/10-home-ops-ports.conf` and `/etc/modprobe.d/lockd-ports.conf`. The script restarts nothing, because a restart of mountd also restarts the NFS server, and then all clients wait about 90 seconds. The new ports apply at the next start of the NFS server. Until then, the module `firewall` refuses to load the rules. To add an NFS client, change `/etc/exports` and the set `nfs_clients`.
+The kopiur repositories mount paths such as `/exports/Volsync/kopia`, and only NFSv3 finds those paths. NFSv3 needs mountd, statd and lockd, and these get a new port at each start. The module `nfs` gives them fixed ports in `/etc/nfs.conf.d/10-home-ops-ports.conf` and `/etc/modprobe.d/lockd-ports.conf`. The script restarts nothing, because a restart of mountd also restarts the NFS server, and then all clients wait about 90 seconds. The new ports apply at the next start of the NFS server. Until then, the module `firewall` refuses to load the rules. To add an NFS client, see [NFS exports and mounts](#nfs-exports-and-mounts).
 
 Before it changes anything, the script checks the RPC ports and each open connection to the NAS. It stops and names a port or a client that the rules drop. After the change, it checks that Garage is still healthy. If Garage is not healthy, the script restores the previous rules.
 
@@ -189,6 +189,30 @@ sudo systemctl stop nas-firewall.service
 Stop deletes only the table, and all ports are open. At the next boot, or with `sudo systemctl start nas-firewall.service`, the rules return. To remove the firewall, also run `sudo systemctl disable nas-firewall.service`.
 
 To go back to the older rule for only the Garage port, first stop and disable `nas-firewall.service`. Then revert the commit and apply `host` again.
+
+## NFS exports and mounts
+
+The module `nfs` in `host` installs `/etc/exports` from `host/files/nfs/exports` and loads it with `exportfs -ra`. This does not restart the NFS server. If the file does not load, the script restores the previous one.
+
+To add or remove an NFS client, change these three places together:
+
+- `host/files/nfs/exports`
+- the set `nfs_clients` in `host/files/firewall/nas-firewall.nft`
+- the pattern `nfs_clients` in `host/files/firewall/install.sh`
+
+The module `mounts` gives `/mnt/storage` and the five shares the options `nosuid` and `nodev`. Programs on the NAS then ignore setuid bits and device files there. NFS clients see no difference. The script adds the options to the six lines in `/etc/fstab` and leaves the rest of the file alone, because an error in this file can stop the boot. It then changes the mounts in place, without an unmount or a restart. If a step fails, it restores the file and the options. The previous file stays in `/var/backups/opentofu-fstab`.
+
+A service with its own view of the file system, such as Garage or Pi-hole, gets the new options at its next start.
+
+To see the options, run this command on the NAS. Each line must show `nosuid,nodev`:
+
+```sh
+findmnt -rno TARGET,OPTIONS | grep -E '^/(mnt/storage|exports/)'
+```
+
+To test both modules without the NAS, run `opentofu/host/tests/nfs.sh`. It needs podman, but not root.
+
+To go back, revert the commit and apply `host`. This does not remove the mount options. To remove them, restore `/var/backups/opentofu-fstab` to `/etc/fstab` and reboot.
 
 ## IPv6
 
@@ -519,11 +543,11 @@ Home Assistant writes its backups to the NFS export `/exports/home-assistant`. T
 
 The image is there for security. A client with root can ask the NFS server for any file on the file system behind its export. A folder or a btrfs subvolume of the array does not stop this, but a separate file system does.
 
-OpenTofu does not manage the image or the export. Both are set up by hand, see "Share the files with NFS" in [Disaster-recovery.md](../Disaster-recovery.md). All writes of Home Assistant get the user `ha-backup`. On `/exports` and `/exports/Media`, the option `subtree_check` limits Home Assistant to the exported folders.
+OpenTofu manages the export, but not the image and its line in `/etc/fstab`. You set these up by hand, see "Share the files with NFS" in [Disaster-recovery.md](../Disaster-recovery.md). All writes of Home Assistant get the user `ha-backup`. On `/exports` and `/exports/Media`, the option `subtree_check` limits Home Assistant to the exported folders.
 
 If the image is not mounted, the NFS server still starts. Home Assistant then sees an empty folder that it cannot write to. After you mount another file system there, reload the storage in Home Assistant under Settings > System > Storage.
 
-Keep the option `mountpoint` in `/etc/exports`. Without it, the NFS server depends on the mount, and `systemctl stop` of the mount stops NFS for the cluster.
+Keep the option `mountpoint` in `host/files/nfs/exports`. Without it, the NFS server depends on the mount, and `systemctl stop` of the mount stops NFS for the cluster.
 
 To make the image larger, run these commands on the NAS. Home Assistant can stay connected.
 

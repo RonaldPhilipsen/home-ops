@@ -1,0 +1,22 @@
+# /etc/exports: the folders that NFS clients can mount, see exports(5). OpenTofu
+# installs this file from opentofu/host/files/nfs in the repository home-ops, so
+# change it there. The set nfs_clients in files/firewall/nas-firewall.nft and the
+# pattern nfs_clients in files/firewall/install.sh must have the same clients.
+#
+# Clients: the Kubernetes nodes 172.16.20.4 (charlie), 172.16.20.5 (beta),
+# 172.16.20.6 (alpha), and the management VLAN 172.16.99.0/24.
+# Home Assistant (172.16.10.24) gets its backup folder and read-only Media.
+#
+# NFSv4 pseudo-root. Clients mount paths relative to it, for example /Media.
+/exports 172.16.20.4(ro,root_squash,no_subtree_check,fsid=0) 172.16.20.5(ro,root_squash,no_subtree_check,fsid=0) 172.16.20.6(ro,root_squash,no_subtree_check,fsid=0) 172.16.99.0/24(ro,root_squash,no_subtree_check,fsid=0) 172.16.10.24(ro,all_squash,subtree_check,fsid=0)
+/exports/Media 172.16.20.4(rw,no_root_squash,no_subtree_check) 172.16.20.5(rw,no_root_squash,no_subtree_check) 172.16.20.6(rw,no_root_squash,no_subtree_check) 172.16.99.0/24(rw,no_root_squash,no_subtree_check) 172.16.10.24(ro,all_squash,subtree_check)
+/exports/Photos 172.16.20.4(rw,no_root_squash,no_subtree_check) 172.16.20.5(rw,no_root_squash,no_subtree_check) 172.16.20.6(rw,no_root_squash,no_subtree_check) 172.16.99.0/24(rw,no_root_squash,no_subtree_check)
+/exports/config 172.16.20.4(rw,no_root_squash,no_subtree_check) 172.16.20.5(rw,no_root_squash,no_subtree_check) 172.16.20.6(rw,no_root_squash,no_subtree_check) 172.16.99.0/24(rw,no_root_squash,no_subtree_check)
+/exports/data 172.16.20.4(rw,no_root_squash,no_subtree_check) 172.16.20.5(rw,no_root_squash,no_subtree_check) 172.16.20.6(rw,no_root_squash,no_subtree_check) 172.16.99.0/24(rw,no_root_squash,no_subtree_check)
+/exports/Volsync 172.16.20.4(rw,no_root_squash,no_subtree_check) 172.16.20.5(rw,no_root_squash,no_subtree_check) 172.16.20.6(rw,no_root_squash,no_subtree_check) 172.16.99.0/24(rw,no_root_squash,no_subtree_check)
+# Home Assistant backups: an image with its own file system, see /etc/fstab. An
+# export is no boundary inside a file system. Do not export a folder of the array
+# here. With mountpoint, the NFS server also starts if the image is not mounted.
+# Home Assistant then sees an empty, read-only folder, so it cannot fill the eMMC.
+# All writes get the user ha-backup.
+/exports/home-assistant 172.16.10.24(rw,sync,sec=sys,all_squash,anonuid=989,anongid=989,no_subtree_check,mountpoint)
