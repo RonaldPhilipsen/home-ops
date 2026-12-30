@@ -1,0 +1,99 @@
+---
+# The rights of the three proxies (vmauth.yaml). The config reloader reads the
+# configuration of its proxy from a Secret through the Kubernetes API. The
+# VictoriaMetrics operator gives a proxy without serviceAccountName a Role that
+# reads every Secret in this namespace. Each proxy has its own service account
+# here instead, and can read only the Secret with its own configuration.
+#
+# The operator makes that Secret: vmauth-config-<name of the VMAuth>. A Role
+# can limit list and watch to one name, because the reloader asks for that
+# name only (field selector metadata.name).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-victoriametrics
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/role.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-victoriametrics
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["vmauth-config-mcp-victoriametrics"]
+    verbs: ["get", "list", "watch"]
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/rolebinding.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-victoriametrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-victoriametrics
+subjects:
+  - kind: ServiceAccount
+    name: mcp-victoriametrics
+    namespace: observability
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-victorialogs
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/role.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-victorialogs
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["vmauth-config-mcp-victorialogs"]
+    verbs: ["get", "list", "watch"]
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/rolebinding.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-victorialogs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-victorialogs
+subjects:
+  - kind: ServiceAccount
+    name: mcp-victorialogs
+    namespace: observability
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-victoriatraces
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/role.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-victoriatraces
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["vmauth-config-mcp-victoriatraces"]
+    verbs: ["get", "list", "watch"]
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.v1/rolebinding.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-victoriatraces
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-victoriatraces
+subjects:
+  - kind: ServiceAccount
+    name: mcp-victoriatraces
+    namespace: observability

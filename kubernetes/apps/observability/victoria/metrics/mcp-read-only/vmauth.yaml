@@ -14,6 +14,7 @@ kind: VMAuth
 metadata:
   name: mcp-victoriametrics
 spec:
+  serviceAccountName: mcp-victoriametrics
   unauthorizedUserAccessSpec:
     url_map:
       - src_paths:
@@ -40,6 +41,7 @@ kind: VMAuth
 metadata:
   name: mcp-victorialogs
 spec:
+  serviceAccountName: mcp-victorialogs
   unauthorizedUserAccessSpec:
     url_map:
       # VictoriaLogs writes are under /insert/ and deletes under /delete/
@@ -54,6 +56,7 @@ kind: VMAuth
 metadata:
   name: mcp-victoriatraces
 spec:
+  serviceAccountName: mcp-victoriatraces
   unauthorizedUserAccessSpec:
     url_map:
       # VictoriaTraces writes are under /insert/ and deletes under /delete/
