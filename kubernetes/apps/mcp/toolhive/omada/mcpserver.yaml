@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: omada
 spec:
-  image: ghcr.io/ronaldphilipsen/omada-mcp:v0.10.0@sha256:fe87c06b0e0d48b7a7007e867de4e99640a85c14cf46a68580ed3f267e820a11
+  image: ghcr.io/ronaldphilipsen/omada-mcp:v0.11.0@sha256:e7a4661e5972fb75b1e70629a12cb0d633772f93f7af231e4d45e734703eea1f
   transport: stdio
   groupRef:
     name: ai-tools
