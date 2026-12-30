@@ -1,0 +1,20 @@
+---
+# The image catalog of home-operations: the PostgreSQL image and the extension
+# images (pgvector, vchord) of all CNPG clusters. The catalog has no version
+# tags, so the digest is the version. A new digest can restart all clusters.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/ocirepository-source-v1.json
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: cnpg-catalog
+spec:
+  interval: 1h
+  ref:
+    tag: latest
+    digest: sha256:a42bca85fbd7323e4c5293ee371f25f9a752754b2a756d3af52217474e5f4a4c
+  url: oci://ghcr.io/home-operations/cnpg-catalogs/minimal-trixie
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: ^https://token\.actions\.githubusercontent\.com$
+        subject: ^https://github\.com/home-operations/cnpg-catalogs/\.github/workflows/release\.yaml@refs/heads/main$

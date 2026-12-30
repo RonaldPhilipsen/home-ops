@@ -78,15 +78,14 @@
       allowedVersions: '<0.7.1',
     },
     {
-      // A merge restarts the database pods. The user picks the time.
-      description: ['No automerge for the PostgreSQL and extension images of the CNPG clusters'],
-      matchDatasources: ['docker'],
-      matchPackageNames: [
-        'ghcr.io/cloudnative-pg/postgresql',
-        'ghcr.io/cloudnative-pg/pgvector',
-        'ghcr.io/ronaldphilipsen/vchord',
-      ],
+      // The catalog has the PostgreSQL and extension images of all CNPG clusters.
+      // A merge can restart all database pods. The user picks the time.
+      description: ['No automerge for the image catalog of the CNPG clusters'],
+      matchPackageNames: ['ghcr.io/home-operations/cnpg-catalogs/**'],
       automerge: false,
+      prBodyNotes: [
+        '**This can restart all PostgreSQL clusters.** Compare the images for major 19 in the [catalog](https://github.com/home-operations/cnpg-catalogs/commits/main/catalogs/minimal-trixie/catalog.yaml). If the version of pgvector or vchord changes, change it in the `Database` resources too.',
+      ],
     },
     {
       // Before version 1.0, an update can change the database in a way that the
@@ -107,15 +106,6 @@
       prBodyNotes: [
         '**This can interrupt the storage of all apps.** A new `piraeus-server` or `drbd-reactor` image, and some operator and chart updates, restart the LINSTOR satellites on all nodes at the same time. Merge at a quiet time, not during backups. Then make sure that `linstor node list` shows all nodes online and that `linstor resource list --faulty` is empty.',
       ],
-    },
-    {
-      // A new major version needs a pg_upgrade and new extension images
-      // (see the comments in the Cluster resources). Do it by hand.
-      description: ['No major update of the PostgreSQL image'],
-      matchDatasources: ['docker'],
-      matchPackageNames: ['ghcr.io/cloudnative-pg/postgresql'],
-      matchUpdateTypes: ['major'],
-      enabled: false,
     },
     {
       // Tags are the upstream version and an image build number, such as 13.3.1.2.
@@ -448,18 +438,6 @@
       ],
       matchStrings: [
         '  version: (?<depName>docker\\.io/grafana/grafana):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})',
-      ],
-      datasourceTemplate: 'docker',
-    },
-    {
-      // imageName and the extension references are whole image names with a tag and a digest
-      description: ['Images of the CNPG clusters: imageName and extension references'],
-      customType: 'regex',
-      managerFilePatterns: [
-        '/^kubernetes/apps/.+/cluster\\.yaml$/',
-      ],
-      matchStrings: [
-        '(?:imageName|reference): (?<depName>[^@\\s]+):(?<currentValue>[^@\\s/]+)@(?<currentDigest>sha256:[a-f0-9]{64})',
       ],
       datasourceTemplate: 'docker',
     },

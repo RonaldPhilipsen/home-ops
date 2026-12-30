@@ -9,10 +9,15 @@ metadata:
     cnpg.io/skipEmptyWalArchiveCheck: "enabled"
 spec:
   instances: 2
-  # Pin the OS variant: an in-place major upgrade needs the same Debian
-  # release on the old and the new image. All databases use the C collation,
-  # so a change of the base OS does not change index sort order.
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:6d49d27c46357c97e4e6b3226c5a7128abf20f342ee8efb5571ac501c64ba800
+  # The PostgreSQL image and the extension images come from the catalog
+  # (database/cloudnative-pg/ocirepository.yaml). An in-place major upgrade
+  # needs the same Debian release on the old and the new image. All databases
+  # use the C collation, so a change of the base OS does not change index order.
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: home-operations-minimal-trixie
+    major: 19
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname
@@ -34,13 +39,10 @@ spec:
     clientCASecret: postgres-client-ca
     replicationTLSSecret: postgres-replication-tls
   postgresql:
-    # Image-volume extension (PostgreSQL 18+), for the database silo. It must
-    # have the same Debian release and major version as imageName: change both
-    # in the same commit on a major upgrade.
+    # Image-volume extension (PostgreSQL 18+), for the database silo. The
+    # catalog has the image.
     extensions:
       - name: pgvector
-        image:
-          reference: ghcr.io/cloudnative-pg/pgvector:1.0.0-19-trixie@sha256:ecbda7ca906eb1901d5db0cf6bfdd8029a6ff1b2a5179a1a81e514a6333ba7c7
     parameters:
       max_connections: "200"
       shared_buffers: 256MB

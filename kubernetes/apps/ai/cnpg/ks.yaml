@@ -16,6 +16,8 @@ spec:
     # barman-cloud plugin: ObjectStore CRD and the WAL archiver
     - name: barman
       namespace: database
+    - name: cnpg-catalog
+      namespace: database
   path: ./kubernetes/apps/ai/cnpg/app
   prune: true
   sourceRef:

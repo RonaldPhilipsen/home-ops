@@ -54,6 +54,31 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: &app cnpg-catalog
+  namespace: &namespace database
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: cloudnative-pg
+      namespace: *namespace
+  # The ClusterImageCatalog home-operations-minimal-trixie. The clusters read
+  # their images from it, so a removal of this resource must not delete it.
+  path: ./
+  prune: false
+  sourceRef:
+    kind: OCIRepository
+    name: cnpg-catalog
+  wait: true
+  interval: 1h
+  retryInterval: 2m
+  timeout: 5m
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: &app cloudnative-pg-cluster
   namespace: &namespace database
 spec:
@@ -64,6 +89,8 @@ spec:
     - name: cloudnative-pg
       namespace: *namespace
     - name: barman
+      namespace: *namespace
+    - name: cnpg-catalog
       namespace: *namespace
   path: ./kubernetes/apps/database/cloudnative-pg/cluster
   prune: true

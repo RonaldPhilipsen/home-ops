@@ -10,5 +10,6 @@ resources:
   - ./namespace.yaml
   - ./netpol.yaml
   - ./vernemq/ks.yaml
+  - ./cloudnative-pg/ocirepository.yaml
   - ./cloudnative-pg/ks.yaml
   - ./pgadmin/ks.yaml
