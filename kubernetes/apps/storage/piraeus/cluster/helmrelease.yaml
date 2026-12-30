@@ -46,6 +46,14 @@ spec:
   # talos/patches/volumes/rawvolume-linstor.yaml). Charlie has no pool and
   # gets the diskless tiebreaker.
   values:
+    # TLS with client certificates for the LINSTOR API (3371) and for the
+    # satellites (3367). Each of the two has its own CA in this namespace, because
+    # LINSTOR accepts every client certificate that the CA signed. cert-manager
+    # renews the certificates after 60 days. A health check then restarts the
+    # containers of the controller and the satellites, one time for each renewal.
+    # DRBD runs in the kernel, so the volumes keep running.
+    createApiTLS: cert-manager
+    createInternalTLS: cert-manager
     linstorCluster:
       # No ReadWriteMany volumes from LINSTOR: shared data lives on the NAS.
       nfsServer:

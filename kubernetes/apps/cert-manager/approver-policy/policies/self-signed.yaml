@@ -75,8 +75,8 @@ spec:
 # their own namespace, with a key or account from that namespace. Who can
 # create an Issuer there can already sign anything with it, so approving
 # its requests adds no access. Today: the self-signed and CA Issuers of
-# trust-manager, barman-cloud, intel-device-plugin, opentelemetry-operator
-# and the authelia/renovate discus clusters.
+# trust-manager, barman-cloud, intel-device-plugin, opentelemetry-operator,
+# Piraeus (LINSTOR) and the authelia/renovate discus clusters.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policy.cert-manager.io/certificaterequestpolicy_v1alpha1.json
 apiVersion: policy.cert-manager.io/v1alpha1
 kind: CertificateRequestPolicy

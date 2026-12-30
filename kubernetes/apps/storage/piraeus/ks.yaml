@@ -32,6 +32,9 @@ spec:
       app.kubernetes.io/name: *app
   dependsOn:
     - name: piraeus-operator
+    # The certificates of the LINSTOR API and the satellites
+    - name: approver-policy-policies
+      namespace: cert-manager
   path: ./kubernetes/apps/storage/piraeus/cluster
   prune: true
   sourceRef:
