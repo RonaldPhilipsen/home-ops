@@ -215,7 +215,7 @@ spec:
         - matchExpressions:
             - key: k8s:io.kubernetes.pod.namespace
               operator: In
-              values: ["database", "ai", "immich", "observability", "renovate"]
+              values: ["database", "ai", "immich", "observability", "renovate", "silo"]
       toPorts:
         - ports:
             - port: "3900"

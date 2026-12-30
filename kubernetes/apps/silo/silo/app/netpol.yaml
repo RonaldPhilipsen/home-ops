@@ -82,6 +82,23 @@ spec:
         - ports:
             - port: "10443" # Port 443 of the Service
               protocol: TCP
+    # Artwork in Garage, through s3.rphilipsen.nl on the internal gateway
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "10443" # Port 443 of the Service
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            k8s:app.kubernetes.io/name: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
     # Metadata, artwork and the plugins of Silo. The except list keeps out the
     # LAN, the NAS, the router, the gateway addresses and cloud metadata.
     - toCIDRSet:
