@@ -46,6 +46,8 @@ spec:
         # renovate: datasource=docker depName=ghcr.io/flux-iac/tf-runner
         tag: v0.17.0@sha256:f355a568c4f803ee4276122f8b661382d058d7dc5cded285fd4616f824295516
       serviceAccount:
+        # Each stack has its own account, next to its Terraform object.
+        create: false
         # The chart also adds flux-system by default. The runners run only here.
         allowedNamespaces:
           - tofu-system
