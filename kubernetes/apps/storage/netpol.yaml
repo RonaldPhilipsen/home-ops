@@ -1,29 +1,47 @@
 ---
+# Piraeus, kopiur, democratic-csi, the snapshot controller and the jobs in this
+# namespace. Garage, Zot and the LINSTOR controller are not in this rule: each of
+# them has its own ingress rules below. Garage and Zot are reachable from the LAN,
+# so they also cannot connect to the pods in this rule.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: allow-gateway-and-local-ingress
+  name: allow-local-ingress
 spec:
-  endpointSelector: {}
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values: ["garage", "zot"]
+      - key: app.kubernetes.io/component
+        operator: NotIn
+        values: ["linstor-controller"]
   ingress:
+    # Health checks of the kubelet, and the webhooks that the API server calls
     - fromEntities:
         - host
         - remote-node
-    - fromEntities:
-        - ingress
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway
-            k8s:app.kubernetes.io/component: proxy
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: storage
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: network
+          matchExpressions:
+            - key: app.kubernetes.io/name
+              operator: NotIn
+              values: ["garage", "zot"]
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-common-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values: ["garage", "zot"]
   egress:
     # The Kubernetes API server, for Piraeus, LINSTOR, the CSI and snapshot
     # controllers and kopiur. No other port on the nodes.
@@ -52,6 +70,45 @@ spec:
             - port: "443"
               protocol: TCP
 ---
+# The LINSTOR API is plain HTTP without a login, and it can delete every volume. Only
+# its real clients can connect. The HA controller and the satellites do not use the
+# API: the controller connects to the satellites.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-linstor-api-clients
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: linstor-controller
+  ingress:
+    # The CSI node plugin uses the host network, so Cilium sees it as the node. The
+    # health check of the kubelet uses the same port.
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "3370"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: piraeus-datastore
+          matchExpressions:
+            - key: app.kubernetes.io/component
+              operator: In
+              values:
+                - piraeus-operator
+                - linstor-csi-controller
+                - linstor-affinity-controller
+        - matchLabels: # Metrics
+            k8s:io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "3370"
+              protocol: TCP
+---
 # The LINSTOR satellites use the host network, so the controller reaches them
 # on the node addresses.
 apiVersion: cilium.io/v2
@@ -71,18 +128,50 @@ spec:
             - port: "3366"
               protocol: TCP
 ---
-# Garage RPC to the third node on the NAS (cm3588). RPC between the two
-# Garage pods goes through their LoadBalancer IPs and ends at storage pods,
-# which the rules above already allow. Ingress from the NAS is world.
+# Garage: the health check of the kubelet, the routes s3.rphilipsen.nl and
+# garage.rphilipsen.nl on the internal gateway, the metrics, and RPC with the other
+# Garage nodes. The two pods use their LoadBalancer addresses for RPC, but Cilium
+# checks the pod behind the address. The third node is on the NAS and arrives as world.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: allow-garage-rpc-to-nas
+  name: allow-garage
 spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: garage
   ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "3900" # s3.rphilipsen.nl
+              protocol: TCP
+            - port: "3903" # garage.rphilipsen.nl
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "3903"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: garage
+      toPorts:
+        - ports:
+            - port: "3901"
+              protocol: TCP
     - fromCIDR:
         - 172.16.20.7/32 # Garage on the NAS
       toPorts:
@@ -90,6 +179,13 @@ spec:
             - port: "3901"
               protocol: TCP
   egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: garage
+      toPorts:
+        - ports:
+            - port: "3901"
+              protocol: TCP
     - toCIDR:
         - 172.16.20.7/32 # Garage on the NAS
       toPorts:
@@ -140,6 +236,52 @@ spec:
       toPorts:
         - ports:
             - port: "3902"
+              protocol: TCP
+---
+# Zot: the health check of the kubelet, the image-cache route on the internal gateway,
+# and the metrics. Zot copies the manifests from the NAS and the images from the
+# internet, all on port 443.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-zot
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: zot
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP
 ---
 # Flux reads the manifests from Zot, and the runners of GitHub and Forgejo push them.
