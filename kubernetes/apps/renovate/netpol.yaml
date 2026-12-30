@@ -94,9 +94,16 @@ spec:
             - port: "4317"
               protocol: TCP
             - port: "4318"
-    # GitHub and the package registries and datasources on the internet
-    - toEntities:
-        - world
+    # GitHub and the package registries and datasources on the internet, not
+    # the LAN
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
       toPorts:
         - ports:
             - port: "443"
