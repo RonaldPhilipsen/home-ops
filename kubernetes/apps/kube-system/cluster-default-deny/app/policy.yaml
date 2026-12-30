@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
+# Default deny in both directions for every pod, so that a new namespace without
+# a policy starts closed. Each namespace has its own policy with the traffic that
+# it needs.
+#
+# This policy allows nothing, not even DNS. Cilium adds policies together, so an
+# allow rule here would also open the pods that must not have it.
+#
+# The namespaces in the list are the ones that the cluster needs to repair itself:
+# CoreDNS, Flux, and the registry and the volumes in storage. They have their own
+# default deny too, but if that policy is ever missing, they must keep working.
+#
+# The selector needs the operator Exists: NotIn also matches an endpoint without a
+# namespace, such as the health endpoint of Cilium. There is no nodeSelector, so
+# the nodes and the pods on the host network are not affected.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: cluster-default-deny
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: Exists
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: NotIn
+        values:
+          - flux-system
+          - kube-system
+          - storage
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  # An empty rule matches no peer. Without a rule, the default deny does not start.
+  ingress:
+    - {}
+  egress:
+    - {}

@@ -13,6 +13,11 @@ spec:
   enableDefaultDeny:
     ingress: true
     egress: true
+  # An empty rule matches no peer. Without a rule, the default deny does not start,
+  # and the MCP server pods have no other ingress policy. Nothing connects to them:
+  # their proxy talks to them over stdin and stdout, through the Kubernetes API.
+  ingress:
+    - {}
   egress:
     - toEndpoints:
         - matchLabels:
