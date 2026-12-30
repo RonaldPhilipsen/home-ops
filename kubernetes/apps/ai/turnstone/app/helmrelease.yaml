@@ -141,7 +141,7 @@ spec:
             restartPolicy: Always
             image:
               repository: ghcr.io/ronaldphilipsen/db-bridge
-              tag: 1.4.1@sha256:8b25137a68dee02ca8a5b44b5aa179ea50022d7468941c9b04b00ec497e0f8a3
+              tag: 1.4.2@sha256:15c514eafcd0ff158e987a08177054510f1a2bbb2f432a963768c9ec901e2858
             env:
               DB_BRIDGE_UPSTREAM: pg-memini-rw.ai.svc:5432
             probes:
