@@ -47,9 +47,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: renovate
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: network
-    - fromEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
   egress:
     # The operator watches and creates its Jobs through the Kubernetes API. The

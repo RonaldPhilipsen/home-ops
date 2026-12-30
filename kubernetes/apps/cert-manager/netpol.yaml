@@ -6,12 +6,11 @@ metadata:
 spec:
   endpointSelector: {}
   ingress:
+    # kubelet probes, and the API server to the webhooks. The API server runs on
+    # the host network, so it arrives as host or remote-node.
     - fromEntities:
         - host
         - remote-node
-        - cluster
-    - fromEntities:
-        - ingress # ACME HTTP-01 solver
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: cert-manager

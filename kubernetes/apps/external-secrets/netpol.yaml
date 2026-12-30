@@ -12,10 +12,11 @@ spec:
         values:
           - onepassword-connect
   ingress:
+    # kubelet probes, and the API server to the webhook. The API server runs on
+    # the host network, so it arrives as host or remote-node.
     - fromEntities:
         - host
         - remote-node
-        - cluster
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: external-secrets

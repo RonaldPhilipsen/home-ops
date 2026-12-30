@@ -6,10 +6,10 @@ metadata:
 spec:
   endpointSelector: {}
   ingress:
+    # kubelet probes
     - fromEntities:
         - host
         - remote-node
-        - cluster
     - fromEntities:
         - ingress
     - fromEndpoints:
@@ -19,9 +19,6 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: network
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
@@ -143,6 +140,29 @@ spec:
       toPorts:
         - ports:
             - port: "10443" # Port 443 of the Service
+              protocol: TCP
+---
+# tofu-controller and its runners download the artifacts of source-controller and
+# send their events to notification-controller.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-tofu-system
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - notification-controller
+          - source-controller
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tofu-system
+      toPorts:
+        - ports:
+            - port: "9090" # Port 80 of both Services
               protocol: TCP
 ---
 # notification-controller sends the Flux alerts to Alertmanager.

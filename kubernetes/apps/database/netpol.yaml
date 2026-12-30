@@ -14,9 +14,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: database
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: network
-    - fromEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
     - fromEndpoints:
         - matchLabels:
@@ -116,26 +113,10 @@ spec:
     matchLabels:
       app.kubernetes.io/name: vernemq
   ingress:
-    - fromEntities:
-        - ingress
-        - world
-      toPorts:
-        - ports:
-            - port: "1883"
-              protocol: TCP
-            - port: "8883"
-              protocol: TCP
-            - port: "8080"
-              protocol: TCP
-            - port: "8443"
-              protocol: TCP
-    # The internal gateway to the HTTPS status listener (vernemq/app/tls.yaml)
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "8889"
-              protocol: TCP
+    # LAN clients reach MQTT through the internal gateway, which also has the
+    # HTTPS status listener (8889, vernemq/app/tls.yaml). Nothing uses the
+    # WebSocket listeners (8080 and 8443), and the Service has no address outside
+    # the cluster.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway

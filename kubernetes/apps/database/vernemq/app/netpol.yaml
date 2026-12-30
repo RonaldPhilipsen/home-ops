@@ -4,8 +4,8 @@
 #
 # The listener has no login of its own. The gateway checks every request with
 # Authelia (securitypolicy.yaml). The namespace policy also allows this port
-# from outside the cluster and from other pods, which skips that check, so both
-# are denied here. Allowed are the gateway (namespace envoy-gateway, only on
+# from other pods, which skips that check, so they are denied here, and so is
+# the world. Allowed are the gateway (namespace envoy-gateway, only on
 # 8889), the kubelet probes (entity "host"), the metrics scraper in the
 # observability namespace (the ServiceMonitor scrapes /metrics on the plain port
 # 8888) and the other VerneMQ pods, which fetch /status.json on 8888 to join the

@@ -20,9 +20,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: media
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: network
-    - fromEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
 
   egress:

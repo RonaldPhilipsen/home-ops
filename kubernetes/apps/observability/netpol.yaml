@@ -41,9 +41,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: observability
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: network
-    - fromEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: renovate
   egress:
     # The Kubernetes API server: the operators, service discovery of vmagent,
@@ -188,8 +185,6 @@ spec:
               operator: NotIn
               values:
                 - arc-home-ops
-                - arc-omada
-                - arc-semversie
                 - forgejo-runner
                 - forgejo-runner-docker
                 - forgejo-runner-home-ops
@@ -327,6 +322,14 @@ spec:
             - port: "4317"
               protocol: TCP
             - port: "4318"
+              protocol: TCP
+    # The apps in network
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: network
+      toPorts:
+        - ports:
+            - port: "4317"
               protocol: TCP
     # nginx-static sends its traces
     - fromEndpoints:

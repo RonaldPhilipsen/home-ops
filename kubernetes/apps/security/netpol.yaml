@@ -37,9 +37,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: security
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: network
-    - fromEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: immich
       toPorts:
         - ports:
