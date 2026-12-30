@@ -101,7 +101,8 @@ module "otelcol" {
   depends_on = [module.log2ram]
 }
 
-# Names that the NAS must resolve without DNS, such as registry-cluster for Zot
+# The DNS servers of the NAS, and names that it must resolve without DNS, such as
+# registry-cluster for Zot
 module "hosts" {
   source = "./service"
 
@@ -181,14 +182,4 @@ module "sshd" {
   sudo_password = ephemeral.onepassword_item.nas.password
 
   depends_on = [module.kernel]
-}
-
-moved {
-  from = terraform_data.nginx
-  to   = module.nginx.terraform_data.install
-}
-
-moved {
-  from = terraform_data.garage
-  to   = module.garage.terraform_data.install
 }

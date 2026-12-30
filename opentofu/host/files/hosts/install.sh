@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Put the lines of the file entries into /etc/hosts, between two marker lines.
-# The rest of /etc/hosts stays as it is. OpenTofu runs this as root. Safe to run again.
+# The rest of /etc/hosts stays as it is. Also install /etc/resolv.conf.
+# OpenTofu runs this as root. Safe to run again.
 set -Eeuo pipefail
 
 # stdin can still hold the sudo password
@@ -36,4 +37,19 @@ while read -r address name _; do
     [[ ${got} == "${address}" ]] || { echo "${name} resolves to '${got}', not ${address}" >&2; exit 1; }
 done <entries
 
-echo "/etc/hosts has the home-ops entries"
+# A normal file, not a link. resolvconf and NetworkManager write their servers,
+# which include Pi-hole on the NAS itself, only to files in /run.
+resolv=/etc/resolv.conf
+if [[ -L ${resolv} ]] || ! cmp -s resolv.conf "${resolv}"; then
+    if [[ -e ${resolv} ]]; then cp -pL "${resolv}" "${resolv}.previous"; fi
+    # A rename replaces the file in one step, and also replaces a link
+    install -m 0644 -o root -g root resolv.conf "${resolv}.new"
+    mv -T "${resolv}.new" "${resolv}"
+    if ! getent ahostsv4 debian.org >/dev/null; then
+        if [[ -e ${resolv}.previous ]]; then cp -p "${resolv}.previous" "${resolv}"; fi
+        echo "the DNS servers in resolv.conf do not answer, restored the previous file" >&2
+        exit 1
+    fi
+fi
+
+echo "/etc/hosts has the home-ops entries, and /etc/resolv.conf the DNS servers"

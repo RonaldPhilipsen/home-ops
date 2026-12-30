@@ -127,7 +127,7 @@ Garage listens for the other nodes on port 3901. Only the three Kubernetes nodes
 
 ## Firewall
 
-The module `firewall` in `host` lets only the ports in use into the NAS. It uses its own nftables table, `inet nas_firewall`, in `/etc/nftables.d/nas-firewall.nft`. The unit `nas-firewall.service` loads it at boot, before the network starts. Outgoing traffic stays open, and other tables, for example the DNS redirect in `ip nat`, stay as they are. The table replaces the older table `inet garage_rpc` and its unit `garage-rpc-firewall.service`, and the script removes them.
+The module `firewall` in `host` lets only the ports in use into the NAS. It uses its own nftables table, `inet nas_firewall`, in `/etc/nftables.d/nas-firewall.nft`. The unit `nas-firewall.service` loads it at boot, before the network starts. Outgoing traffic stays open, and other tables, for example `inet home_ipv6`, stay as they are. The table replaces the older table `inet garage_rpc` and its unit `garage-rpc-firewall.service`, and the script removes them.
 
 | Port | Service | From |
 | --- | --- | --- |
@@ -182,13 +182,21 @@ sudo journalctl -k -g 'nas-firewall drop' --since -1h
 
 The table shows a counter for each kind of dropped packet. The kernel log has at most 10 lines per minute. Broadcasts and multicasts get no log line.
 
+### The redirect of Google DNS
+
+Some devices always ask the DNS servers of Google, 8.8.8.8 and 8.8.4.4. The gateway sends these queries to the NAS, and the table `inet nas_firewall` redirects them to Pi-hole. The NAS itself gets no answer from these two addresses.
+
+This rule replaces the older one in `/etc/iptables/rules.v4`. The script changes from the old rule to the new one in one step. Then it moves the old file to `/var/backups/opentofu-nas-firewall.rules.v4` and removes the packages `iptables-persistent` and `netfilter-persistent`. If it finds any other iptables rule there, it stops and changes nothing.
+
+To test the redirect, the change and `/etc/resolv.conf` without the NAS, run `opentofu/host/tests/dns.sh`. It needs podman, but not root.
+
 ### Open all ports again
 
 ```sh
 sudo systemctl stop nas-firewall.service
 ```
 
-Stop deletes only the table, and all ports are open. At the next boot, or with `sudo systemctl start nas-firewall.service`, the rules return. To remove the firewall, also run `sudo systemctl disable nas-firewall.service`.
+Stop deletes only the table, and all ports are open. The redirect of Google DNS stops too. At the next boot, or with `sudo systemctl start nas-firewall.service`, the rules return. To remove the firewall, also run `sudo systemctl disable nas-firewall.service`.
 
 To go back to the older rule for only the Garage port, first stop and disable `nas-firewall.service`. Then revert the commit and apply `host` again.
 
@@ -344,6 +352,10 @@ unattended-upgrades does not remove old kernels. When the newest one works, remo
 With the serial console (`ttyS2`, 1500000 baud), choose another entry in the first three seconds. Without it, start the NAS from the microSD card and mount the root partition of the eMMC. Then change `default l0` in `boot/extlinux/extlinux.conf` to the label of the older kernel, for example `default l1`. If the NAS starts, but the new kernel has a problem, make the same change on the NAS and run `sudo reboot`. The next kernel update writes the file again.
 
 To test `nas-reboot` without the NAS, run `opentofu/host/tests/reboot.sh`. It needs podman, but not root.
+
+## The DNS servers of the NAS
+
+The module `hosts` in `host` installs `/etc/resolv.conf` with public DNS servers. The NAS does not use its own Pi-hole, so it also resolves names while Pi-hole is down. Keep `/etc/resolv.conf` a normal file. If you make it a link to `/run/resolvconf/resolv.conf`, the NAS uses the servers from DHCP, and the first one is its own Pi-hole.
 
 ## Pi-hole
 

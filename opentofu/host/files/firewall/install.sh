@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Allow only the ports in use on the NAS, each from the networks that need it.
 # The script loads only its own nftables table, so other tables stay as they are.
-# It also removes the older table that limited only the Garage RPC port, because
-# the new table contains that rule. OpenTofu runs this as root. Safe to run
-# again. If a step fails, the script restores the previous rules.
+# It also removes the older table that limited only the Garage RPC port, and the
+# older DNS redirect of iptables-persistent, because the new table contains both
+# rules. OpenTofu runs this as root. Safe to run again. If a step fails, the
+# script restores the previous rules.
 set -Eeuo pipefail
 
 # stdin can still hold the sudo password
@@ -18,6 +19,8 @@ backup=/var/backups/opentofu-nas-firewall
 old_rules=/etc/nftables.d/garage-rpc.nft
 old_unit=/etc/systemd/system/garage-rpc-firewall.service
 old_backup=/var/backups/opentofu-garage-rpc
+old_iptables=/etc/iptables/rules.v4
+iptables_packages=(iptables-persistent netfilter-persistent)
 
 # Garage says "fully operational" only when all three nodes are up
 healthy() {
@@ -54,6 +57,48 @@ dpkg-query -W -f '${Status}' nftables 2>/dev/null | grep -q 'install ok installe
 # A syntax error must not change anything
 nft -c -f nas-firewall.nft
 
+# The older DNS redirect, as iptables-save prints it
+old_redirect=$(
+    for protocol in udp tcp; do
+        for address in 8.8.8.8 8.8.4.4; do
+            echo "-A PREROUTING -d ${address}/32 -p ${protocol} -m ${protocol} --dport 53 -j REDIRECT --to-ports 53"
+        done
+    done
+)
+# Print each line of iptables-save that is not part of the older redirect, and not
+# an empty chain of the table nat
+other_rules() {
+    awk -v old="${old_redirect}" '
+        BEGIN { count = split(old, lines, "\n"); for (i = 1; i <= count; i++) known[lines[i]] = 1 }
+        /^$/ || /^# (Generated|Completed|Warning)/ || /^\*nat$/ || /^COMMIT$/ { next }
+        /^:(PREROUTING|INPUT|OUTPUT|POSTROUTING) ACCEPT / || ($0 in known) { next }
+        { print }'
+}
+
+# The table "ip nat" and iptables-persistent go away below. Stop if they hold
+# anything else.
+had_redirect=false
+nat=""
+if nft list table ip nat >/dev/null 2>&1; then
+    had_redirect=true
+    nat=$(iptables-save -t nat)
+fi
+others=$(other_rules <<<"${nat}")
+for file in "${old_iptables}" /etc/iptables/rules.v6; do
+    if [[ -e ${file} ]]; then others+=$(other_rules <"${file}"); fi
+done
+if [[ -n ${others} ]]; then
+    echo "The table ip nat or /etc/iptables has more than the DNS redirect. Nothing changed." >&2
+    echo "${others}" >&2
+    exit 1
+fi
+
+# Print those of the packages that are not completely gone
+installed_packages() {
+    { dpkg-query -W -f '${db:Status-Status} ${Package}\n' "${iptables_packages[@]}" 2>/dev/null || true; } \
+        | awk '$1 != "not-installed" { print $2 }'
+}
+
 # NFSv3 finds mountd, statd and lockd through rpcbind. Each of them must use a
 # port that the rules allow. The module nfs fixes the ports, but they change only
 # when the NFS server starts again.
@@ -88,7 +133,7 @@ if healthy 1; then garage=true; fi
 if cmp -s nas-firewall.nft "${rules}" && cmp -s nas-firewall.service "${unit}" \
     && systemctl is-enabled --quiet nas-firewall.service \
     && systemctl is-active --quiet nas-firewall.service \
-    && [[ ! -e ${old_unit} ]]; then
+    && [[ ! -e ${old_unit} && ! -e ${old_iptables} && ${had_redirect} == false && -z $(installed_packages) ]]; then
     echo "the firewall allows only the ports in use, nothing changed"
     exit 0
 fi
@@ -105,6 +150,8 @@ rollback() {
         systemctl enable --quiet garage-rpc-firewall.service
         systemctl start garage-rpc-firewall.service
     fi
+    # Also before the older rules, so that the DNS redirect never stops
+    if [[ ${had_redirect} == true ]]; then iptables-restore -T nat <<<"${nat}"; fi
     if [[ -f ${backup}.nft ]]; then
         install -m 0644 "${backup}.nft" "${rules}"
         nft -f "${rules}"
@@ -138,6 +185,11 @@ install -m 0644 -o root -g root nas-firewall.nft "${rules}"
 install -m 0644 -o root -g root nas-firewall.service "${unit}"
 systemctl daemon-reload
 systemctl enable --quiet nas-firewall.service
+# One transaction for both tables, so one DNS redirect is active at each moment
+if [[ ${had_redirect} == true ]]; then
+    nft -f - <<<"include \"${rules}\"
+delete table ip nat"
+fi
 # One nft transaction replaces the table, so the ports are never open in between
 if systemctl is-active --quiet nas-firewall.service; then
     systemctl reload nas-firewall.service
@@ -149,6 +201,7 @@ fi
 loaded=$(nft list table inet nas_firewall)
 grep -q 'policy drop;' <<<"${loaded}"
 grep -q 'tcp dport 3901 ip saddr @nodes_and_management accept' <<<"${loaded}"
+grep -q 'th dport 53 redirect to :53' <<<"${loaded}"
 
 # The new table limits port 3901 too, so the old table can go. Stop deletes it.
 if [[ -e ${old_unit} ]]; then
@@ -165,4 +218,12 @@ done
 
 trap - ERR
 rm -f "${old_backup}.nft" "${old_backup}.service"
+
+# Last, because the rollback does not install packages. First move the file away,
+# so that the older redirect stays off at the next boot also if apt fails.
+if [[ -e ${old_iptables} ]]; then mv "${old_iptables}" "${backup}.rules.v4"; fi
+if [[ -n $(installed_packages) ]]; then
+    DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 \
+        purge -y --no-auto-remove "${iptables_packages[@]}"
+fi
 echo "the firewall allows only the ports in use"

@@ -1,8 +1,8 @@
 #!/usr/sbin/nft -f
 # Incoming traffic to the NAS: only the ports that are in use, each from the
-# networks that need it. Outgoing and forwarded traffic stay open. This file
-# replaces only its own table, so other tables, for example the DNS redirect in
-# "ip nat", stay as they are.
+# networks that need it. Outgoing and forwarded traffic stay open. The table also
+# sends DNS queries for Google to Pi-hole. This file replaces only its own table,
+# so other tables, for example "inet home_ipv6", stay as they are.
 
 # Pods connect from the address of their node, and any node can run a pod
 define nodes = 172.16.20.4-172.16.20.6
@@ -47,6 +47,14 @@ table inet nas_firewall {
 		elements = { 111, 2049, 4045, 20048, 32765 }
 	}
 
+	# Some devices always ask the DNS servers of Google. The gateway sends these
+	# queries to the NAS, and Pi-hole answers them.
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+
+		ip daddr { 8.8.8.8, 8.8.4.4 } meta l4proto { tcp, udp } th dport 53 redirect to :53
+	}
+
 	chain input {
 		type filter hook input priority filter; policy drop;
 
@@ -69,7 +77,7 @@ table inet nas_firewall {
 		iifname "home6" ip6 saddr $home_ipv6 meta l4proto { tcp, udp } th dport 53 accept
 		udp dport 123 ip saddr @lan accept
 
-		# nginx: Pi-hole, S3, Garage, the registry and the manifests
+		# nginx: Pi-hole, the registry and the manifests
 		tcp dport { 80, 443 } ip saddr @lan accept
 
 		# Registry pushes from the publish workflows and the rescue script
