@@ -264,6 +264,12 @@ identity_providers:
         rules:
           - policy: two_factor
             subject: "group:forgejo"
+      # For the Silo client: only members of silo may log in
+      silo:
+        default_policy: deny
+        rules:
+          - policy: two_factor
+            subject: "group:silo"
     jwks:
       - key: |
           {{- .OIDC_JWKS_PRIVKEY | b64dec | nindent 10 }}
@@ -557,7 +563,7 @@ identity_providers:
         client_name: Silo
         client_secret: "{{ .SILO_OAUTH_CLIENT_SECRET_HASH }}"
         public: false
-        authorization_policy: lldap_admin_only
+        authorization_policy: silo
         pre_configured_consent_duration: 1y
         require_pkce: true
         pkce_challenge_method: "S256"

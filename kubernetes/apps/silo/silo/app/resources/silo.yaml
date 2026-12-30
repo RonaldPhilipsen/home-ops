@@ -18,7 +18,7 @@ plugins:
         scopes: openid profile email
         request_groups_scope: true
       access:
-        allowed_groups: lldap_admin
+        allowed_groups: silo
         admin_groups: lldap_admin
     auth_binding:
       capability_id: oidc

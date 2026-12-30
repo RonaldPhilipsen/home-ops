@@ -14,6 +14,8 @@ locals {
     trek_admin    = ["ronald245"]
     forgejo       = ["ronald245"]
     forgejo_admin = ["ronald245"]
+    # Members of lldap_admin are the administrators in Silo
+    silo = ["lisa", "ronald245"]
 
     # ai: Turnstone. ai_admin: administrator in Turnstone, and ToolHive. The MCP
     # tools behind both control Home Assistant, the network and Flux, so
