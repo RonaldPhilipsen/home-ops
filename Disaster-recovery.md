@@ -49,7 +49,7 @@ While the NAS is down, the cluster cannot get new manifests, NFS files or S3 obj
     ```sh
     sudo apt update
     sudo apt full-upgrade
-    sudo apt install nfs-kernel-server rpcbind mdadm btrfs-progs rsyslog nginx curl jq sudo dnsutils unattended-upgrades
+    sudo apt install nfs-kernel-server mdadm btrfs-progs rsyslog nginx curl jq sudo dnsutils unattended-upgrades
     ```
 
 6. The image starts the old kernel of FriendlyELEC. The NAS used the kernel of Debian and another bootloader. The files and the steps for this are only on your workstation, in `~/Documents/cm3588-migration`. Its script expects the old partition ID, so read it first. Until the hooks of that step are in `/etc/kernel/postinst.d`, the module `kernel` of `host` stops with an error. The kernel hook and the board file overlay come from `overlay/install-overlay.sh`.
@@ -156,9 +156,14 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo exportfs -ra
     ```
 
-6. In `/etc/default/rpcbind`, put a `#` before each line that starts with `OPTIONS`.
-7. Restart rpcbind with `sudo systemctl restart rpcbind`.
-8. On your workstation, run `showmount -e 172.16.20.7`. The list must show `/exports`, the five shares and `/exports/home-assistant`.
+6. On the NAS, run `sudo exportfs -s`. The list must show `/exports`, the five shares and `/exports/home-assistant`.
+7. On your workstation, mount the NFSv4 root and look at it. The list must show the names of the shares. `showmount` does not work, because the NAS offers only NFSv4 after the next steps.
+
+    ```sh
+    sudo mount -t nfs4 -o ro 172.16.20.7:/ /mnt
+    ls /mnt
+    sudo umount /mnt
+    ```
 
 ### Install Pi-hole
 
@@ -221,6 +226,8 @@ The groups and clients of Pi-hole are not in this repository. If you use them, c
     flux -n tofu-services resume kustomization tofu-services
     flux -n tofu-pihole resume kustomization tofu-pihole
     ```
+
+`host` also turns off NFSv3, but only from the next start of the NFS server. Reboot the NAS after you apply all directories. Then do the checks in "Only NFSv4" in `opentofu/README.md`.
 
 `host` creates the users and the systemd units. `services` installs Zot and Garage, requests a certificate for each site, and installs the nginx sites. The certificates take about six minutes. The existing data of Zot and Garage stays.
 

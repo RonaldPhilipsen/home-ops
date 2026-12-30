@@ -43,12 +43,14 @@ ok "the exports and the firewall have the same clients"
 podman build --quiet --tag localhost/nas-nfs-test - >/dev/null <<'EOF'
 FROM docker.io/library/debian:trixie
 RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends \
-    systemd systemd-sysv nfs-kernel-server mount
-# The NFS server does not run in a container
-RUN systemctl mask nfs-server.service rpcbind.service rpcbind.socket nfs-blkmap.service \
+    systemd systemd-sysv nfs-kernel-server rpcbind mount
+# The NFS server does not run in a container. rpcbind runs, like on the NAS.
+RUN systemctl disable nfs-server.service nfs-blkmap.service \
+    && systemctl enable rpcbind.service rpcbind.socket \
     && useradd --system --uid 989 ha-backup \
-    && printf '#!/bin/sh\necho "100005 3 tcp 20048 mountd"\n' >/usr/local/bin/rpcinfo \
-    && chmod 0755 /usr/local/bin/rpcinfo
+    && mkdir -p /etc/nfs.conf.d /etc/modprobe.d \
+    && printf '[mountd]\nport = 20048\n' >/etc/nfs.conf.d/10-home-ops-ports.conf \
+    && printf 'options lockd nlm_tcpport=4045 nlm_udpport=4045\n' >/etc/modprobe.d/lockd-ports.conf
 RUN mkdir -p /exports/Media /exports/Photos /exports/Volsync /exports/config /exports/data \
         /exports/home-assistant /mnt/storage /disk
 # The same spaces, tabs and spelling as on the NAS. A bind mount stands in for the
@@ -157,9 +159,54 @@ all_have rw,nosuid,nodev,relatime
 [[ $(options /exports/home-assistant) == *noexec* ]] || fail "/exports/home-assistant is not mounted"
 ok "the options stay after a restart"
 
-# --- The exports ------------------------------------------------------------------
+# --- The exports, and NFSv3 ---------------------------------------------------------
+
+helpers="rpcbind.service rpcbind.socket rpc-statd.service"
+# state: all that the script nfs/install.sh can change
+state() {
+    run sh -c 'md5sum /etc/exports /etc/nfs.conf.d/* /etc/modprobe.d/*' 2>/dev/null || true
+    # shellcheck disable=SC2086  # a list of units
+    run systemctl is-enabled ${helpers} 2>/dev/null || true
+    run nfsconf --get nfsd vers3 || true
+}
+[[ $(run systemctl is-active rpcbind.service rpcbind.socket | sort -u) == active ]] || fail "rpcbind does not run in the container"
+
+# A failure at the last step. The first two units have their mask then.
+before=$(state)
+run sh -c 'printf "%s\n" "#!/bin/sh" "case \"\$*\" in mask*rpc-statd*) exit 1 ;; esac" "exec /usr/bin/systemctl \"\$@\"" >/usr/local/bin/systemctl && chmod 0755 /usr/local/bin/systemctl'
+if output=$(run /files/nfs/install.sh 2>&1); then fail "the script did not see the failure"; fi
+[[ ${output} == *"restoring the previous"* ]] || fail "no rollback: ${output}"
+run rm /usr/local/bin/systemctl
+[[ $(state) == "${before}" ]] || fail "the failure left a change: $(diff <(echo "${before}") <(state))"
+ok "a failure restores the exports, the ports and the helpers of NFSv3"
 
 run /files/nfs/install.sh >/dev/null
+# shellcheck disable=SC2086  # a list of units
+[[ $(run systemctl is-enabled ${helpers} 2>/dev/null | sort -u) == masked ]] || fail "a helper of NFSv3 has no mask"
+[[ $(run nfsconf --get nfsd vers3) == n ]] || fail "NFSv3 is not off"
+# rpc.mountd reads the same file. Without a version before 4, it opens no port.
+[[ $(run nfsconf --get nfsd vers2) == n ]] || fail "rpc.mountd still opens ports for NFSv2"
+[[ $(run sh -c 'ls /etc/nfs.conf.d; ls /etc/modprobe.d | grep lockd' || true) == 10-home-ops-nfsv4-only.conf ]] || fail "the older files are left"
+[[ $(run systemctl is-active rpcbind.service rpcbind.socket | sort -u) == active ]] || fail "the script stopped rpcbind"
+ok "NFSv3 is off from the next start, and the script stops nothing"
+
+run systemd-analyze verify --man=no nfs-server.service nfs-mountd.service nfs-client.target || fail "a unit of the NFS server is wrong"
+for unit in nfs-server.service nfs-mountd.service nfsdcld.service nfs-idmapd.service; do
+    # shellcheck disable=SC2086  # a list of units
+    for helper in ${helpers}; do
+        if run systemctl show -P Requires -P Requisite -P BindsTo "${unit}" | grep -qw "${helper}"; then fail "${unit} needs ${helper}"; fi
+    done
+done
+ok "the NFS server does not need the helpers of NFSv3"
+
+restart
+# shellcheck disable=SC2086  # a list of units
+[[ $(run systemctl is-active ${helpers} | sort -u) == inactive ]] || fail "a helper of NFSv3 runs after a restart"
+before=$(state)
+run /files/nfs/install.sh >/dev/null || fail "the script fails without rpcbind"
+[[ $(state) == "${before}" ]] || fail "the second run changed something"
+ok "the helpers stay off after a restart, and a second run changes nothing"
+
 run cmp /files/nfs/exports /etc/exports || fail "the exports are not in place"
 count=$(grep '^/' "${files}/nfs/exports" | grep -o '(' | wc -l)
 [[ $(run exportfs -s | wc -l) -eq ${count} ]] || fail "not all exports are active"
@@ -169,6 +216,7 @@ run sh -c 'cp -r /files/nfs /broken && echo "/exports/data 172.16.20.4(rw,unknow
 if run /broken/install.sh >/dev/null 2>&1; then fail "the script accepted a wrong option"; fi
 run cmp /files/nfs/exports /etc/exports || fail "the previous exports are not back"
 [[ $(run exportfs -s | wc -l) -eq ${count} ]] || fail "not all exports are active after the failure"
+[[ $(state) == "${before}" ]] || fail "wrong exports turned NFSv3 on again"
 ok "wrong exports restore the previous ones"
 
 # Without mountpoint, a client can reach the system disk through the empty folder

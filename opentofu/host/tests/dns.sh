@@ -162,8 +162,7 @@ COPY old.nft /etc/nftables.d/nas-firewall.nft
 COPY network /usr/local/sbin/network
 RUN : >/etc/iptables/rules.v6 && chmod 0755 /usr/local/sbin/network \
     && printf '#!/bin/sh\necho "Garage is fully operational"\n' >/usr/local/bin/curl \
-    && printf '#!/bin/sh\necho "program vers proto port service"\necho "100005 3 tcp 20048 mountd"\n' >/usr/local/bin/rpcinfo \
-    && chmod 0755 /usr/local/bin/curl /usr/local/bin/rpcinfo
+    && chmod 0755 /usr/local/bin/curl
 RUN cd /etc/systemd/system \
     && printf '[Unit]\nBefore=basic.target\nDefaultDependencies=no\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/local/sbin/network\nExecStart=/usr/sbin/nft -f /others.nft\n[Install]\nWantedBy=sysinit.target\n' >network-test.service \
     && printf '[Service]\nExecStart=/usr/bin/python3 /dns.py 192.0.2.1 0.0.0.0\n[Install]\nWantedBy=multi-user.target\n' >pihole-FTL.service \
@@ -333,6 +332,28 @@ restart
 redirected "after a boot"
 if has_old_table; then fail "the older table is back"; fi
 ok "a second run changes nothing, and one rule is active after a boot"
+
+# --- The ports of NFS -----------------------------------------------------------
+
+# listen.py <port>...: accept connections on these ports, and keep them open
+podman exec -i "${name}" tee /listen.py >/dev/null <<'PYTHON'
+import socket, sys, time
+servers = [socket.create_server(("0.0.0.0", int(port))) for port in sys.argv[1:]]
+time.sleep(600)
+PYTHON
+podman exec --detach "${name}" python3 /listen.py 111 2049 4045 20048 32765 >/dev/null
+run nsenter --net=/run/netns/gateway ip addr add 172.16.20.4/23 dev nas
+connects() {
+    run nsenter --net=/run/netns/gateway python3 -c \
+        "import socket; socket.create_connection(('172.16.20.7', ${1}), 1, ('${2}', 0))" 2>/dev/null
+}
+sleep 1
+connects 2049 172.16.20.4 || fail "a node cannot reach NFS"
+if connects 2049 172.16.20.1; then fail "another device can reach NFS"; fi
+for port in 111 4045 20048 32765; do
+    if connects "${port}" 172.16.20.4; then fail "port ${port} of NFSv3 is open"; fi
+done
+ok "a node reaches port 2049, and not the ports of NFSv3"
 
 # --- /etc/resolv.conf -----------------------------------------------------------
 

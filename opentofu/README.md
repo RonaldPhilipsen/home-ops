@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for th
 
 | Directory | Content | Access |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the mount options of the shares, the NFS exports and fixed ports, the firewall, the IPv6 router | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the mount options of the shares, the NFS exports, the firewall, the IPv6 router | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
@@ -152,35 +152,27 @@ The module `firewall` in `host` lets only the ports in use into the NAS. It uses
 | 123/udp | ntpsec | All private networks |
 | 3901/tcp | Garage RPC | The nodes and the management VLAN |
 | 8443/tcp | Registry pushes | The nodes and the management VLAN |
-| 111, 2049, 4045, 20048, 32765 tcp+udp | rpcbind, NFS, lockd, mountd, statd | The clients in `/etc/exports` |
+| 2049/tcp | NFSv4 | The clients in `/etc/exports` |
 
 The rules also accept ping, IPv6 neighbor discovery, DHCP answers, the loopback interface and the answers to connections that the NAS opened. All private networks means 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16, because devices on several VLANs use DNS and the time server of the NAS. Of IPv6, only DNS from `Default` can reach a service on the NAS. The IPv6 traffic of the home devices has its own table, see [IPv6](#ipv6).
 
-The kopiur repositories mount paths such as `/exports/Volsync/kopia`, and only NFSv3 finds those paths. NFSv3 needs mountd, statd and lockd, and these get a new port at each start. The module `nfs` gives them fixed ports in `/etc/nfs.conf.d/10-home-ops-ports.conf` and `/etc/modprobe.d/lockd-ports.conf`. The script restarts nothing, because a restart of mountd also restarts the NFS server, and then all clients wait about 90 seconds. The new ports apply at the next start of the NFS server. Until then, the module `firewall` refuses to load the rules. To add an NFS client, see [NFS exports and mounts](#nfs-exports-and-mounts).
+The NFS server offers only NFSv4, which needs no other port, see [Only NFSv4](#only-nfsv4). To add an NFS client, see [NFS exports and mounts](#nfs-exports-and-mounts).
 
-Before it changes anything, the script checks the RPC ports and each open connection to the NAS. It stops and names a port or a client that the rules drop. After the change, it checks that Garage is still healthy. If Garage is not healthy, the script restores the previous rules.
+Before it changes anything, the script checks each open connection to the NAS. It stops and names a client that the rules drop. After the change, it checks that Garage is still healthy. If Garage is not healthy, the script restores the previous rules.
 
 ### Apply the firewall for the first time
 
 A mistake in the rules can stop your SSH login, so a timer opens all ports again after 10 minutes.
 
-1. Apply `host` from your workstation. The module `nfs` adds the fixed ports. The module `firewall` stops and names the RPC services that still use other ports.
-2. At a quiet time, restart statd and the NFS server on the NAS, or reboot the NAS. The NFS clients wait for up to about 90 seconds. Then make sure that `rpcinfo -p` shows only the ports in the table above.
-
-    ```sh
-    sudo systemctl restart rpc-statd.service nfs-server.service
-    rpcinfo -p
-    ```
-
-3. Start the timer on the NAS:
+1. Start the timer on the NAS:
 
     ```sh
     sudo systemd-run --on-active=10min --unit=nas-firewall-undo systemctl stop nas-firewall.service
     ```
 
-4. Apply `host` again from your workstation.
-5. Open a new SSH session to the NAS and check the services.
-6. Stop the timer:
+2. Apply `host` from your workstation.
+3. Open a new SSH session to the NAS and check the services.
+4. Stop the timer:
 
     ```sh
     sudo systemctl stop nas-firewall-undo.timer
@@ -247,9 +239,41 @@ To see the options, run this command on the NAS. Each line must show `nosuid,nod
 findmnt -rno TARGET,OPTIONS | grep -E '^/(mnt/storage|exports/)'
 ```
 
-To test both modules without the NAS, run `opentofu/host/tests/nfs.sh`. It needs podman, but not root.
+To test the modules `mounts` and `nfs` without the NAS, run `opentofu/host/tests/nfs.sh`. It needs podman, but not root.
 
 To go back, revert the commit and apply `host`. This does not remove the mount options and the conditions. To remove the options, restore `/var/backups/opentofu-fstab` to `/etc/fstab` and reboot. To remove the conditions, delete the files `10-home-ops-no-link.conf` in `/etc/systemd/system/exports-*.mount.d` and run `sudo systemctl daemon-reload`.
+
+### Only NFSv4
+
+The NFS server offers only NFSv4. NFSv3 is an older version that needs more services and more open ports. The module `nfs` makes these changes:
+
+- `/etc/nfs.conf.d/10-home-ops-nfsv4-only.conf` turns off NFSv3.
+- A mask stops `rpcbind.service`, `rpcbind.socket` and `rpc-statd.service` from starting. The NFS server starts without them. `rpc.mountd` still runs, because NFSv4 uses it to check the exports, but it opens no port.
+
+The script does not restart the NFS server, because all clients then wait for up to about 90 seconds. NFSv3 and its services stop at the next reboot. The firewall closes their ports immediately, when you apply `host`.
+
+After the reboot, run these commands on the NAS. The first one must show `-3` and `+4`. The second one must show only port 2049. The third one must show `inactive` three times.
+
+```sh
+sudo cat /proc/fs/nfsd/versions
+ss -tuln | grep -E ':(111|2049|4045|20048|32765) '
+systemctl is-active rpcbind.service rpcbind.socket rpc-statd.service
+```
+
+A client must use the path below `/exports`, for example `172.16.20.7:/Media`. A path such as `172.16.20.7:/exports/Media` works only with NFSv3. The command `showmount` does not work, because it also needs NFSv3. To see the exports, run `sudo exportfs -s` on the NAS.
+
+To turn NFSv3 on again:
+
+1. On the NAS, remove the setting and the masks, and start rpcbind:
+
+    ```sh
+    sudo rm /etc/nfs.conf.d/10-home-ops-nfsv4-only.conf
+    sudo systemctl unmask rpcbind.service rpcbind.socket rpc-statd.service
+    sudo systemctl start rpcbind.socket rpcbind.service
+    ```
+
+2. Revert the commit and apply `host`. The module `nfs` sets the fixed ports again. The module `firewall` can stop, because services still use other ports.
+3. At a quiet time, run `sudo systemctl restart rpc-statd.service nfs-server.service` on the NAS. If the module `firewall` stopped, apply `host` again.
 
 ## IPv6
 

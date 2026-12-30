@@ -40,13 +40,6 @@ table inet nas_firewall {
 		elements = { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }
 	}
 
-	# rpcbind, NFS, and the fixed ports of mountd, statd and lockd from
-	# /etc/nfs.conf.d/10-home-ops-ports.conf. NFSv3 needs all of them.
-	set nfs_ports {
-		type inet_service
-		elements = { 111, 2049, 4045, 20048, 32765 }
-	}
-
 	# Some devices always ask the DNS servers of Google. The gateway sends these
 	# queries to the NAS, and Pi-hole answers them.
 	chain prerouting {
@@ -86,8 +79,8 @@ table inet nas_firewall {
 		# Garage RPC
 		tcp dport 3901 ip saddr @nodes_and_management accept
 
-		# NFS for the clients in /etc/exports
-		meta l4proto { tcp, udp } th dport @nfs_ports ip saddr @nfs_clients accept
+		# NFSv4 for the clients in /etc/exports. It needs no other port.
+		tcp dport 2049 ip saddr @nfs_clients accept
 
 		# Broadcast and multicast noise: drop without a log line
 		meta pkttype { broadcast, multicast } counter drop

@@ -124,8 +124,7 @@ module "mounts" {
   depends_on = [module.hosts]
 }
 
-# The NFS exports, and fixed ports for the NFSv3 helpers, so that the firewall can
-# allow them
+# The NFS exports, and an NFS server with only NFSv4
 module "nfs" {
   source = "./service"
 
@@ -136,9 +135,8 @@ module "nfs" {
   depends_on = [module.mounts]
 }
 
-# Only the ports in use, each from the networks that need it. After garage and
-# nfs, because the script checks that Garage stays healthy and that NFS uses
-# the fixed ports.
+# Only the ports in use, each from the networks that need it. After garage,
+# because the script checks that Garage stays healthy.
 module "firewall" {
   source = "./service"
 
