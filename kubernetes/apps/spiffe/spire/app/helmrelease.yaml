@@ -57,6 +57,14 @@ spec:
         repository: spiffe/spire-agent
         # renovate: datasource=docker depName=ghcr.io/spiffe/spire-agent
         tag: 1.17.0@sha256:c4d41fa99d607d9dfc9c176fc461bbdf4afc980252a15958bb666ba477ac5221
+      workloadAttestors:
+        k8s:
+          verification:
+            # The agent asks the kubelet on its own node which pod a process
+            # belongs to. Check the kubelet certificate against the cluster
+            # CA. The types hostCert and auto copy the kubelet certificate
+            # once, when the agent starts, and fail after it is renewed.
+            type: apiServerCA
     global:
       spire:
         trustDomain: spiffe.rphilipsen.nl
