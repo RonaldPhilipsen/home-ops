@@ -38,15 +38,32 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    # The gateways of the LAN
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway
             k8s:app.kubernetes.io/component: proxy
+          matchExpressions:
+            - key: k8s:gateway.envoyproxy.io/owning-gateway-name
+              operator: In
+              values:
+                - envoy-external
+                - envoy-internal
       toPorts:
         - ports:
             - port: "3000"
               protocol: TCP
             - port: "2222"
+              protocol: TCP
+    # The gateway for the internet: no Git over SSH
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
+            k8s:gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "3000"
               protocol: TCP
     # The runners, their jobs and Renovate, through git.rphilipsen.nl
     - fromEndpoints:

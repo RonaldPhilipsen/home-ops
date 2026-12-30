@@ -11,10 +11,31 @@ spec:
         - remote-node
     - fromEntities:
         - ingress
+    # The gateways of the LAN
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway
             k8s:app.kubernetes.io/component: proxy
+          matchExpressions:
+            - key: k8s:gateway.envoyproxy.io/owning-gateway-name
+              operator: In
+              values:
+                - envoy-external
+                - envoy-internal
+    # The gateway for the internet: only the ports of its routes
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
+            k8s:gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "3000" # Grafana, public dashboards
+              protocol: TCP
+            - port: "4319" # OTLP over HTTP
+              protocol: TCP
+            - port: "4320" # OTLP over gRPC
+              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability

@@ -263,19 +263,112 @@ spec:
             - port: "10443" # Port 443 of the Service
               protocol: TCP
   egress:
+    # Only the pods and ports of the routes on this gateway. A new public route
+    # needs a rule here and one in the policy of its namespace. The ports are the
+    # container ports, not the ports of the Service.
     - toEndpoints:
-        - matchExpressions:
-            - key: k8s:io.kubernetes.pod.namespace
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: default
+          matchExpressions:
+            - key: app.kubernetes.io/name
               operator: In
               values:
-                - default
-                - forgejo
-                - games
-                - immich
-                - jellyfin
-                - observability
-                - renovate
-                - security
+                - continuwuity
+                - nginx-static
+                - sable
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: restfox
+      toPorts:
+        - ports:
+            - port: "4004"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: trek
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: forgejo
+            app.kubernetes.io/name: forgejo
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    # The map. The server is often scaled to 0.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: games
+            app.kubernetes.io/name: minecraft
+      toPorts:
+        - ports:
+            - port: "8100"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: immich
+            app.kubernetes.io/instance: immich
+            app.kubernetes.io/name: server
+      toPorts:
+        - ports:
+            - port: "2283"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: jellyfin
+            app.kubernetes.io/name: jellyfin
+      toPorts:
+        - ports:
+            - port: "8920"
+              protocol: TCP
+    # Public dashboards
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            app: grafana
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    # OTLP from outside, over HTTP and gRPC
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/instance: observability.gateway
+            app.kubernetes.io/name: opentelemetry-collector
+      toPorts:
+        - ports:
+            - port: "4319"
+              protocol: TCP
+            - port: "4320"
+              protocol: TCP
+    # The webhook
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: renovate
+            app: renovate-operator
+      toPorts:
+        - ports:
+            - port: "8082"
+              protocol: TCP
+    # Its own route, and the login check of Restfox
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: security
+            app.kubernetes.io/name: authelia
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
     - toCIDR:
         - 172.16.10.24/32 # Home Assistant, on its own machine
       toPorts:
