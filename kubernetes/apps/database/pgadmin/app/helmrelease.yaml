@@ -143,7 +143,7 @@ spec:
             restartPolicy: Always
             image:
               repository: ghcr.io/ronaldphilipsen/db-bridge
-              tag: 1.4.0@sha256:eae8ae4385aa065f0e4a2830587bc1a595a165a8b2acb88eeb2de0bfbb3f5772
+              tag: 1.4.1@sha256:8b25137a68dee02ca8a5b44b5aa179ea50022d7468941c9b04b00ec497e0f8a3
             env:
               DB_BRIDGE_UPSTREAM: postgres-rw.database.svc:5432
               DB_BRIDGE_LISTEN: 127.0.0.1:5432
@@ -181,7 +181,7 @@ spec:
             restartPolicy: Always
             image:
               repository: ghcr.io/ronaldphilipsen/db-bridge
-              tag: 1.4.0@sha256:eae8ae4385aa065f0e4a2830587bc1a595a165a8b2acb88eeb2de0bfbb3f5772
+              tag: 1.4.1@sha256:8b25137a68dee02ca8a5b44b5aa179ea50022d7468941c9b04b00ec497e0f8a3
             env:
               DB_BRIDGE_UPSTREAM: immich-postgres-rw.database.svc:5432
               DB_BRIDGE_LISTEN: 127.0.0.1:5433
@@ -219,7 +219,7 @@ spec:
             restartPolicy: Always
             image:
               repository: ghcr.io/ronaldphilipsen/db-bridge
-              tag: 1.4.0@sha256:eae8ae4385aa065f0e4a2830587bc1a595a165a8b2acb88eeb2de0bfbb3f5772
+              tag: 1.4.1@sha256:8b25137a68dee02ca8a5b44b5aa179ea50022d7468941c9b04b00ec497e0f8a3
             env:
               DB_BRIDGE_UPSTREAM: pg-memini-rw.ai.svc:5432
               DB_BRIDGE_LISTEN: 127.0.0.1:5434
