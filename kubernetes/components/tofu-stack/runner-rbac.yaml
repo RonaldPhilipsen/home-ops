@@ -1,0 +1,54 @@
+---
+# The runner can change only the state, plan and lock of its stack. It can read
+# every secret in this namespace, because OpenTofu and the runner find the state
+# and the plan with a list of the secrets. So each stack has its own namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tf-runner
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tf-runner
+rules:
+  # Kubernetes cannot limit list and create to names. The name of the TLS secret of
+  # the runner changes, so get has no names either.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["tfstate-default-${STACK}"]
+    verbs: ["update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["tfplan-default-${STACK}"]
+    verbs: ["delete"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["list", "create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["tfplan-default-${STACK}"]
+    verbs: ["get", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["lock-tfstate-default-${STACK}"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tf-runner
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tf-runner
+subjects:
+  - kind: ServiceAccount
+    name: tf-runner
+    namespace: tofu-${STACK}

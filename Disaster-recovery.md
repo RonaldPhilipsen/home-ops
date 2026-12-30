@@ -24,7 +24,7 @@ The NAS is a FriendlyELEC CM3588 with the address 172.16.20.7. Its operating sys
 | Pi-hole configuration | eMMC | OpenTofu restores most of it |
 | RAID, mounts and NFS configuration | eMMC | You restore it with this document |
 
-The secrets are in 1Password. That includes the document `talsecret` with the root keys of the Talos cluster, see "Back up the Talos secrets". The OpenTofu state of `host` is only on your workstation, in `opentofu/host`. The states of `services` and `pihole` are in the cluster. The copies of those two on your workstation can be old. Each night, the cluster also writes them to `/mnt/storage/config/tofu-state` on the NAS. Nobody tested a restore from there.
+The secrets are in 1Password. That includes the document `talsecret` with the root keys of the Talos cluster, see "Back up the Talos secrets". The OpenTofu state of `host` is only on your workstation, in `opentofu/host`. The states of `services`, `pihole`, `lldap` and `ovh` are in the cluster. Copies of them on your workstation can be old. Each night, the cluster also writes them to `/mnt/storage/config/tofu-state` on the NAS. Nobody tested a restore from there. The command is in "The state" in [opentofu/README.md](opentofu/README.md#the-state).
 
 ## Restore the NAS
 
@@ -186,8 +186,10 @@ The groups and clients of Pi-hole are not in this repository. If you use them, c
 1. If the cluster operates, stop OpenTofu in the cluster first, so that it does not run at the same time:
 
     ```sh
-    flux -n tofu-system suspend kustomization tofu-nas
-    kubectl -n tofu-system patch terraform services pihole --type=merge -p '{"spec":{"suspend":true}}'
+    flux -n tofu-services suspend kustomization tofu-services
+    flux -n tofu-pihole suspend kustomization tofu-pihole
+    kubectl -n tofu-services patch terraform services --type=merge -p '{"spec":{"suspend":true}}'
+    kubectl -n tofu-pihole patch terraform pihole --type=merge -p '{"spec":{"suspend":true}}'
     ```
 
 2. On your workstation, go to the directory `opentofu` in this repository.
@@ -214,8 +216,10 @@ The groups and clients of Pi-hole are not in this repository. If you use them, c
 6. If the cluster operates, start OpenTofu in the cluster again:
 
     ```sh
-    kubectl -n tofu-system patch terraform services pihole --type=merge -p '{"spec":{"suspend":false}}'
-    flux -n tofu-system resume kustomization tofu-nas
+    kubectl -n tofu-services patch terraform services --type=merge -p '{"spec":{"suspend":false}}'
+    kubectl -n tofu-pihole patch terraform pihole --type=merge -p '{"spec":{"suspend":false}}'
+    flux -n tofu-services resume kustomization tofu-services
+    flux -n tofu-pihole resume kustomization tofu-pihole
     ```
 
 `host` creates the users and the systemd units. `services` installs Zot and Garage, requests a certificate for each site, and installs the nginx sites. The certificates take about six minutes. The existing data of Zot and Garage stays.
@@ -232,7 +236,7 @@ After the installation, run `sudo pihole -g` on the NAS to download the block li
 4. On the NAS, run `garage status`. If the cluster operates, the list must show three healthy nodes.
 5. If the cluster operates, run `flux get sources oci -A` on your workstation. The source `flux-system` must be ready.
 
-The host key of the NAS is new. Read it with `ssh-keyscan -t ed25519 172.16.20.7` and replace the old key in `kubernetes/apps/tofu-system/tofu-controller/nas/externalsecret.yaml`. Until then, OpenTofu in the cluster cannot log in to the NAS.
+The host key of the NAS is new. Read it with `ssh-keyscan -t ed25519 172.16.20.7` and replace the old key in `kubernetes/apps/tofu/tofu-services/stack/externalsecret.yaml`. Until then, OpenTofu in the cluster cannot log in to the NAS.
 
 ## Restore the cluster
 
@@ -257,7 +261,7 @@ Flux reads the signed manifests from the registry, and not your local files. Whi
 
 Make these two changes before you run `scripts/bootstrap-apps.sh`:
 
-- The OpenTofu state in the cluster is lost. For `services`, tofu-controller starts with an empty state and applies everything again, which changes no data. For `pihole`, set `import_pihole` to `true` in `kubernetes/apps/tofu-system/tofu-controller/nas/pihole.yaml`. After the first run, set it to `false` again.
+- The OpenTofu states in the cluster are lost. No stack runs until you restore its state or create an empty one, see "The state" in [opentofu/README.md](opentofu/README.md#the-state). An empty state is safe for `services`, `lldap` and `ovh`: `services` applies everything again, which changes no data, and the other two adopt what exists. If you want to start `pihole` with an empty state, set `import_pihole` to `true` in `kubernetes/apps/tofu/tofu-pihole/stack/terraform.yaml`. After the first run, set it to `false` again.
 - The database `pg-memini` starts empty, because its manifest uses `initdb`. To restore it, change `bootstrap` in `kubernetes/apps/ai/cnpg/app/cluster.yaml`. Use the `recovery` and `externalClusters` parts of `kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml` as the example.
 
 ### Back up the Talos secrets

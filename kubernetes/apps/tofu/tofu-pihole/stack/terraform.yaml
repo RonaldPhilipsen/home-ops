@@ -1,0 +1,29 @@
+---
+# The Pi-hole settings, see opentofu/README.md
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: pihole
+spec:
+  serviceAccountName: tf-runner
+  approvePlan: auto
+  storeReadablePlan: human
+  interval: 1h
+  retryInterval: 15m
+  path: ./opentofu/pihole
+  sourceRef:
+    kind: OCIRepository
+    name: home-ops
+  # A destroy deletes the lists and the upstream servers, and DNS stops
+  destroyResourcesOnDeletion: false
+  vars:
+    # Set this to true before you start with an empty state, for example after a
+    # cluster rebuild.
+    # Set it to false after the first run, because the import fails for a new list.
+    - name: import_pihole
+      value: false
+  runnerPodTemplate:
+    spec:
+      envFrom:
+        - secretRef:
+            name: tofu-pihole

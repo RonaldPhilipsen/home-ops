@@ -1,0 +1,20 @@
+---
+# The plan is applied without approval, and a run without a state makes a new,
+# empty state. So the runner pod mounts the state, only to make sure that it
+# exists. Without the secret the pod does not start, the run fails after five
+# minutes and nothing changes. See "The state" in opentofu/README.md.
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: _
+spec:
+  runnerPodTemplate:
+    spec:
+      volumes:
+        - name: require-state
+          secret:
+            secretName: tfstate-default-${STACK}
+      volumeMounts:
+        - name: require-state
+          mountPath: /require-state
+          readOnly: true

@@ -28,7 +28,7 @@ spec:
         - world
       toPorts: *ldapPorts
 ---
-# The OpenTofu runner that manages the groups (tofu-system/tofu-controller/lldap)
+# The OpenTofu runner that manages the groups (kubernetes/apps/tofu/tofu-lldap)
 # calls the API at the service in the cluster. It cannot use the gateway,
 # because that route needs an Authelia login.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
@@ -43,7 +43,7 @@ spec:
   ingress:
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tofu-system
+            k8s:io.kubernetes.pod.namespace: tofu-lldap
             k8s:tofu.home-ops/lldap: "true"
       toPorts:
         - ports:

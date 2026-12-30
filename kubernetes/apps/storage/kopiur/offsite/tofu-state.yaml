@@ -1,8 +1,9 @@
 ---
-# The OpenTofu states of services and pihole are secrets in tofu-system. This
-# job writes them to the NAS, and kopiur copies that folder offsite. A kopiur
-# repository in tofu-system is not safe, because the OpenTofu runners can read
-# every secret there. The Role is in tofu-controller/nas/state-export-rbac.yaml.
+# The OpenTofu state of each stack is a secret in the namespace of the stack.
+# This job writes the states to the NAS, and kopiur copies that folder offsite.
+# A kopiur repository in these namespaces is not safe, because the OpenTofu
+# runners can read every secret there. The Role is in
+# kubernetes/components/tofu-stack/state-export-rbac.yaml.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -55,8 +56,9 @@ spec:
                   set -eu
                   umask 077
                   # Write to a temporary name first, so a failed run keeps the old file
-                  for name in tfstate-default-services tfstate-default-pihole; do
-                    kubectl -n tofu-system get secret "$name" -o json > "/state/$name.json.tmp"
+                  for stack in services pihole lldap ovh; do
+                    name="tfstate-default-$stack"
+                    kubectl -n "tofu-$stack" get secret "$name" -o json > "/state/$name.json.tmp"
                     grep -q '"tfstate": "' "/state/$name.json.tmp" || { echo "ERROR: $name has no state" >&2; exit 1; }
                     mv "/state/$name.json.tmp" "/state/$name.json"
                     echo "$name exported"

@@ -142,12 +142,12 @@ spec:
             - port: "10443" # Port 443 of the Service
               protocol: TCP
 ---
-# tofu-controller and its runners download the artifacts of source-controller and
-# send their events to notification-controller.
+# The tofu-controllers and their runners (kubernetes/apps/tofu) download the artifacts of
+# source-controller and send their events to notification-controller.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: allow-tofu-system
+  name: allow-tofu
 spec:
   endpointSelector:
     matchExpressions:
@@ -158,8 +158,14 @@ spec:
           - source-controller
   ingress:
     - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tofu-system
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: In
+              values:
+                - tofu-lldap
+                - tofu-ovh
+                - tofu-pihole
+                - tofu-services
       toPorts:
         - ports:
             - port: "9090" # Port 80 of both Services

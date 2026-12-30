@@ -1,0 +1,17 @@
+---
+# The parts that every OpenTofu stack in kubernetes/apps/tofu shares. STACK is
+# the name of the stack, and the namespace is tofu-STACK. The controller of the
+# namespace is in ./controller.
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+components:
+  - ../manifests-signing-key
+resources:
+  - ./ocirepository.yaml
+  - ./runner-rbac.yaml
+  - ./state-export-rbac.yaml
+patches:
+  - path: ./require-state.yaml
+    target:
+      kind: Terraform

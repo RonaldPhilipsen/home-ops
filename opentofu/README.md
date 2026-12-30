@@ -13,30 +13,45 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for th
 
 ## Runs in the cluster
 
-tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/tofu-system/tofu-controller`. It reads `services`, `pihole`, `lldap` and `ovh` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password. It never runs `netcup`, because the token for it has full access to the VPS.
+tofu-controller runs OpenTofu in the cluster. Each stack has its own namespace with its own controller: `tofu-services`, `tofu-pihole`, `tofu-lldap` and `tofu-ovh`. The manifests are in `kubernetes/apps/tofu`, and the shared parts are in `kubernetes/components/tofu-stack`. The controllers read `services`, `pihole`, `lldap` and `ovh` from the same signed artifact as Flux. They never run `host`, because the cluster must not have your sudo password. They never run `netcup`, because the token for it has full access to the VPS.
 
-After a merge to `main`, the controller makes a plan and applies it without approval. If a run fails, the Flux Kustomization `tofu-nas`, `tofu-lldap` or `tofu-ovh` fails and sends an alert. To see the state and the last plan, run these commands:
+After a merge to `main`, the controller makes a plan and applies it without approval. If a run fails, the Flux Kustomization with the name of the namespace fails and sends an alert. To see the status of all stacks and the last plan of one stack, run these commands:
 
 ```sh
-kubectl -n tofu-system get terraforms
-kubectl -n tofu-system get configmap tfplan-default-services -o jsonpath='{.data.tfplan}'
-kubectl -n tofu-system get configmap tfplan-default-pihole -o jsonpath='{.data.tfplan}'
-kubectl -n tofu-system get configmap tfplan-default-lldap -o jsonpath='{.data.tfplan}'
-kubectl -n tofu-system get configmap tfplan-default-ovh -o jsonpath='{.data.tfplan}'
+kubectl get terraforms -A
+kubectl -n tofu-services get configmap tfplan-default-services -o jsonpath='{.data.tfplan}'
 ```
 
-The controller and its runners run in the namespace `tofu-system`. The state is in the secrets `tfstate-default-services`, `tfstate-default-pihole`, `tfstate-default-lldap` and `tfstate-default-ovh` there. The runners can read every secret in `tofu-system`, so keep other secrets out of it.
+The runner of a stack can read every secret in its namespace, but no secret of another stack. So keep other secrets out of these namespaces.
 
-The controller has its own state in the cluster. Use your workstation for `services` only for a repair or when the cluster is down. Use it for `pihole` only when the cluster is down. The state on your workstation does not know the changes from the cluster.
+The controllers have their own state in the cluster. Use your workstation for `services` only for a repair or when the cluster is down. Use it for `pihole` only when the cluster is down. The state on your workstation does not know the changes from the cluster.
 
 To stop the controller, for example during work on the NAS, suspend both levels. Flux otherwise removes the suspension from the `Terraform` resource.
 
 ```sh
-flux -n tofu-system suspend kustomization tofu-nas
-kubectl -n tofu-system patch terraform services --type=merge -p '{"spec":{"suspend":true}}'
+flux -n tofu-services suspend kustomization tofu-services
+kubectl -n tofu-services patch terraform services --type=merge -p '{"spec":{"suspend":true}}'
 ```
 
-To continue, set `suspend` to `false` in the second command, and then run `flux -n tofu-system resume kustomization tofu-nas`.
+To continue, set `suspend` to `false` in the second command, and then run `flux -n tofu-services resume kustomization tofu-services`. For another stack, use its name in both commands.
+
+### The state
+
+The state of a stack is the secret `tfstate-default-<stack>` in its namespace, for example `tfstate-default-ovh` in `tofu-ovh`. Each night, a job copies the states to `/mnt/storage/config/tofu-state` on the NAS, and kopiur copies that folder offsite.
+
+If the secret does not exist, the runner pod does not start, and the run fails after five minutes. Without this check, the run would make an empty state and apply the plan without approval. The controller tries again by itself after you create the secret.
+
+To restore the state, copy the file from the NAS to your workstation. Then create the secret from it:
+
+```sh
+jq '.metadata = {name: .metadata.name, namespace: "tofu-ovh", labels: .metadata.labels, annotations: .metadata.annotations}' tfstate-default-ovh.json | kubectl create -f -
+```
+
+To start with an empty state, create an empty secret. For `pihole`, first read about `import_pihole` in `kubernetes/apps/tofu/tofu-pihole/stack/terraform.yaml`.
+
+```sh
+kubectl -n tofu-ovh create secret generic tfstate-default-ovh
+```
 
 ## The user tofu
 
@@ -420,7 +435,7 @@ To give a person access, add the username to the group and merge the change. If 
 
 Each run removes members that are not in the file. It does not delete groups that are not in the file, but the plan shows a warning.
 
-Each run adopts the groups that exist. If the state is lost, the next run restores it, so the state has no backup.
+Each run adopts the groups that exist. If the state is lost, you can start with an empty state, see "The state".
 
 The runner calls LLDAP at its service in the cluster, `http://lldap.security.svc.cluster.local:17170`. It cannot use `https://ldap.rphilipsen.nl`, because that page needs an Authelia login. LLDAP has no HTTPS of its own.
 
@@ -444,7 +459,7 @@ The script uses `http://127.0.0.1:17170`. For another address, set `TF_VAR_lldap
 
 `ovh/domains.tf` lists the domains. OVH holds the registration. deSEC serves the DNS records. At OVH, OpenTofu manages only the name servers and the DS records. A DS record is the fingerprint of the DNSSEC key in the parent zone. You manage the transfer, the renewal and the contacts in the OVH control panel.
 
-Each run adopts the values that exist at OVH. If the state is lost, the next run restores it, so the state has no backup.
+Each run adopts the values that exist at OVH. If the state is lost, you can start with an empty state, see "The state".
 
 ### Create the credentials
 
@@ -696,10 +711,13 @@ If the workflow publishes while the NAS is off, the NAS returns with an older ve
 ```sh
 kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite
 flux suspend source oci flux-system
-flux -n tofu-system suspend source oci home-ops
+flux -n tofu-services suspend source oci home-ops
+flux -n tofu-pihole suspend source oci home-ops
+flux -n tofu-lldap suspend source oci home-ops
+flux -n tofu-ovh suspend source oci home-ops
 ```
 
-tofu-controller has its own copy of the source, `home-ops` in `tofu-system`. Suspend it too, or the controller can apply an old version to the NAS.
+Each OpenTofu stack has its own copy of the source, `home-ops` in the namespace of the stack. The last four commands suspend them. Without them, a controller can apply an old version to the NAS.
 
 Turn the NAS on. Wait until this command shows the newest version:
 
@@ -711,7 +729,10 @@ Then continue:
 
 ```sh
 flux resume source oci flux-system
-flux -n tofu-system resume source oci home-ops
+flux -n tofu-services resume source oci home-ops
+flux -n tofu-pihole resume source oci home-ops
+flux -n tofu-lldap resume source oci home-ops
+flux -n tofu-ovh resume source oci home-ops
 kubectl -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=enabled --overwrite
 ```
 
