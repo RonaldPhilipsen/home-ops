@@ -136,6 +136,17 @@ module "firewall" {
   depends_on = [module.nfs]
 }
 
+# The WireGuard key of the NAS for the IPv6 tunnel
+module "ipv6" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/ipv6"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.firewall]
+}
+
 # Last, because a mistake here stops the SSH login of the other modules
 module "sshd" {
   source = "./service"
@@ -144,7 +155,7 @@ module "sshd" {
   files         = "${path.module}/files/sshd"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.firewall]
+  depends_on = [module.ipv6]
 }
 
 moved {
