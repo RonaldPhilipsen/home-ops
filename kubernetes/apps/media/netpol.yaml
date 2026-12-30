@@ -178,3 +178,26 @@ spec:
   egressDeny:
     - toEntities:
         - kube-apiserver
+---
+# Sonarr and Radarr report new files to the Autoscan webhook of Silo
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: arr-silo-egress
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - radarr
+          - sonarr
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: silo
+            k8s:app.kubernetes.io/name: silo
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
