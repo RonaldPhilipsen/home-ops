@@ -7,6 +7,20 @@ metadata:
   namespace: network
 spec:
   interval: 1h
+  # The enum of the chart has no CAA, but rphilipsen.nl has a CAA record and the
+  # controller can publish it. Without this patch the API server refuses that
+  # DNSEndpoint. Remove the patch when the enum of the chart has CAA.
+  patches:
+    - target:
+        kind: CustomResourceDefinition
+        name: dnsendpoints.externaldns.k8s.io
+      patch: |
+        - op: test
+          path: /spec/versions/0/name
+          value: v1alpha1
+        - op: add
+          path: /spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/endpoints/items/properties/recordType/enum/-
+          value: CAA
   path: ./external-dns/crds
   # A deleted definition deletes every DNSEndpoint, and then the DNS records
   prune: false
