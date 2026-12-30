@@ -210,7 +210,7 @@ spec:
               # The public CAs and the internal CA of Valkey
               SSL_CERT_FILE: /etc/internal-ca/ca-certificates.crt
               SILO_PUBLIC_URL: https://silo.rphilipsen.nl
-              SILO_JELLYFIN_PUBLIC_URL: https://silo-jellyfin.rphilipsen.nl
+              SILO_JELLYFIN_PUBLIC_URL: https://jellyfin.rphilipsen.nl
               SILO_TRUSTED_PROXIES: 10.42.0.0/16
               SILO_SIGNUP_ENABLED: "false"
               SILO_AUDIOBOOKSHELF_ENABLED: "false"
@@ -277,12 +277,13 @@ spec:
             port: *jfport
           metrics:
             port: 9090
-    # LAN only. Silo cannot serve a certificate of our own, so the hop from the
-    # gateway to the pod is HTTP.
+    # Silo cannot serve a certificate of our own, so the hop from the gateway to
+    # the pod is HTTP.
     route:
+      # LAN only
       app:
         hostnames: ["silo.rphilipsen.nl"]
-        parentRefs: &gateway
+        parentRefs:
           - name: envoy-internal
             namespace: envoy-gateway
             sectionName: https
@@ -290,9 +291,19 @@ spec:
           - backendRefs:
               - name: *app
                 port: *port
+      # The API for Jellyfin apps, on the old address of Jellyfin. The internet
+      # reaches it too.
       jellyfin:
-        hostnames: ["silo-jellyfin.rphilipsen.nl"]
-        parentRefs: *gateway
+        labels:
+          expose: public
+        hostnames: ["jellyfin.rphilipsen.nl"]
+        parentRefs:
+          - name: envoy-external
+            namespace: envoy-gateway
+            sectionName: https
+          - name: public
+            namespace: envoy-gateway
+            sectionName: https
         rules:
           - backendRefs:
               - name: *app

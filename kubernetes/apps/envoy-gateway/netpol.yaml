@@ -160,11 +160,11 @@ spec:
                 - forgejo
                 - games
                 - immich
-                - jellyfin
                 - media
                 - observability
                 - renovate
                 - security
+                - silo
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -325,11 +325,11 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: jellyfin
-            app.kubernetes.io/name: jellyfin
+            k8s:io.kubernetes.pod.namespace: silo
+            app.kubernetes.io/name: silo
       toPorts:
         - ports:
-            - port: "8920"
+            - port: "8096"
               protocol: TCP
     # Public dashboards
     - toEndpoints:

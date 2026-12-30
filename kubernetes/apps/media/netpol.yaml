@@ -63,6 +63,25 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: jellyfin
 ---
+# Silo's API for Jellyfin apps: Seerr uses it for its login and its library
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seerr-silo-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seerr
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: silo
+            k8s:app.kubernetes.io/name: silo
+      toPorts:
+        - ports:
+            - port: "8096"
+              protocol: TCP
+---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

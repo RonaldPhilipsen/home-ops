@@ -49,11 +49,11 @@ spec:
                   - forgejo
                   - games
                   - immich
-                  - jellyfin
                   - media
                   - observability
                   - renovate
                   - security
+                  - silo
       tls:
         mode: Terminate
         certificateRefs:

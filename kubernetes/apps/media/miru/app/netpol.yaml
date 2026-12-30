@@ -46,9 +46,8 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
-    # Miru calls Jellyfin and Silo by their public names, so that the API keys
-    # travel over TLS to a certificate that Java trusts. Behind the gateways are
-    # Jellyfin (allowed by the namespace policy) and Silo.
+    # Miru calls Silo by its public name, so that the API key travels over TLS to
+    # a certificate that Java trusts
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway

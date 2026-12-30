@@ -57,6 +57,9 @@ spec:
       jellyfin:
         annotations:
           reloader.stakater.com/auto: "true"
+        # Silo serves jellyfin.rphilipsen.nl now. Jellyfin and its data stay for
+        # the time being. To go back, set 1 and restore the route.
+        replicas: 0
         strategy: Recreate
         containers:
           main:
@@ -175,24 +178,6 @@ spec:
             port: *port
           https:
             port: &tlsport 8920
-
-    route:
-      app:
-        labels:
-          expose: public
-        hostnames: [*url]
-        parentRefs:
-          - name: envoy-external
-            namespace: envoy-gateway
-            sectionName: https
-          - name: public
-            namespace: envoy-gateway
-            sectionName: https
-        rules:
-          # HTTPS backend; BackendTLSPolicy jellyfin (tls.yaml) verifies it
-          - backendRefs:
-              - name: *app
-                port: *tlsport
 
     persistence:
       config:
