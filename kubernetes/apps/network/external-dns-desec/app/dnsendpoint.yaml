@@ -121,7 +121,7 @@ spec:
       recordTTL: 3600
       targets:
         - "protonmail-verification=0c6c176283a2aa48ea2edf4f86505af123ec3cb7"
-        - "v=spf1 include:_spf.protonmail.ch mx a ip6:2a02:58:cd:1300::/64 ~all"
+        - "v=spf1 include:_spf.protonmail.ch -all"
     - dnsName: "rphilipsen.nl"
       recordType: CAA
       recordTTL: 3600
