@@ -29,13 +29,3 @@ resource "desec_domain" "this" {
     prevent_destroy = true
   }
 }
-
-# external-dns manages the records now. This block makes OpenTofu forget them
-# without deleting them. Remove it after one run.
-removed {
-  from = desec_records.this
-
-  lifecycle {
-    destroy = false
-  }
-}
