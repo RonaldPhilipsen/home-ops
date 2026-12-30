@@ -21,3 +21,4 @@ resources:
   - ./databases/authelia.yaml
   - ./databases/seerr.yaml
   - ./databases/forgejo.yaml
+  - ./databases/silo.yaml

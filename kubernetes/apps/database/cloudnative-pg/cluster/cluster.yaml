@@ -34,6 +34,13 @@ spec:
     clientCASecret: postgres-client-ca
     replicationTLSSecret: postgres-replication-tls
   postgresql:
+    # Image-volume extension (PostgreSQL 18+), for the database silo. It must
+    # have the same Debian release and major version as imageName: change both
+    # in the same commit on a major upgrade.
+    extensions:
+      - name: pgvector
+        image:
+          reference: ghcr.io/cloudnative-pg/pgvector:1.0.0-19-trixie@sha256:ecbda7ca906eb1901d5db0cf6bfdd8029a6ff1b2a5179a1a81e514a6333ba7c7
     parameters:
       max_connections: "200"
       shared_buffers: 256MB
@@ -66,6 +73,8 @@ spec:
       - host all seerr all reject
       - hostssl forgejo forgejo all cert
       - host all forgejo all reject
+      - hostssl silo silo all cert
+      - host all silo all reject
       - hostssl all pgadmin all cert
       - host all pgadmin all reject
 
@@ -123,6 +132,11 @@ spec:
         createdb: false
         disablePassword: true
       - name: forgejo
+        login: true
+        superuser: false
+        createdb: false
+        disablePassword: true
+      - name: silo
         login: true
         superuser: false
         createdb: false

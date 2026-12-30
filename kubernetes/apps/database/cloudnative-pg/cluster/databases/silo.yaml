@@ -1,0 +1,14 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: silo-db
+spec:
+  name: silo
+  owner: silo
+  cluster:
+    name: postgres
+  extensions:
+    # The version in the extension image: CNPG runs ALTER EXTENSION ... UPDATE.
+    # Silo itself creates pg_trgm and citext, which need no superuser.
+    - name: vector
+      version: "1.0.0"
