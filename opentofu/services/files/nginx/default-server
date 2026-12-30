@@ -1,0 +1,8 @@
+# Refuse the TLS handshake for a name that no other site has, and for a client
+# that sends no name. Without this block, nginx gives such a request to the first
+# site. Do not name this file default, because host/files/nginx removes that file.
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}

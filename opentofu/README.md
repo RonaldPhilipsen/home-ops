@@ -80,11 +80,13 @@ Zot has no credentials for the original registries, so the cache holds only publ
 
 The sites are in `services/files/nginx`. A deployment deletes all other sites. All of nginx runs as the user `nginx`.
 
+The file `default-server` is not a site. On port 443, it refuses the TLS handshake for a name that no site has, and for a client that sends no name. So use a name of a site, not the address of the NAS.
+
 The service tests the sites at each reload, and it keeps the old ones if the test fails.
 
 ## Certificates
 
-Each site has its own certificate and its own key from Let's Encrypt. The name of a file in `services/files/nginx` is also the name in the certificate. If you add a site, `services` requests its certificate before it installs the site. The site must use the files in `/etc/nginx/tls/<name of the site>`.
+Each site has its own certificate and its own key from Let's Encrypt. The name of a site file in `services/files/nginx` (`*.rphilipsen.nl`) is also the name in the certificate. If you add a site, `services` requests its certificate before it installs the site. The site must use the files in `/etc/nginx/tls/<name of the site>`.
 
 certbot runs as the user `certbot`. `certbot.timer` starts it twice a day, and it renews a certificate that is almost expired. Then it copies the certificates to `/etc/nginx/tls`, and systemd reloads nginx. If one renewal fails, the other sites still get their certificates, and `certbot.service` fails.
 

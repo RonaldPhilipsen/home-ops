@@ -16,8 +16,7 @@ rpc_public_addr = "172.16.20.7:3901"
 rpc_secret = "__RPC_SECRET__"
 
 # S3, the web endpoint and the admin API listen only on localhost. The cluster
-# uses its own Garage service, and nginx serves the admin API with TLS as
-# garage.rphilipsen.nl.
+# uses its own Garage service.
 [s3_api]
 s3_region = "us-east-1"
 api_bind_addr = "127.0.0.1:3900"
