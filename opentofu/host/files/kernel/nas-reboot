@@ -98,6 +98,7 @@ check_raid() {
             *) problem "$(basename "$(dirname "${array}")") is busy: $(<"${array}/sync_action")" ;;
         esac
     done
+    [[ $(systemctl is-active btrfs-scrub.service) != activating ]] || problem "a btrfs scrub runs now"
     if ${found}; then ok "checked the RAID"; else problem "no RAID array found"; fi
 }
 

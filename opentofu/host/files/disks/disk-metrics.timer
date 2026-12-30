@@ -1,0 +1,9 @@
+[Unit]
+Description=Write the health of the disks for the node exporter each hour
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

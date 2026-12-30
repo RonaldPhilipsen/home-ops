@@ -1,0 +1,11 @@
+[Unit]
+Description=Compare all data on the data disks with the checksums each month
+
+[Timer]
+# The third Saturday. The check of the RAID starts on the first Sunday, and it
+# continues on the next days until it is ready. At this time, the backups of the
+# night are ready too. Without Persistent, so that it never starts at a boot.
+OnCalendar=Sat *-*-15..21 07:30
+
+[Install]
+WantedBy=timers.target

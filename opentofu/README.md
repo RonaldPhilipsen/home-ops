@@ -357,6 +357,28 @@ To test `nas-reboot` without the NAS, run `opentofu/host/tests/reboot.sh`. It ne
 
 The module `hosts` in `host` installs `/etc/resolv.conf` with public DNS servers. The NAS does not use its own Pi-hole, so it also resolves names while Pi-hole is down. Keep `/etc/resolv.conf` a normal file. If you make it a link to `/run/resolvconf/resolv.conf`, the NAS uses the servers from DHCP, and the first one is its own Pi-hole.
 
+## Disk health
+
+The module `disks` in `host` installs two timers:
+
+- `disk-metrics.timer` gives the health of the disks to the node exporter each hour: the SMART values of the four NVMe disks, the wear of the eMMC, file system errors on the eMMC, and the result of the last RAID check and the last scrub.
+- `btrfs-scrub.timer` reads all data on `/mnt/storage` on the third Saturday of the month at 07:30 and compares it with the btrfs checksums. It uses at most 500 MiB/s, so a run takes about 5 to 6 hours. It does not start while the RAID is busy.
+
+Debian checks the RAID itself, from the first Sunday of the month. That check compares only the parity. It can find an error, but not the damaged file. The scrub finds the file, but it does not read the parity. So both are needed. btrfs repairs damaged metadata, because it has two copies. It cannot repair a damaged file, so restore that from a backup.
+
+The alerts are next to the other alerts for the NAS, in `kubernetes/apps/observability/victoria/metrics/nas-rules.yaml`.
+
+```sh
+sudo smartctl -a /dev/nvme0
+sudo btrfs device stats /mnt/storage
+sudo systemctl start --no-block btrfs-scrub.service
+sudo btrfs scrub cancel /mnt/storage
+```
+
+The last two commands start a scrub now, and stop it.
+
+The eMMC holds the operating system. In December 2026 it reported 90% to 100% of its estimated life as used, with a normal reserve. It has no regular backup. To rebuild it, see [Disaster-recovery.md](../Disaster-recovery.md).
+
 ## Pi-hole
 
 `pihole/main.tf` holds the upstream servers, the block and allow lists, the single domains, the main DNS settings and the web server settings. These parts stay outside OpenTofu:

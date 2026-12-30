@@ -1,0 +1,12 @@
+[Unit]
+Description=Compare all data on the data disks with the checksums
+RequiresMountsFor=/mnt/storage
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/btrfs-scrub
+Nice=19
+# btrfs writes its progress every few seconds. Keep that in memory, because
+# /var/lib is on the eMMC.
+RuntimeDirectory=btrfs-scrub
+BindPaths=/run/btrfs-scrub:/var/lib/btrfs

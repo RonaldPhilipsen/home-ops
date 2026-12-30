@@ -100,6 +100,7 @@ spec:
           expr: |-
             time() - max by (file) (node_textfile_mtime_seconds{"host.name"="cm3588"}) > 3 * 3600
               or absent_over_time(node_reboot_required{"host.name"="cm3588"}[3h])
+              or absent_over_time(node_emmc_life_time{"host.name"="cm3588"}[3h])
           for: 10m
           annotations:
             summary: A check on the NAS does not run
@@ -107,3 +108,84 @@ spec:
               A file in /run/node-exporter on the NAS is missing or older than 3 hours. See "systemctl list-timers" on the NAS.
           labels:
             severity: warning
+        - alert: NasNvmeFailing
+          # The disk reports a failure, or does not answer
+          expr: |-
+            min by (device) (node_nvme_smart_passed{"host.name"="cm3588"}) == 0
+              or max by (device) (node_nvme_critical_warning{"host.name"="cm3588"}) > 0
+          for: 5m
+          annotations:
+            summary: Disk {{ $labels.device }} of the NAS reports a failure
+            description: |
+              The NVMe disk {{ $labels.device }} of the NAS fails its own health check, has a critical warning, or does not answer. Run "sudo smartctl -a /dev/{{ $labels.device }}" on the NAS. The RAID survives the loss of one disk.
+          labels:
+            severity: critical
+        - alert: NasNvmeWorn
+          # The disks had 3% to 4% in December 2026
+          expr: |-
+            max by (device) (node_nvme_used_ratio{"host.name"="cm3588"}) >= 0.9
+              or min by (device) (node_nvme_available_spare_ratio{"host.name"="cm3588"}) < 0.5
+              or max by (device) (node_nvme_media_errors_total{"host.name"="cm3588"}) > 0
+          for: 5m
+          annotations:
+            summary: Disk {{ $labels.device }} of the NAS is worn
+            description: |
+              The NVMe disk {{ $labels.device }} of the NAS used 90% of its life, lost half of its reserve, or could not read data. Plan to replace it.
+          labels:
+            severity: warning
+        - alert: NasDataErrors
+          # These counters stay after a reboot. The RAID counter gets a new value at
+          # each check of the RAID.
+          expr: |-
+            sum by (device) (node_btrfs_device_errors_total{"host.name"="cm3588"}) > 0
+              or max by (device) (node_md_mismatch_count{"host.name"="cm3588"}) > 0
+          annotations:
+            summary: The data disks of the NAS have errors
+            description: |
+              btrfs or the RAID check found errors on {{ $labels.device }}. Run "sudo btrfs device stats /mnt/storage" on the NAS, and look for btrfs lines in the kernel log. They name the damaged files.
+          labels:
+            severity: critical
+        - alert: NasScrubErrors
+          expr: |-
+            max(node_btrfs_scrub_uncorrectable_errors{"host.name"="cm3588"}) > 0
+              or max(node_btrfs_scrub_corrected_errors{"host.name"="cm3588"}) > 0
+          annotations:
+            summary: The monthly scrub of the NAS found damaged data
+            description: |
+              The btrfs scrub found {{ $value }} errors on /mnt/storage. The kernel log of the NAS names the damaged files. Restore them from a backup.
+          labels:
+            severity: critical
+        - alert: NasScrubOld
+          # The scrub runs each month. There is no value before the first run.
+          expr: |-
+            time() - max(node_btrfs_scrub_last_run_timestamp_seconds{"host.name"="cm3588"}) > 45 * 86400
+          for: 1h
+          annotations:
+            summary: The NAS did not check its data for 45 days
+            description: |
+              The last complete btrfs scrub of /mnt/storage is more than 45 days old. See "systemctl status btrfs-scrub.service btrfs-scrub.timer" on the NAS.
+          labels:
+            severity: warning
+        - alert: NasSystemDiskWorn
+          # The eMMC gives steps of 10%. It had step 10 (90% to 100% used) in
+          # December 2026, so only step 11 (more than 100%) fires. The second part is
+          # the reserve: 2 means that 80% of it is used.
+          expr: |-
+            max by (device) (node_emmc_life_time{"host.name"="cm3588"}) >= 11
+              or max by (device) (node_emmc_pre_eol{"host.name"="cm3588"}) == 2
+          annotations:
+            summary: The system disk of the NAS is worn out
+            description: |
+              The eMMC {{ $labels.device }} reports that its estimated life is over, or that 80% of its reserve is used. It can fail at any time. Make a copy of it now, and prepare a replacement.
+          labels:
+            severity: warning
+        - alert: NasSystemDiskFailing
+          expr: |-
+            max by (device) (node_emmc_pre_eol{"host.name"="cm3588"}) >= 3
+              or max by (device) (node_ext4_errors{"host.name"="cm3588"}) > 0
+          annotations:
+            summary: The system disk of the NAS fails
+            description: |
+              The eMMC of the NAS has file system errors on {{ $labels.device }}, or has almost no reserve left. Copy it at once. Do not reboot the NAS before that.
+          labels:
+            severity: critical

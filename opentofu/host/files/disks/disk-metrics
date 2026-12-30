@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Write the health of the disks for the node exporter, which has no rights to ask
+# the disks itself. The file is in memory, so this does not wear out the eMMC. The
+# node exporter has the state of the RAID and the btrfs error counters already.
+set -euo pipefail
+
+target=/run/node-exporter/disks.prom
+# btrfs-scrub writes this file after each run
+scrub=/var/lib/disk-metrics/scrub.prom
+
+nvme_values=''
+for controller in /sys/class/nvme/nvme*; do
+    name=$(basename "${controller}")
+    # The exit status is a bit mask that also tells about old errors
+    json=$(smartctl --json --health --attributes "/dev/${name}") || true
+    # A disk that does not answer must be visible, so it counts as failed
+    values=$(jq -r --arg disk "${name}" '
+        .nvme_smart_health_information_log as $log
+        | if $log == null or .smart_status.passed == null then error("no data") else . end
+        | "nvme_smart_passed \(if .smart_status.passed then 1 else 0 end)",
+          "nvme_critical_warning \($log.critical_warning)",
+          "nvme_used_ratio \($log.percentage_used / 100)",
+          "nvme_available_spare_ratio \($log.available_spare / 100)",
+          "nvme_media_errors_total \($log.media_errors)",
+          "nvme_unsafe_shutdowns_total \($log.unsafe_shutdowns)"
+        | split(" ") | "node_\(.[0]){device=\"\($disk)\"} \(.[1])"' <<<"${json}" 2>/dev/null) \
+        || values="node_nvme_smart_passed{device=\"${name}\"} 0"
+    nvme_values+="${values}"$'\n'
+done
+[[ -n ${nvme_values} ]]
+
+root=$(basename "$(findmnt -nro SOURCE --mountpoint /)")
+emmc=/sys/block/${root%p*}/device
+# Two estimates in steps of 10%: 1 is 0-10%, 10 is 90-100%, 11 is more than the
+# maximum. 0 means that the chip does not give this estimate.
+read -r life_a life_b <"${emmc}/life_time"
+# 1 is normal, 2 is 80% of the reserve blocks used, 3 is urgent
+pre_eol=$(<"${emmc}/pre_eol_info")
+
+{
+    # Sort, because each metric needs all its lines together
+    sort <<<"${nvme_values}" | sed '/^$/d'
+    printf 'node_emmc_life_time{device="%s",estimate="a"} %d\n' "${root%p*}" "${life_a}"
+    printf 'node_emmc_life_time{device="%s",estimate="b"} %d\n' "${root%p*}" "${life_b}"
+    printf 'node_emmc_pre_eol{device="%s"} %d\n' "${root%p*}" "${pre_eol}"
+    printf 'node_ext4_errors{device="%s"} %d\n' "${root}" "$(<"/sys/fs/ext4/${root}/errors_count")"
+    for array in /sys/block/md*/md/mismatch_cnt; do
+        device=${array#/sys/block/}
+        printf 'node_md_mismatch_count{device="%s"} %d\n' "${device%%/*}" "$(<"${array}")"
+    done
+    if [[ -f ${scrub} ]]; then cat "${scrub}"; fi
+} >"${target}.new"
+chmod 0644 "${target}.new"
+mv "${target}.new" "${target}"

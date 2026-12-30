@@ -173,6 +173,17 @@ module "kernel" {
   depends_on = [module.ipv6]
 }
 
+# The health of the disks for the node exporter, and the monthly btrfs scrub
+module "disks" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/disks"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.kernel]
+}
+
 # Last, because a mistake here stops the SSH login of the other modules
 module "sshd" {
   source = "./service"
@@ -181,5 +192,5 @@ module "sshd" {
   files         = "${path.module}/files/sshd"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.kernel]
+  depends_on = [module.disks]
 }

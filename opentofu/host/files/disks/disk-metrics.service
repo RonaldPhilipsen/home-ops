@@ -1,0 +1,17 @@
+[Unit]
+Description=Write the health of the disks for the node exporter
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/disk-metrics
+RuntimeDirectory=node-exporter
+RuntimeDirectoryPreserve=yes
+# smartctl needs this right for the health of an NVMe disk
+CapabilityBoundingSet=CAP_SYS_ADMIN
+DevicePolicy=closed
+DeviceAllow=char-nvme rw
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateNetwork=true

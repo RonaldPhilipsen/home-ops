@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Read all data on /mnt/storage and compare it with the btrfs checksums. The check
+# of the RAID compares only the parity, so it finds that something is wrong, but
+# not which file. btrfs repairs metadata, because it has two copies. It cannot
+# repair a damaged file. The kernel log then names the file.
+set -euo pipefail
+
+mount=/mnt/storage
+# At this speed, a run takes about as long as the check of the RAID. The idle
+# priority alone does nothing here, because NVMe disks have no scheduler.
+limit=500m
+result=/var/lib/disk-metrics/scrub.prom
+
+for action in /sys/block/md*/md/sync_action; do
+    [[ $(<"${action}") == idle ]] || { echo "the RAID is busy: $(<"${action}")" >&2; exit 1; }
+done
+
+status=0
+output=$(btrfs scrub start -B -R -c 3 --limit "${limit}" "${mount}" 2>&1) || status=$?
+echo "${output}"
+value() { awk -v key="${1}:" '$1 == key { print $2 }' <<<"${output}"; }
+corrected=$(value corrected_errors)
+uncorrected=$(value uncorrectable_errors)
+# Without the counters, the scrub did not run
+[[ -n ${corrected} && -n ${uncorrected} ]] || { echo "the scrub failed" >&2; exit 1; }
+
+# Status 3 means errors that btrfs cannot repair. The alert comes from the counters.
+if ((status != 0 && status != 3)); then exit "${status}"; fi
+cat >"${result}.new" <<EOF
+node_btrfs_scrub_corrected_errors ${corrected}
+node_btrfs_scrub_uncorrectable_errors ${uncorrected}
+node_btrfs_scrub_last_run_timestamp_seconds $(date +%s)
+EOF
+chmod 0644 "${result}.new"
+mv "${result}.new" "${result}"
+systemctl start disk-metrics.service
