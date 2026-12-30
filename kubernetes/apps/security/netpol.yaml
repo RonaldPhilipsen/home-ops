@@ -199,9 +199,8 @@ spec:
             - port: "587"
               protocol: TCP
 ---
-# The Discus cluster of Authelia keeps its leader lease in the Kubernetes API,
-# and the kopiur backup jobs (service account kopiur-mover) report their
-# status through it. Port 6443 only.
+# The Discus cluster of Authelia keeps its leader lease in the Kubernetes API.
+# Port 6443 only.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -213,7 +212,6 @@ spec:
         operator: In
         values:
           - authelia-discus
-          - kopiur-mover
   egress:
     - toEntities:
         - kube-apiserver
@@ -235,7 +233,6 @@ spec:
         operator: NotIn
         values:
           - authelia-discus
-          - kopiur-mover
   egressDeny:
     - toEntities:
         - kube-apiserver
