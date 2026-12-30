@@ -35,6 +35,16 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # The gateway for the internet
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
+            k8s:gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # The API for Jellyfin apps: the gateways of the LAN and of the internet, and
     # Seerr for its login and library
     - fromEndpoints:

@@ -280,7 +280,7 @@ spec:
     # Silo cannot serve a certificate of our own, so the hop from the gateway to
     # the pod is HTTP.
     route:
-      # LAN only
+      # The LAN. For the internet, see httproute-public.yaml.
       app:
         hostnames: ["silo.rphilipsen.nl"]
         parentRefs:

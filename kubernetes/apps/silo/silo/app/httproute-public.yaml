@@ -1,0 +1,44 @@
+---
+# Silo on the internet. On the LAN, the route in helmrelease.yaml serves the same
+# address.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: silo-public
+  labels:
+    expose: public
+    # The LAN DNS instances skip this route. On the LAN the hostname must keep
+    # pointing at the internal gateway.
+    dns.rphilipsen.nl/lan: "false"
+    k8s-gateway.dns/ignore: "true"
+spec:
+  hostnames: ["silo.rphilipsen.nl"]
+  parentRefs:
+    - name: public
+      namespace: envoy-gateway
+      sectionName: https
+  rules:
+    # Only the transcode nodes use these paths, inside the cluster
+    - matches:
+        - path: { type: PathPrefix, value: /api/internal }
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: silo-not-found
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs:
+        - name: silo
+          port: 8080
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/httproutefilter_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: silo-not-found
+spec:
+  directResponse:
+    statusCode: 404

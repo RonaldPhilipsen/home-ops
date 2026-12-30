@@ -329,6 +329,8 @@ spec:
             app.kubernetes.io/name: silo
       toPorts:
         - ports:
+            - port: "8080"
+              protocol: TCP
             - port: "8096"
               protocol: TCP
     # Public dashboards
