@@ -67,7 +67,7 @@ spec:
       volume:
         nfs:
           server: 172.16.20.7
-          path: /exports/Volsync/kopiur/spiffe-spire-server
+          path: /Volsync/kopiur/spiffe-spire-server
   encryption:
     passwordSecretRef:
       name: spire-server-kopiur

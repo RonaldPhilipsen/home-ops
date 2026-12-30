@@ -131,7 +131,7 @@ spec:
       volume:
         nfs:
           server: 172.16.20.7
-          path: /exports/Volsync/kopiur/grayjay-desktop-grayjay-desktop
+          path: /Volsync/kopiur/grayjay-desktop-grayjay-desktop
   encryption:
     passwordSecretRef:
       name: grayjay-desktop-kopiur

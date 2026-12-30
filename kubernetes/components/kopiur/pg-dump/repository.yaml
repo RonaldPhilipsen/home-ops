@@ -14,7 +14,7 @@ spec:
       volume:
         nfs:
           server: 172.16.20.7
-          path: "/exports/Volsync/kopiur/${NAMESPACE}-${APP}"
+          path: "/Volsync/kopiur/${NAMESPACE}-${APP}"
   encryption:
     passwordSecretRef:
       name: "${APP}-kopiur"

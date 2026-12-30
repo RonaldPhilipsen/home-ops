@@ -16,7 +16,10 @@ spec:
   sources:
     - nfs:
         server: 172.16.20.7
-        path: /exports/Photos
+        path: /Photos
+      # The name of the source in kopia, not the folder that is mounted. A new
+      # name starts a new history, so keep it.
+      sourcePathOverride: /exports/Photos
   files:
     # Immich can make the first two again. This list replaces the kopiur
     # defaults, so the other entries repeat them.
