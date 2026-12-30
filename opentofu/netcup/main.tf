@@ -17,6 +17,11 @@ locals {
   # soon as the first incoming rule exists, so there is no DROP rule at the end.
   # netcup keeps no state for UDP. The answers to our own requests need rules too.
   # A field that is not in a rule means "any".
+  #
+  # So the UDP rules here are wide. Anyone who sends from port 53 or 123 passes
+  # them, to each UDP port of the VPS. The firewall on the VPS itself (nftables,
+  # in the image vps-edge) keeps state and is the real filter. Do not make that
+  # firewall wider because "netcup blocks it".
   rules = [
     # HTTPS
     { protocol = "TCP", destination_ports = "443" },
