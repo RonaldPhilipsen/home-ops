@@ -27,17 +27,17 @@
   ],
   flux: {
     managerFilePatterns: [
-      '/\\.yaml(?:\\.j2)?$/',
+      '/\\.yaml$/',
     ],
   },
   'helm-values': {
     managerFilePatterns: [
-      '/\\.yaml(?:\\.j2)?$/',
+      '/\\.yaml$/',
     ],
   },
   kubernetes: {
     managerFilePatterns: [
-      '/\\.yaml(?:\\.j2)?$/',
+      '/\\.yaml$/',
     ],
   },
   // The gitleaks hook pins the same gitleaks as .mise.toml
@@ -126,14 +126,6 @@
       pinDigests: false,
     },
     {
-      // The inline OCIRepository regex has no currentDigest group, so Renovate cannot
-      // write a digest ("Digest is not updated") and the whole pin-dependencies branch fails
-      description: ['Do not pin digests of inline HelmRelease OCI charts'],
-      matchManagers: ['custom.regex'],
-      matchDepTypes: ['HelmChart'],
-      pinDigests: false,
-    },
-    {
       // "pihole -up" updates all parts together and installs the newest release
       description: ['Group the parts of Pi-hole'],
       matchPackageNames: ['pi-hole/**'],
@@ -165,6 +157,8 @@
         'kubernetes/apps/kube-system/intel-device-plugin/gpu/helmrelease.yaml',
         'kubernetes/apps/kube-system/metrics-server/app/helmrelease.yaml',
         'kubernetes/apps/kube-system/reloader/app/helmrelease.yaml',
+        'kubernetes/apps/network/external-dns-desec/app/helmrelease-routes.yaml',
+        'kubernetes/apps/network/external-dns-desec/app/helmrelease.yaml',
         'kubernetes/apps/network/external-dns-omada/app/helmrelease.yaml',
         'kubernetes/apps/network/external-dns-pihole/app/helmrelease.yaml',
         'kubernetes/apps/observability/grafana/app/helmrelease.yaml',
@@ -337,20 +331,19 @@
     },
     {
       // An upgrade must pass through the latest patch of each minor.
-      // talosctl in .mise.toml and the imager read the Git tag and the image, which
-      // exist some hours before the GitHub release. talstomize.yaml and the
-      // TalosUpgrade plans of tuppr read the release. Wait until all six parts have
-      // the update: talosctl, the imager, talstomize.yaml and the three plans.
+      // talosctl in .mise.toml reads the Git tag, which exists some hours before
+      // the GitHub release. talstomize.yaml and the TalosUpgrade plans of tuppr
+      // read the release. Wait until all five parts have the update: talosctl,
+      // talstomize.yaml and the three plans.
       // Change the number below when you add or remove a node plan. If the number
       // is too high, Renovate never opens the pull request.
-      description: ['Group talosctl, the ISO imager, talstomize and the TalosUpgrade plans of tuppr'],
+      description: ['Group talosctl, talstomize and the TalosUpgrade plans of tuppr'],
       matchPackageNames: [
         'siderolabs/talos',
-        'ghcr.io/siderolabs/imager',
       ],
       groupName: 'Talos',
       separateMinorPatch: true,
-      minimumGroupSize: 6,
+      minimumGroupSize: 5,
     },
     {
       description: ['Group the gitleaks CLI with the pre-commit hook'],
@@ -404,18 +397,6 @@
     },
   ],
   customManagers: [
-    {
-      // Kustomize resources pinned to a GitHub release tag, such as CRDs
-      customType: 'regex',
-      description: ['GitHub raw URLs pinned to a release tag'],
-      managerFilePatterns: [
-        '/(^|/)kustomization\\.yaml$/',
-      ],
-      matchStrings: [
-        'https://raw\\.githubusercontent\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/(?<currentValue>v\\d[^/\\s]*)/',
-      ],
-      datasourceTemplate: 'github-releases',
-    },
     {
       // This datasource finds the new checksum through the asset with the old one
       description: ['GitHub release assets with a SHA-256 in HelmReleases'],
@@ -477,35 +458,6 @@
         '# renovate-digest: depName=(?<depName>\\S+)\\n\\s+tag: (?<currentValue>\\S+)\\n\\s+digest: (?<currentDigest>sha256:[a-f0-9]{64})',
       ],
       datasourceTemplate: 'docker',
-    },
-    {
-      // The other images in the script have only a digest
-      description: "Talos imager image in the ISO build script",
-      customType: "regex",
-      managerFilePatterns: ["/^scripts/build-iso\\.sh$/"],
-      matchStrings: [
-        "(?<depName>ghcr\\.io/siderolabs/imager):(?<currentValue>v[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
-      ],
-      datasourceTemplate: "docker"
-    },
-    {
-      description: "Digest-pinned oci:// references",
-      customType: "regex",
-      managerFilePatterns: ["/\\.ya?ml(?:\\.j2)?$/"],
-      matchStrings: [
-        "oci://(?<depName>[^:@\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
-      ],
-      datasourceTemplate: "docker"
-    },
-    {
-      description: "Inline OCI chart sources in HelmReleases",
-      customType: "regex",
-      managerFilePatterns: ["/helmrelease\\.yaml$/"],
-      matchStrings: [
-        "\\n    kind: OCIRepository\\n    spec:\\n(?:      interval: \\S+\\n)?      ref:\\n        tag: (?<currentValue>\\S+)\\n      url: oci://(?<depName>\\S+)"
-      ],
-      depTypeTemplate: "HelmChart",
-      datasourceTemplate: "docker"
     },
     {
       // This datasource finds the asset by its checksum, so the version must be the exact release tag

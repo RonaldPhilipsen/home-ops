@@ -17,7 +17,6 @@ talosconfig
 # Misc.
 /opencode.json
 .private/
-.task/
 .venv/
 templates
 Thumbs.db

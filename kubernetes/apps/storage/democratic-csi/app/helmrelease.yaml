@@ -102,12 +102,6 @@ spec:
         # distributed support is not yet ready for expansion
         allowVolumeExpansion: false
 
-    volumeSnapshotClasses:
-      - name: local-hostpath
-        deletionPolicy: Delete
-        parameters:
-          dummy: {}
-
     # The chart defaults to sidecars from 2023 and to democratic-csi:latest.
     # Each image is set here, so Renovate keeps it current.
     controller:

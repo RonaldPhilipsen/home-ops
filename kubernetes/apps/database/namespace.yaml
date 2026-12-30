@@ -9,7 +9,6 @@ metadata:
     # the databases (kubernetes/components/kopiur/pg-dump)
     kopiur.home-operations.com/stream-exec-movers: "true"
   labels:
-    resource.kubernetes.io/admin-access: "true"
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/audit: baseline
     pod-security.kubernetes.io/warn: baseline
