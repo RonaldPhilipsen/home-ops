@@ -24,9 +24,19 @@ kubectl -n tofu-services get configmap tfplan-default-services -o jsonpath='{.da
 
 The runner of a stack can read every secret in its namespace, but no secret of another stack. So keep other secrets out of these namespaces.
 
-The controllers have their own state in the cluster. Use your workstation for `services` only for a repair or when the cluster is down. Use it for `pihole` only when the cluster is down. The state on your workstation does not know the changes from the cluster.
+### Run a stack from your workstation
 
-To stop the controller, for example during work on the NAS, suspend both levels. Flux otherwise removes the suspension from the `Terraform` resource.
+Your workstation uses the same state and the same lock as the controller, so both can run the same stack. If one of them runs, the other stops with `Error acquiring the state lock` and changes nothing. The controller tries again by itself.
+
+First pull `main`. With an older copy, your run puts older settings back.
+
+```sh
+cd opentofu
+./workstation.sh services init
+./workstation.sh services plan
+```
+
+`workstation.sh` does not stop the controller. For a run with the content of `main`, the lock is enough. If you apply a change that is not merged, the controller reverts it within an hour. So suspend the stack before such a change, and continue after the merge. Also suspend a stack during work on the NAS. Suspend both levels, because Flux otherwise removes the suspension from the `Terraform` resource.
 
 ```sh
 flux -n tofu-services suspend kustomization tofu-services
@@ -35,23 +45,109 @@ kubectl -n tofu-services patch terraform services --type=merge -p '{"spec":{"sus
 
 To continue, set `suspend` to `false` in the second command, and then run `flux -n tofu-services resume kustomization tofu-services`. For another stack, use its name in both commands.
 
-### The state
-
-The state of a stack is the secret `tfstate-default-<stack>` in its namespace, for example `tfstate-default-ovh` in `tofu-ovh`. Each night, a job copies the states to `/mnt/storage/config/tofu-state` on the NAS, and kopiur copies that folder offsite.
-
-If the secret does not exist, the runner pod does not start, and the run fails after five minutes. Without this check, the run would make an empty state and apply the plan without approval. The controller tries again by itself after you create the secret.
-
-To restore the state, copy the file from the NAS to your workstation. Then create the secret from it:
+If a run was killed, its lock stays. Make sure that nothing runs, and then use the ID from the error message:
 
 ```sh
-jq '.metadata = {name: .metadata.name, namespace: "tofu-ovh", labels: .metadata.labels, annotations: .metadata.annotations}' tfstate-default-ovh.json | kubectl create -f -
+./workstation.sh services force-unlock <ID>
 ```
 
-To start with an empty state, create an empty secret. For `pihole`, first read about `import_pihole` in `kubernetes/apps/tofu/tofu-pihole/stack/terraform.yaml`.
+## The state
+
+Each state is a secret in the cluster, and the lock is a Lease with the name `lock-` and the name of the secret:
+
+| Directory | Namespace | Secret | Who runs it |
+| --- | --- | --- | --- |
+| `host` | `tofu-workstation` | `tfstate-default-host` | Only you |
+| `netcup` | `tofu-workstation` | `tfstate-default-netcup` | Only you |
+| `services` | `tofu-services` | `tfstate-default-services` | The controller and you |
+| `pihole` | `tofu-pihole` | `tfstate-default-pihole` | The controller and you |
+| `lldap` | `tofu-lldap` | `tfstate-default-lldap` | The controller and you |
+| `ovh` | `tofu-ovh` | `tfstate-default-ovh` | The controller and you |
+
+The file `backend.tf` in each directory names the secret. OpenTofu on your workstation logs in to the cluster with `kubeconfig` in the root of this repository. If that file is missing, `init` shows an error about `http://localhost`. In a new Git worktree, make a link to the file first.
+
+Nothing runs in `tofu-workstation`, and no runner can read it. Keep other secrets and controllers out of it.
+
+If the secret of a stack does not exist, the runner pod does not start, and the run fails after five minutes. Without this check, the run would make an empty state and apply the plan without approval. The controller tries again by itself after you create the secret.
+
+### The copies of the state
+
+- 1Password has the newest state of each stack. External Secrets looks for a change every five minutes. The copy is in the vault `tofu-state`, in the item with the name of the secret. The field `tfstate` holds the state as gzip data in base64.
+- The NAS has the states of the last night in `/mnt/storage/config/tofu-state`. kopiur copies that folder offsite and keeps older versions.
+
+Nothing deletes the copy in 1Password, also not when the secret is gone. A state without resources does not replace it. The alert `PushSecretFailed` then starts. But a state that lost only some of its resources does replace the copy. For an older version, use the history of the item on 1password.com or the offsite copies.
+
+To copy a new state to 1Password at once, run this command:
+
+```sh
+kubectl -n tofu-workstation annotate pushsecret tofu-state-host "force-sync=$(date +%s)" --overwrite
+```
+
+### Restore a state
+
+These commands put the copy from 1Password into the cluster. They create the secret if it does not exist. For another stack, change `ovh` in both lines. For `services`, `pihole`, `lldap` and `ovh`, suspend the stack first.
+
+```sh
+cd opentofu
+./workstation.sh ovh init
+op read --no-newline op://tofu-state/tfstate-default-ovh/tfstate | base64 -d | gunzip | ./workstation.sh ovh state push -
+```
+
+To use the copy from the NAS, replace `op read` and its argument with `jq -r .data.tfstate tfstate-default-ovh.json`.
+
+Then make a plan and read it. OpenTofu refuses a state that is older than the state in the cluster, or that has another history. If you are sure, add `-force` after `push`.
+
+To start with an empty state, create an empty secret. For `pihole`, first read about `import_pihole` in `kubernetes/apps/tofu/tofu-pihole/stack/terraform.yaml`. `host` and `netcup` need no secret, because OpenTofu creates it.
 
 ```sh
 kubectl -n tofu-ovh create secret generic tfstate-default-ovh
 ```
+
+### Work without the cluster
+
+`host` and `services` build the NAS, and the cluster needs the NAS. So you can also run each directory with a local state file. Use this only when the cluster is down or does not exist yet. There is no shared lock then.
+
+1. Switch the directory to a local state. Git ignores both files. The example uses `host`:
+
+    ```sh
+    cd opentofu
+    umask 077
+    printf '%s\n' 'terraform {' '  backend "local" {}' '}' > host/backend_override.tf
+    ```
+
+2. Get the state from 1Password. Skip this step for a new NAS, because the old state makes OpenTofu think that everything is installed.
+
+    ```sh
+    op read --no-newline op://tofu-state/tfstate-default-host/tfstate | base64 -d | gunzip > host/terraform.tfstate
+    ```
+
+3. Run OpenTofu. The script says that it uses the local state.
+
+    ```sh
+    ./workstation.sh host init -reconfigure
+    ./workstation.sh host plan
+    ./workstation.sh host apply
+    ```
+
+When the cluster operates again, put the state back:
+
+1. For a stack with a controller, suspend it, see "Run a stack from your workstation". On a new cluster, this is not necessary, because the controller waits for the secret.
+2. Move the file away, and push it to the cluster:
+
+    ```sh
+    mkdir -p ../.private/tofu-state
+    rm host/backend_override.tf
+    mv host/terraform.tfstate ../.private/tofu-state/host.tfstate
+    ./workstation.sh host init -reconfigure
+    ./workstation.sh host state push - < ../.private/tofu-state/host.tfstate
+    ./workstation.sh host plan
+    ```
+
+    If you started without the old state, and the cluster still has it, OpenTofu refuses the push. Add `-force` after `push`.
+
+3. The plan must show no changes. Then continue the stack, and delete the file in `.private`.
+
+Do these steps soon. Until then, the cluster and 1Password have the old state. If you forget them, the script keeps showing that it uses the local state.
 
 ## The user tofu
 
@@ -459,7 +555,7 @@ To give a person access, add the username to the group and merge the change. If 
 
 Each run removes members that are not in the file. It does not delete groups that are not in the file, but the plan shows a warning.
 
-Each run adopts the groups that exist. If the state is lost, you can start with an empty state, see "The state".
+Each run adopts the groups that exist. If the state and its copies are lost, you can start with an empty state, see [Restore a state](#restore-a-state).
 
 The runner calls LLDAP at its service in the cluster, `http://lldap.security.svc.cluster.local:17170`. It cannot use `https://ldap.rphilipsen.nl`, because that page needs an Authelia login. LLDAP has no HTTPS of its own.
 
@@ -483,7 +579,7 @@ The script uses `http://127.0.0.1:17170`. For another address, set `TF_VAR_lldap
 
 `ovh/domains.tf` lists the domains. OVH holds the registration. deSEC serves the DNS records. At OVH, OpenTofu manages only the name servers and the DS records. A DS record is the fingerprint of the DNSSEC key in the parent zone. You manage the transfer, the renewal and the contacts in the OVH control panel.
 
-Each run adopts the values that exist at OVH. If the state is lost, you can start with an empty state, see "The state".
+Each run adopts the values that exist at OVH. If the state and its copies are lost, you can start with an empty state, see [Restore a state](#restore-a-state).
 
 ### Create the credentials
 
@@ -623,7 +719,7 @@ If the plan shows anything else, do not apply it:
 - An error about the number of policies: the SCP has no policy `public`, or more than one.
 - An error about a port: a rule in the SCP has a port that is not in `main.tf`.
 
-The state is only on your workstation. If you lose it, do these steps again.
+If you lose the state and its copies, do these steps again.
 
 ### Change a rule
 
@@ -657,16 +753,18 @@ The SSH server of the NAS accepts only keys. `ronald245` can log in only from th
 
 `host` reads your sudo password from the `password` field of the login item `nas` in the `Personal` vault. Do not put it in the `Kubernetes` vault, because the cluster can read that vault. The SSH key of `tofu` is the item `nas-tofu` in the `Kubernetes` vault.
 
-The state is a local file in each directory, and Git ignores it. If you lose the state of `host` or `services`, apply again. The services keep their data. If you lose the state of `pihole`, follow "Install or update".
+The states are in the cluster, see [The state](#the-state). If you lose the state of `host` or `services` and all its copies, apply again. The services keep their data. If you lose the state of `pihole`, follow "Install or update".
 
 ## Install or update
 
-For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change to `host`, apply only `host`. The cluster applies later changes to the other directories, except `netcup`, see "Firewall of the VPS". The script `workstation.sh` gets the secrets for all directories except `host`.
+For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change to `host`, apply only `host`. The cluster applies later changes to the other directories, except `netcup`, see "Firewall of the VPS". The script `workstation.sh` gets the secrets. `host` reads its secret itself, so `tofu -chdir=host` works too.
+
+If the cluster does not operate, first switch each directory to a local state, see [Work without the cluster](#work-without-the-cluster).
 
 ```sh
 cd opentofu
-tofu -chdir=host init
-tofu -chdir=host apply
+./workstation.sh host init
+./workstation.sh host apply
 ./workstation.sh services init
 ./workstation.sh services apply
 ./workstation.sh pihole init

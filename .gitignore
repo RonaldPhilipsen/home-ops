@@ -26,6 +26,8 @@ talos/clusterconfig/
 *.tfstate
 *.tfstate.*
 *.tfvars
+# Selects a local state while the cluster is down, see opentofu/README.md
+backend_override.tf
 
 # Local git worktrees. Other sessions keep untracked kubeconfig and talsecret
 # copies in them.

@@ -24,7 +24,7 @@ The NAS is a FriendlyELEC CM3588 with the address 172.16.20.7. Its operating sys
 | Pi-hole configuration | eMMC | OpenTofu restores most of it |
 | RAID, mounts and NFS configuration | eMMC | You restore it with this document |
 
-The secrets are in 1Password. That includes the document `talsecret` with the root keys of the Talos cluster, see "Back up the Talos secrets". The OpenTofu state of `host` is only on your workstation, in `opentofu/host`. The states of `services`, `pihole`, `lldap` and `ovh` are in the cluster. Copies of them on your workstation can be old. Each night, the cluster also writes them to `/mnt/storage/config/tofu-state` on the NAS. Nobody tested a restore from there. The command is in "The state" in [opentofu/README.md](opentofu/README.md#the-state).
+The secrets are in 1Password. That includes the document `talsecret` with the root keys of the Talos cluster, see "Back up the Talos secrets". The OpenTofu states are in the cluster, and 1Password has a copy of each one in the vault `tofu-state`. The NAS and the offsite backup have the copies of the last night. See "The state" in [opentofu/README.md](opentofu/README.md#the-state).
 
 ## Restore the NAS
 
@@ -198,20 +198,29 @@ The groups and clients of Pi-hole are not in this repository. If you use them, c
     ```
 
 2. On your workstation, go to the directory `opentofu` in this repository.
-3. Move the old state of `host` and `services` away. With the old state, OpenTofu reports no changes and installs nothing.
+3. Start `host` and `services` with an empty state. With the old state, OpenTofu reports no changes and installs nothing. The copies in 1Password stay until the new state replaces them.
+
+    If the cluster operates, save the old states and delete them in the cluster:
 
     ```sh
-    mkdir -p ~/old-tofu-state/host ~/old-tofu-state/services
-    mv host/terraform.tfstate* ~/old-tofu-state/host/
-    mv services/terraform.tfstate* ~/old-tofu-state/services/
+    umask 077
+    mkdir -p ../.private/tofu-state
+    ./workstation.sh host init
+    ./workstation.sh services init
+    ./workstation.sh host state pull > ../.private/tofu-state/host-old.tfstate
+    ./workstation.sh services state pull > ../.private/tofu-state/services-old.tfstate
+    kubectl -n tofu-workstation delete secret tfstate-default-host
+    kubectl -n tofu-services delete secret tfstate-default-services
     ```
 
+    If the cluster does not operate, use local states. Follow "Work without the cluster" in [opentofu/README.md](opentofu/README.md#work-without-the-cluster) for `host`, `services` and `pihole`. Do its step 1 for all three. Do step 2, which gets the old state from 1Password, only for `pihole`.
+
 4. Keep the state of `pihole`. OpenTofu compares it with the new Pi-hole and creates what is missing.
-5. Apply the three directories in this order. If the cluster operates, leave out the two `pihole` commands, because the cluster restores Pi-hole in the next step.
+5. Apply the three directories in this order. If the cluster operates, leave out the two `pihole` commands, because the cluster restores Pi-hole in the next step. If you use local states, add `-reconfigure` after each `init`.
 
     ```sh
-    tofu -chdir=host init
-    tofu -chdir=host apply
+    ./workstation.sh host init
+    ./workstation.sh host apply
     ./workstation.sh services init
     ./workstation.sh services apply
     ./workstation.sh pihole init
@@ -249,7 +258,7 @@ The host key of the NAS is new. Read it with `ssh-keyscan -t ed25519 172.16.20.7
 
 The NAS must operate first. Flux needs the registry on the NAS, and the apps need NFS and Garage.
 
-1. Read this section to the end before you start Flux. Two parts need a change of the manifests before that, see "Change the manifests before Flux starts".
+1. Read this section to the end before you start Flux. Two parts need attention before that, see "Change the manifests before Flux starts".
 2. Follow [Setup.md](Setup.md) from "Prepare the workstation" to the end of "Install Talos". Use the Talos secrets from 1Password and do not create new ones.
 3. Do steps 1 and 2 of "Install the apps" in `Setup.md`. The script `scripts/bootstrap-apps.sh` starts Flux.
 4. Wait until the pods `garage-0` and `garage-1` run:
@@ -266,9 +275,9 @@ The NAS must operate first. Flux needs the registry on the NAS, and the apps nee
 
 Flux reads the signed manifests from the registry, and not your local files. While the cluster is down, Forgejo and the runners are down too. To publish a change, commit it on your local `main` and follow "Publish from a workstation" in [opentofu/README.md](opentofu/README.md#publish-from-a-workstation).
 
-Make these two changes before you run `scripts/bootstrap-apps.sh`:
+Read these two points before you run `scripts/bootstrap-apps.sh`:
 
-- The OpenTofu states in the cluster are lost. No stack runs until you restore its state or create an empty one, see "The state" in [opentofu/README.md](opentofu/README.md#the-state). An empty state is safe for `services`, `lldap` and `ovh`: `services` applies everything again, which changes no data, and the other two adopt what exists. If you want to start `pihole` with an empty state, set `import_pihole` to `true` in `kubernetes/apps/tofu/tofu-pihole/stack/terraform.yaml`. After the first run, set it to `false` again.
+- The OpenTofu states in the cluster are lost. No stack runs until its state exists. When Flux has created the namespaces `tofu-*`, put the states back. If you used local states for the NAS, those are the newest, so follow the second part of "Work without the cluster" in [opentofu/README.md](opentofu/README.md#work-without-the-cluster). For all others, follow "Restore a state" in [opentofu/README.md](opentofu/README.md#restore-a-state). This needs no change of the manifests. Only if a state and all its copies are lost, create an empty one. An empty state is safe for `services`, `lldap` and `ovh`: `services` applies everything again, which changes no data, and the other two adopt what exists. If you want to start `pihole` with an empty state, set `import_pihole` to `true` in `kubernetes/apps/tofu/tofu-pihole/stack/terraform.yaml`. After the first run, set it to `false` again.
 - The database `pg-memini` starts empty, because its manifest uses `initdb`. To restore it, change `bootstrap` in `kubernetes/apps/ai/cnpg/app/cluster.yaml`. Use the `recovery` and `externalClusters` parts of `kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml` as the example.
 
 ### Back up the Talos secrets
@@ -318,7 +327,7 @@ The private key is in the 1Password item `home-ops-manifests-signing` in the vau
 
 External Secrets reads every other secret from 1Password through 1Password Connect. Connect needs the Secret `onepassword-connect-secret` in the namespace `external-secrets`, and Flux does not create that Secret. `scripts/bootstrap-apps.sh` creates it from the 1Password item `1pwconnect` in the vault `Kubernetes-admin`. If the Secret is lost on a running cluster, create it by hand.
 
-The item has three fields. `credentials` is the `1password-credentials.json` of the Connect server. `token` is the access token for the vault `Kubernetes` only, for the store `onepassword-connect`. `admin_token` is the access token for the vaults `Kubernetes-admin` and `Kubernetes`, for the store `onepassword-connect-admin`. Both stores accept only the namespaces in their `spec.conditions` list. A new namespace that reads from 1Password must be added to the list of the right store in `kubernetes/apps/external-secrets/onepassword-connect/app/clustersecretstore.yaml`.
+The item has three fields. `credentials` is the `1password-credentials.json` of the Connect server. `token` is the access token for the vault `Kubernetes` only, for the store `onepassword-connect`. `admin_token` is the access token for the vaults `Kubernetes-admin` and `Kubernetes`, for the store `onepassword-connect-admin`. A third store, `onepassword-tofu-state`, writes the copies of the OpenTofu states. Its token is the field `token` of the item `tofu-state-connect` in the vault `Kubernetes-admin`. It can read and write only the vault `tofu-state`. External Secrets reads that token itself, so this Secret does not contain it. The stores accept only the namespaces in their `spec.conditions` list. A new namespace that reads from 1Password must be added to the list of the right store in `kubernetes/apps/external-secrets/onepassword-connect/app/clustersecretstore.yaml`.
 
 Do not keep a copy of this Secret in a file on disk. 1Password is the only copy.
 
@@ -351,7 +360,7 @@ Do not keep a copy of this Secret in a file on disk. 1Password is the only copy.
     kubectl get clustersecretstore onepassword-connect onepassword-connect-admin
     ```
 
-If you replace the Connect server in 1Password, put the new `1password-credentials.json` content in the field `credentials` of the item `1pwconnect`. Give the new server access to both vaults, and make two new tokens: one for the vault `Kubernetes` in the field `token`, and one for the vaults `Kubernetes-admin` and `Kubernetes` in the field `admin_token`. Then do steps 2 to 4.
+If you replace the Connect server in 1Password, put the new `1password-credentials.json` content in the field `credentials` of the item `1pwconnect`. Give the new server access to these two vaults and to the vault `tofu-state`, and make three new tokens: one with read and write access for the vault `tofu-state` in the field `token` of the item `tofu-state-connect`, one for the vault `Kubernetes` in the field `token`, and one for the vaults `Kubernetes-admin` and `Kubernetes` in the field `admin_token`. Then do steps 2 to 4.
 
 ### Restore Garage
 
@@ -464,7 +473,7 @@ The other local volumes have no backup in kopiur. Examples are the logs, the tra
 
 One failed disk does not stop the array. Replace the disk, and add the new one with `sudo mdadm --manage /dev/md0 --add /dev/<new-disk>`. Make sure that you use the correct device, because the command overwrites it. `/proc/mdstat` shows the progress.
 
-If two or more disks fail, the data on the array is lost. Each night, kopiur copies the newest backup of each cluster volume that has one, the database dumps, the photos and two OpenTofu states to a Hetzner Storage Box. The copy is the `ClusterRepository` `offsite`. The media and the other shared files have no copy outside the NAS.
+If two or more disks fail, the data on the array is lost. Each night, kopiur copies the newest backup of each cluster volume that has one, the database dumps, the photos and the OpenTofu states to a Hetzner Storage Box. The copy is the `ClusterRepository` `offsite`. The media and the other shared files have no copy outside the NAS.
 
 If the cluster still operates, do not delete its volumes. Their application data is newer than the copy on the Storage Box. The two Garage pods also still have all S3 objects, with the database backups.
 

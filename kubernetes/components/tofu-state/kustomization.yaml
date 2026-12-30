@@ -1,0 +1,9 @@
+---
+# The copies of one OpenTofu state. STACK is the name of the stack. The state is
+# the secret tfstate-default-STACK in the namespace that uses these files.
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./export-rbac.yaml
+  - ./pushsecret.yaml

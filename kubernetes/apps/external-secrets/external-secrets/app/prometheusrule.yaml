@@ -1,0 +1,31 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.bjw-s.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pushsecrets
+spec:
+  groups:
+    - name: pushsecrets.rules
+      rules:
+        - alert: PushSecretFailed
+          expr: |-
+            max by (exported_namespace, name) (pushsecret_status_condition{condition="Ready", status="False"}) == 1
+          for: 30m
+          annotations:
+            summary: PushSecret {{ $labels.exported_namespace }}/{{ $labels.name }} cannot write to 1Password
+            description: |
+              The copy in 1Password stays as it was after the last successful push. The Ready condition of the PushSecret shows the error. For an OpenTofu state, see "The copies of the state" in opentofu/README.md.
+          labels:
+            severity: warning
+        # One PushSecret for each of the six OpenTofu states
+        - alert: TofuStateCopyMissing
+          expr: |-
+            (count(count by (exported_namespace, name) (pushsecret_status_condition{condition="Ready", exported_namespace=~"tofu-.+"})) or vector(0)) < 6
+          for: 30m
+          annotations:
+            summary: Only {{ $value }} of the 6 OpenTofu states have a copy job
+            description: |
+              External Secrets reports fewer PushSecrets in the tofu namespaces than expected, so the copies in 1Password can be old.
+          labels:
+            severity: warning

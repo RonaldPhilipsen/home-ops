@@ -1,0 +1,15 @@
+---
+# The OpenTofu states of host and netcup. Only you run these stacks, from your
+# workstation. Nothing runs here, so the cluster-wide default deny is the only
+# network policy. Never add a tofu-controller, a runner or another secret.
+# Flux never deletes this namespace, because the states are in it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: _
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

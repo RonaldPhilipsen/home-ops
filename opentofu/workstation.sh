@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Run OpenTofu in "services", "pihole", "lldap", "ovh" or "netcup" with the secrets from 1Password.
-# Usage: workstation.sh <services|pihole|lldap|ovh|netcup> <arguments of tofu>...
+# Run OpenTofu in one of the directories with the secrets from 1Password.
+# Usage: workstation.sh <host|services|pihole|lldap|ovh|netcup> <arguments of tofu>...
 set -Eeuo pipefail
 
-directory="${1:?services, pihole, lldap, ovh or netcup}"
+directory="${1:?host, services, pihole, lldap, ovh or netcup}"
 shift
 cd "$(dirname "$(readlink -f "${0}")")/${directory}"
 
@@ -13,7 +13,19 @@ admin_read() {
     op read "op://Kubernetes-admin/${1}" 2>/dev/null || op read "op://Kubernetes/${1}"
 }
 
+# The state is in the cluster, see "The state" in README.md. With an old local
+# file in the directory, "tofu init" offers to copy it over that state.
+if [[ -e backend_override.tf ]]; then
+    echo "note: ${directory} uses the local state, because backend_override.tf exists" >&2
+elif [[ -s terraform.tfstate ]]; then
+    echo "error: move ${PWD}/terraform.tfstate away, because the state is in the cluster" >&2
+    exit 1
+fi
+
 case "${directory}" in
+    host)
+        # The provider reads the sudo password from 1Password itself
+        ;;
     services)
         # The key of the user tofu stays in the memory of this agent
         eval "$(ssh-agent -s)" >/dev/null

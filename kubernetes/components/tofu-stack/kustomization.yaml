@@ -8,9 +8,9 @@ kind: Component
 components:
   - ../manifests-signing-key
 resources:
+  - ../tofu-state
   - ./ocirepository.yaml
   - ./runner-rbac.yaml
-  - ./state-export-rbac.yaml
 patches:
   - path: ./require-state.yaml
     target:

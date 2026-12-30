@@ -4,7 +4,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: state-export
+  name: state-export-${STACK}
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
@@ -14,11 +14,11 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: state-export
+  name: state-export-${STACK}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: state-export
+  name: state-export-${STACK}
 subjects:
   - kind: ServiceAccount
     name: tofu-state-export
