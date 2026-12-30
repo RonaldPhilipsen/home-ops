@@ -495,10 +495,9 @@ To go back from `signed`, set the stage to `delegated` and wait for two days bef
 
 `netcup` manages the firewall policy `public` of the VPS at netcup. netcup applies the policy in front of the VPS, and drops all incoming traffic that no rule accepts. The rules and their purposes are in `netcup/main.tf`.
 
-These parts stay in the Server Control Panel (SCP) of netcup. Do not add them to OpenTofu:
+The policy has no rule for SSH, because SSH uses the WireGuard tunnel, see [SSH to the VPS](#ssh-to-the-vps).
 
-- The policy `ssh-home`. It has the address of your home, which changes. You assign it to the VPS only when you need SSH.
-- The list of policies on the network interface of the VPS. If OpenTofu managed this list, an apply would remove `ssh-home` while you need it.
+The list of policies on the network interface of the VPS stays in the Server Control Panel (SCP) of netcup. Do not add it to OpenTofu. In an emergency, you assign a second policy there that accepts SSH from your current address, and an apply would remove it while you need it.
 
 Only you apply `netcup`, from your workstation. The cluster must never run it or read its token. The token gives full access to the SCP, so it can also delete the disks and images of the VPS. We know no way to limit the token to the firewall. For the same reason, never add a `Terraform` resource for this directory.
 

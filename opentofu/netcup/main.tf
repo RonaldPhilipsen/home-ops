@@ -2,9 +2,10 @@
 # from your workstation, see "Firewall of the VPS" in README.md. The cluster must
 # never have the token, because the token can also delete the disks of the VPS.
 #
-# The policy "ssh-home" and the list of policies on the network interface of the
-# VPS are only in the Server Control Panel (SCP). Do not manage that list here. An
-# apply would then remove "ssh-home" while you need it.
+# SSH uses the WireGuard tunnel, so no rule here accepts it. The list of policies on
+# the network interface of the VPS is only in the Server Control Panel (SCP). Do not
+# manage that list here. In an emergency, you add a policy for SSH there, and an
+# apply would then remove it while you need it.
 
 # The token comes from the environment variable NETCUP_SCP_REFRESH_TOKEN
 provider "netcup" {}
