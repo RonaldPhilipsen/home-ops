@@ -16,7 +16,7 @@ The NAS is a FriendlyELEC CM3588 with the address 172.16.20.7. Its operating sys
 | Data | Location | After a new installation of the NAS |
 | --- | --- | --- |
 | Media, photos, shared files | `/mnt/storage/Media`, `Photos`, `config`, `data` | Still there |
-| Backups of the cluster volumes | `/mnt/storage/Volsync/kopia` | Still there |
+| Backups of the cluster volumes | `/mnt/storage/Volsync/kopiur` | Still there |
 | S3 storage with the database backups | `/mnt/storage/garage` | Still there |
 | Registry with the Flux manifests | `/mnt/storage/zot` | Still there |
 | Configuration of nginx, Zot, Garage and certbot | eMMC | OpenTofu installs it |
@@ -430,8 +430,8 @@ This example restores Grafana:
       namespace: observability
     spec:
       repository:
-        kind: ClusterRepository
-        name: kopiur
+        kind: Repository
+        name: grafana
       source:
         fromPolicy:
           name: grafana
