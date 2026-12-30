@@ -26,3 +26,13 @@ The operator initializes the empty folder as a new kopia repository on the
 first connect. With the `linstor` component, a new PVC restores from the
 latest backup and fails closed (stays Pending) when the repository has no
 backup yet.
+
+## Copy the backups offsite
+
+The backups on the NAS get no offsite copy by themselves. Add both parts in
+`kubernetes/apps/storage/kopiur`:
+
+1. In `offsite-secrets/externalsecret.yaml`, an ExternalSecret `<APP>-kopiur`
+   that reads the same 1Password item.
+2. In `offsite/replications.yaml`, a `SnapshotReplication` with a time that no
+   other copy uses, between 01:00 and 05:00 UTC.

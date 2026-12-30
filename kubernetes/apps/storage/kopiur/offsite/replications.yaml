@@ -514,3 +514,86 @@ spec:
       runAsUser: 2000
       runAsGroup: 2000
       fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: bazarr
+spec:
+  sourceRef:
+    kind: Repository
+    name: bazarr
+    namespace: media
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "30 4 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: tdarr
+spec:
+  sourceRef:
+    kind: Repository
+    name: tdarr
+    namespace: media
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "40 4 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+# One repository with the backups of both kiosks. latestOnly copies the newest
+# backup of each kiosk.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotReplication
+metadata:
+  name: grayjay-desktop
+spec:
+  sourceRef:
+    kind: Repository
+    name: grayjay-desktop
+    namespace: grayjay-desktop
+  destinationRef:
+    kind: ClusterRepository
+    name: offsite
+  schedule:
+    cron: "50 4 * * *"
+  selection:
+    latestOnly: true
+  pruning:
+    retention:
+      keepDaily: 7
+      keepWeekly: 4
+      keepMonthly: 12
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000

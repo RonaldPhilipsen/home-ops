@@ -453,9 +453,9 @@ The other local volumes have no backup in kopiur. Examples are the logs, the tra
 
 One failed disk does not stop the array. Replace the disk, and add the new one with `sudo mdadm --manage /dev/md0 --add /dev/<new-disk>`. Make sure that you use the correct device, because the command overwrites it. `/proc/mdstat` shows the progress.
 
-If two or more disks fail, the data on the array is lost. This repository does not configure a copy of the array outside the NAS. You lose the media, the photos and the kopiur backups, unless you have another copy.
+If two or more disks fail, the data on the array is lost. Each night, kopiur copies the newest backup of each cluster volume that has one, the database dumps, the photos and two OpenTofu states to a Hetzner Storage Box. The copy is the `ClusterRepository` `offsite`. The media and the other shared files have no copy outside the NAS.
 
-If the cluster still operates, do not delete its volumes. They are then the only copy of the application data. The two Garage pods also still have all S3 objects, with the database backups.
+If the cluster still operates, do not delete its volumes. Their application data is newer than the copy on the Storage Box. The two Garage pods also still have all S3 objects, with the database backups.
 
 1. Create a new array and a btrfs file system, and write down the new UUID.
 2. Follow "Restore the NAS" with the new UUID. Create the five directories in `/mnt/storage` before you mount the NFS directories.
