@@ -305,6 +305,15 @@ spec:
             namespace: envoy-gateway
             sectionName: https
         rules:
+          # See quick-connect-enabled.yaml
+          - matches:
+              - path: { type: Exact, value: /QuickConnect/Enabled }
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: gateway.envoyproxy.io
+                  kind: HTTPRouteFilter
+                  name: silo-quick-connect-enabled
           - backendRefs:
               - name: *app
                 port: *jfport
