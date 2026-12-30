@@ -89,22 +89,26 @@ ingress:
   - subnet: 10.42.0.0/16 # pods
 ---
 # The LINSTOR satellites use the host network. 3366 takes commands from the
-# LINSTOR controller without encryption or a login, and 9942 has the DRBD
-# metrics. The controller and vmagent are pods.
+# LINSTOR controller without encryption or a login. With TLS, the satellites
+# use 3367 instead. 9942 has the DRBD metrics. The controller and vmagent are
+# pods. The NAS is in the subnet of the nodes and does not need these ports, so
+# this rule and the DRBD rule name each node. Add each new node to both rules.
 apiVersion: v1alpha1
 kind: NetworkRuleConfig
 name: linstor-satellite-ingress
 portSelector:
   ports:
-    - 3366
+    - 3366-3367
     - 9942
   protocol: tcp
 ingress:
-  - subnet: 172.16.20.0/23 # nodes
+  - subnet: 172.16.20.4/32 # k8s-neo-charlie
+  - subnet: 172.16.20.5/32 # k8s-neo-beta
+  - subnet: 172.16.20.6/32 # k8s-neo-alpha
   - subnet: 10.42.0.0/16 # pods: linstor-controller, vmagent
 ---
-# DRBD replication between the nodes. LINSTOR gives each volume its own port
-# from this range.
+# DRBD replication between the nodes, without encryption or a login. LINSTOR
+# gives each volume its own port from this range.
 apiVersion: v1alpha1
 kind: NetworkRuleConfig
 name: drbd-ingress
@@ -113,4 +117,6 @@ portSelector:
     - 7000-7999
   protocol: tcp
 ingress:
-  - subnet: 172.16.20.0/23 # nodes
+  - subnet: 172.16.20.4/32 # k8s-neo-charlie
+  - subnet: 172.16.20.5/32 # k8s-neo-beta
+  - subnet: 172.16.20.6/32 # k8s-neo-alpha
