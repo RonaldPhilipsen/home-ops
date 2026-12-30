@@ -1,0 +1,16 @@
+---
+# Jellyfin answers /QuickConnect/Enabled with "true". Silo adds a line break, and
+# Symfonium then reports "Unable to get Quick Connect status". The gateway gives
+# the answer without the line break.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/httproutefilter_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: silo-quick-connect-enabled
+spec:
+  directResponse:
+    statusCode: 200
+    contentType: application/json; charset=utf-8
+    body:
+      type: Inline
+      inline: "true"

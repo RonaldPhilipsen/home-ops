@@ -9,6 +9,7 @@ resources:
   - ./netpol.yaml
   - ./oidc.yaml
   - ./pvc.yaml
+  - ./quick-connect-enabled.yaml
   - ./spiffeid.yaml
   - ./vmservicescrape.yaml
 configMapGenerator:
