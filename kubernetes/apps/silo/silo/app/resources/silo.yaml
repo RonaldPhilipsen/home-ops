@@ -1,0 +1,29 @@
+# Silo reads this file at each start (SILO_CONFIG_FILE). The fields here are
+# locked in the web page.
+apiVersion: 1
+plugins:
+  # Login with Authelia (client silo)
+  silo.auth.oidc:
+    catalog: silo
+    version: 0.3.1
+    config:
+      display_name:
+        value: Authelia
+      connection:
+        issuer_url: https://auth.rphilipsen.nl
+        client_id: silo
+        client_secret:
+          fromFile: /etc/silo-oidc/client-secret
+        token_endpoint_auth_method: client_secret_basic
+        scopes: openid profile email
+        request_groups_scope: true
+      access:
+        allowed_groups: lldap_admin
+        admin_groups: lldap_admin
+    auth_binding:
+      capability_id: oidc
+      enabled: true
+      auto_provision: true
+      # The redirect address /api/v2/auth/oauth/callback, without an
+      # installation number that can change
+      callback: stable

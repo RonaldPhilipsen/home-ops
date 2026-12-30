@@ -21,7 +21,7 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
-  # Gives tdarr-node the AMD graphics chip of k8s-neo-alpha as
+  # Gives tdarr-node and Silo the AMD graphics chip of k8s-neo-alpha as
   # devic.es/render. amd.com/gpu has a count of 1, and Jellyfin has it.
   # This is a release of its own, because alpha has none of the kiosk devices
   # of the release generic-device-plugin.
@@ -45,7 +45,9 @@ spec:
       # "rw" leaves out "m" (mknod)
       - name: render
         groups:
-          - count: 1
+          # tdarr-node and Silo. The chip has one small video engine, so more
+          # pods only make each stream slower.
+          - count: 2
             paths:
               - path: /dev/dri/renderD128
                 permissions: rw

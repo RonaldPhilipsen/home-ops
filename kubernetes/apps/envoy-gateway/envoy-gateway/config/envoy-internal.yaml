@@ -52,6 +52,7 @@ spec:
                   - observability
                   - renovate
                   - security
+                  - silo
                   - storage
       tls:
         mode: Terminate

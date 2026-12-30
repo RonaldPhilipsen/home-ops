@@ -43,6 +43,14 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: silo
+            k8s:app.kubernetes.io/name: silo
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
     - fromEntities:
         - ingress
       toPorts:

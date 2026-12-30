@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: silo
+components:
+  - ../../components/common
+  - ../../components/flux-alerts
+resources:
+  - ./namespace.yaml
+  - ./netpol.yaml
+  - ./valkey/ks.yaml
+  - ./silo/ks.yaml

@@ -1,0 +1,20 @@
+---
+# Only Silo uses Valkey. The probes run valkey-cli inside the pod, so the
+# kubelet needs no access. Valkey makes no connections.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: silo-valkey
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: silo-valkey
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: silo
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP

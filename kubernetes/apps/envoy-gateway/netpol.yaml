@@ -241,6 +241,7 @@ spec:
                 - observability
                 - renovate
                 - security
+                - silo
                 - storage
 ---
 # This gateway trusts the PROXY protocol header, so only the tunnel agent can

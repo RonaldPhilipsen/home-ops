@@ -1,0 +1,311 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app silo
+spec:
+  interval: 1h
+  # The first start and some updates migrate the database
+  timeout: 25m
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.5.2
+        digest: sha256:81aab42275a1cbb1f627d1eda582c76a9f156437868876db83bef20b6d857c70
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  # app-template's schema allows neither pod.volumes nor container
+  # volumeMounts, so the db-bridge volumes and their mounts are added here
+  # (strategic merge: containers merge by name, volumes by name).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: silo
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: silo
+              spec:
+                template:
+                  spec:
+                    volumes:
+                      # SPIRE agent Workload API socket
+                      - name: spiffe
+                        csi:
+                          driver: csi.spiffe.io
+                          readOnly: true
+                      # SVID files written by spiffe-helper, read by the bridge
+                      - name: svid
+                        emptyDir: {}
+                      # CNPG server CA bundle (trust-manager Bundle postgres-server-ca)
+                      - name: cnpg-ca
+                        configMap:
+                          name: postgres-server-ca
+                    initContainers:
+                      - name: db-bridge
+                        volumeMounts:
+                          - name: spiffe
+                            mountPath: /run/spiffe
+                            readOnly: true
+                          - name: svid
+                            mountPath: /spiffe
+                          - name: cnpg-ca
+                            mountPath: /cnpg-ca
+                            readOnly: true
+  values:
+    defaultPodOptions:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      silo:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # The volume is ReadWriteOnce
+        strategy: Recreate
+        pod:
+          # Silo finishes open requests before it stops
+          terminationGracePeriodSeconds: 120
+          # The node with the AMD graphics chip
+          nodeSelector:
+            kubernetes.io/hostname: k8s-neo-alpha
+        initContainers:
+          # SPIFFE-aware Postgres bridge: spiffe-helper fetches/rotates the
+          # SVID (CN=silo); the bridge serves Silo on loopback and presents
+          # the SVID to the CNPG rw service (pg_hba "cert"). (volumeMounts
+          # are added by the postRenderer: the chart schema does not allow
+          # them in values)
+          db-bridge:
+            # native sidecar: the kubelet starts it before the app and
+            # starts the app only after the startup probe passes (the
+            # bridge listens only once it has the SVID), then keeps it
+            # running next to the app
+            restartPolicy: Always
+            image:
+              repository: ghcr.io/ronaldphilipsen/db-bridge
+              tag: 1.4.2@sha256:15c514eafcd0ff158e987a08177054510f1a2bbb2f432a963768c9ec901e2858
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  periodSeconds: 2
+                  timeoutSeconds: 3
+                  failureThreshold: 45
+              # the bridge listens on loopback only, so a kubelet tcpSocket
+              # probe (which dials the pod IP) can never work; ask the binary
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  initialDelaySeconds: 15
+                  periodSeconds: 15
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                # the namespace default (100m) throttles the bridge
+                cpu: 500m
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image:
+              repository: ghcr.io/silo-server/silo-server
+              tag: 0.24.1@sha256:21c6d5087aa5df480e1512c8681f8b4951bfd150bb76f7c4743abdf9cb5c1f86
+            # The entrypoint of the image needs root: it can also start a
+            # Postgres and a Redis. This starts only Silo.
+            command: ["silo"]
+            env:
+              TZ: "Europe/Amsterdam"
+              MODE: integrated
+              PORT: &port 8080
+              # The API for Jellyfin apps
+              JF_PORT: &jfport 8096
+              SILO_CONFIG_FILE: /etc/silo/silo.yaml
+              # Postgres through the local db-bridge sidecar, which presents the
+              # pod's SPIFFE SVID (CN=silo) to CNPG (pg_hba "cert"). The bridge
+              # encrypts the connection. Nothing checks the password.
+              DATABASE_URL: postgres://silo:unused-spiffe-cert-auth@127.0.0.1:5432/silo?sslmode=disable
+              # The shared cluster has its own configuration
+              POSTGRES_TUNE: "off"
+              REDIS_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-valkey-auth
+                    key: url
+              SECRET_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-secret
+                    key: SECRET_KEY
+              # The public CAs and the internal CA of Valkey
+              SSL_CERT_FILE: /etc/internal-ca/ca-certificates.crt
+              SILO_PUBLIC_URL: https://silo.rphilipsen.nl
+              SILO_JELLYFIN_PUBLIC_URL: https://silo-jellyfin.rphilipsen.nl
+              SILO_TRUSTED_PROXIES: 10.42.0.0/16
+              SILO_SIGNUP_ENABLED: "false"
+              SILO_AUDIOBOOKSHELF_ENABLED: "false"
+              SILO_LAN_DISCOVERY: "false"
+              SILO_METRICS_LISTEN: 0.0.0.0:9090
+              SILO_PLUGIN_CACHE_DIR: /config/silo/plugins
+              SILO_HW_ACCEL: vaapi
+              SILO_HW_DEVICE: /dev/dri/renderD128
+              # These need the capability NET_ADMIN
+              SILO_NET_TCP_CONGESTION: "off"
+              SILO_NET_TCP_SEND_BUFFER: "off"
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: *port
+                  periodSeconds: 5
+                  timeoutSeconds: 3
+                  # 20 minutes for database migrations
+                  failureThreshold: 240
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/ready
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 100m
+                memory: 1Gi
+              limits:
+                memory: 6Gi
+                # /dev/dri/renderD128 (generic-device-plugin-alpha)
+                devic.es/render: 1
+    service:
+      app:
+        controller: silo
+        ports:
+          http:
+            port: *port
+          jellyfin:
+            port: *jfport
+          metrics:
+            port: 9090
+    # LAN only. Silo cannot serve a certificate of our own, so the hop from the
+    # gateway to the pod is HTTP.
+    route:
+      app:
+        hostnames: ["silo.rphilipsen.nl"]
+        parentRefs: &gateway
+          - name: envoy-internal
+            namespace: envoy-gateway
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+      jellyfin:
+        hostnames: ["silo-jellyfin.rphilipsen.nl"]
+        parentRefs: *gateway
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *jfport
+    # advancedMounts keep everything out of the db-bridge sidecar
+    persistence:
+      # Artwork, plugins and uploads. /var/lib/silo in the image is a link to
+      # this folder.
+      config:
+        existingClaim: *app
+        advancedMounts:
+          silo:
+            app:
+              - path: /config/silo
+      settings:
+        type: configMap
+        name: silo-config
+        advancedMounts:
+          silo:
+            app:
+              - path: /etc/silo
+                readOnly: true
+      oidc:
+        type: secret
+        name: silo-oidc
+        defaultMode: 0440
+        items:
+          - key: client-secret
+            path: client-secret
+        advancedMounts:
+          silo:
+            app:
+              - path: /etc/silo-oidc
+                readOnly: true
+      internal-ca:
+        type: configMap
+        name: internal-ca-bundle
+        advancedMounts:
+          silo:
+            app:
+              - path: /etc/internal-ca
+                readOnly: true
+      media:
+        existingClaim: silo-nfs
+        advancedMounts:
+          silo:
+            app:
+              - path: /data
+                readOnly: true
+      # Transcodes and prepared downloads. If they need more, Kubernetes stops
+      # this pod only.
+      tmp:
+        type: emptyDir
+        sizeLimit: 100Gi
+        advancedMounts:
+          silo:
+            app:
+              - path: /tmp

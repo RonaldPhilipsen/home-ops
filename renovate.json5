@@ -89,6 +89,13 @@
       automerge: false,
     },
     {
+      // Before version 1.0, an update can change the database in a way that the
+      // older version cannot read. Back up first.
+      description: ['No automerge for Silo'],
+      matchPackageNames: ['ghcr.io/silo-server/silo-server'],
+      automerge: false,
+    },
+    {
       // A new satellite image restarts the LINSTOR satellites of all nodes at the
       // same time. The user picks the time.
       description: ['No automerge for Piraeus, LINSTOR and DRBD'],

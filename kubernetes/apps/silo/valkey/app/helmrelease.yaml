@@ -1,0 +1,122 @@
+---
+# Valkey for Silo: playback state, live updates between its parts, and Watch
+# Party rooms. Discus cannot serve this: Silo uses Pub/Sub, Lua scripts and
+# MULTI/EXEC. Everything that must last is in Postgres, so Valkey keeps its
+# data in memory only.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: silo-valkey
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.5.2
+        digest: sha256:81aab42275a1cbb1f627d1eda582c76a9f156437868876db83bef20b6d857c70
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  maxHistory: 2
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 5
+  values:
+    defaultPodOptions:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        runAsNonRoot: true
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      silo-valkey:
+        annotations:
+          # A renewed certificate needs a restart
+          secret.reloader.stakater.com/reload: silo-valkey-tls
+        # Two pods would hold different data
+        strategy: Recreate
+        containers:
+          main:
+            image:
+              repository: docker.io/valkey/valkey
+              tag: 9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
+            command:
+              - valkey-server
+            # TLS only, and a password for the user "default". No data on
+            # disk. noeviction: a full Valkey refuses writes instead of
+            # dropping the state of a running stream.
+            args:
+              - --port
+              - "0"
+              - --tls-port
+              - "6379"
+              - --tls-cert-file
+              - /tls/tls.crt
+              - --tls-key-file
+              - /tls/tls.key
+              - --tls-ca-cert-file
+              - /tls/ca.crt
+              - --tls-auth-clients
+              - "no"
+              - --requirepass
+              - $(REDISCLI_AUTH)
+              - --save
+              - ""
+              - --appendonly
+              - "no"
+              - --maxmemory
+              - 192mb
+              - --maxmemory-policy
+              - noeviction
+            env:
+              # valkey-cli of the probes reads the password from here
+              REDISCLI_AUTH:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-valkey-auth
+                    key: password
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    # The certificate has no name for localhost
+                    command: [valkey-cli, --tls, --insecure, ping]
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 6
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+    service:
+      app:
+        controller: silo-valkey
+        ports:
+          redis:
+            port: 6379
+    persistence:
+      tls:
+        type: secret
+        name: silo-valkey-tls
+        globalMounts:
+          - path: /tls
+            readOnly: true

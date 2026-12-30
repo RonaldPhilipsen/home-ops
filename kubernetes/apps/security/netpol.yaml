@@ -115,6 +115,16 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
+    # Silo's OIDC calls (discovery, keys, token, userinfo) to Authelia via the
+    # external gateway; Cilium checks them with Silo's own identity
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: silo
+            k8s:app.kubernetes.io/name: silo
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
     # Turnstone's OIDC calls (discovery, token, JWKS) to Authelia via the
     # external gateway; Cilium checks them with Turnstone's own identity
     - fromEndpoints:

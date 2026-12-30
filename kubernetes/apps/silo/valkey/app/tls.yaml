@@ -1,0 +1,24 @@
+---
+# Valkey serves TLS only. Silo verifies the server with the
+# internal CA. Reloader restarts Valkey when cert-manager renews it.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: silo-valkey-tls
+spec:
+  secretName: silo-valkey-tls
+  dnsNames:
+    - silo-valkey.silo.svc.cluster.local
+    - silo-valkey.silo.svc
+    - silo-valkey.silo
+  duration: 2160h # 90d
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: internal-ca

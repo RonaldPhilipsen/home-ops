@@ -1,0 +1,20 @@
+---
+# SPIFFE identity for the Silo pod: SVID with CN=silo (the Postgres role)
+# and URI SAN spiffe://spiffe.rphilipsen.nl/ns/silo/sa/silo.
+# Cluster-scoped: the hardened chart only ships the ClusterSPIFFEID CRD.
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: silo
+spec:
+  # the controller manager only watches its own class (watchClassless: false)
+  className: spiffe-spire
+  spiffeIDTemplate: "spiffe://spiffe.rphilipsen.nl/ns/silo/sa/silo"
+  dnsNameTemplates:
+    - silo
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: silo
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: silo
