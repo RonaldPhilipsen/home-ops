@@ -12,6 +12,15 @@ spec:
   # "renovate" as a collaborator with write access. It skips mirrors.
   image: ghcr.io/renovatebot/renovate:45.60.2@sha256:696c7da27d3238a921d286eb2fa153394c90b94f6be636151b0426cd2b4198f8
   parallelism: 2
+  # For the discovery and the Renovate jobs. They run code from the repositories,
+  # so not on the control plane.
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
   resources:
     requests:
       cpu: 500m

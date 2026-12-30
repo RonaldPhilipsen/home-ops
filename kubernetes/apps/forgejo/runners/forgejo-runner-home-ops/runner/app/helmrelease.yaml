@@ -93,7 +93,8 @@ spec:
           address: unix:///plugin/forgejo-runner-k8s.sock
           options:
             namespace: forgejo-runner-home-ops
-            poll_timeout: 10m
+            # A job pod can wait for room on a worker node
+            poll_timeout: 1h
             labels: app.kubernetes.io/name=forgejo-job
             # For containers without resources, such as "services:"
             resources: |
@@ -111,6 +112,14 @@ spec:
         shutdown_timeout: 3m
     podSpecs:
       podspec-default.yaml: |
+        # CI jobs run code from pull requests, so not on the control plane
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
         hostUsers: false
         automountServiceAccountToken: false
         enableServiceLinks: false

@@ -61,6 +61,15 @@ spec:
         # does not need an API token
         automountServiceAccountToken: false
 
+        # CI jobs run code from pull requests, so not on the control plane
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
+
         # Balance the runners of all scale sets across the nodes
         topologySpreadConstraints:
           - maxSkew: 1
