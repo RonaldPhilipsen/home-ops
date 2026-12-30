@@ -46,6 +46,7 @@ spec:
                   - observability
                   - renovate
                   - security
+                  - storage
       tls:
         mode: Terminate
         certificateRefs:

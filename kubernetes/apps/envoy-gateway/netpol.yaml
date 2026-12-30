@@ -370,6 +370,15 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
+    # The artwork of Silo in Garage
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            app.kubernetes.io/name: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
     - toCIDR:
         - 172.16.10.24/32 # Home Assistant, on its own machine
       toPorts:

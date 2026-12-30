@@ -174,7 +174,8 @@ spec:
             port: 3901
 
     route:
-      # LAN only: s3.rphilipsen.nl is path-style S3 (no *.s3 names exist).
+      # The LAN. s3.rphilipsen.nl is path-style S3 (no *.s3 names exist).
+      # httproute-public.yaml opens the buckets of Silo to the internet.
       # Garage has no native TLS, so the backend hop is plain HTTP.
       s3:
         hostnames: ["s3.rphilipsen.nl"]

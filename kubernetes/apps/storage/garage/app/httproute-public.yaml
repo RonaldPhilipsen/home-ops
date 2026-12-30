@@ -1,0 +1,41 @@
+---
+# The artwork and the profile pictures of Silo on the internet. Silo sends each
+# client a signed link to this address. Only reading in the two buckets of Silo
+# is public, and Garage still refuses a request without a signature. The other
+# buckets, such as the database backups, stay on the internal gateway
+# (helmrelease.yaml).
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: garage-s3-public
+  labels:
+    expose: public
+    # The LAN DNS instances skip this route. On the LAN the hostname must keep
+    # pointing at the internal gateway, which serves all buckets.
+    dns.rphilipsen.nl/lan: "false"
+    k8s-gateway.dns/ignore: "true"
+spec:
+  hostnames: ["s3.rphilipsen.nl"]
+  parentRefs:
+    - name: public
+      namespace: envoy-gateway
+      sectionName: https
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /silo }
+          method: GET
+        - path: { type: PathPrefix, value: /silo }
+          method: HEAD
+        # The browser asks for the CORS rules of the bucket
+        - path: { type: PathPrefix, value: /silo }
+          method: OPTIONS
+        - path: { type: PathPrefix, value: /silo-private }
+          method: GET
+        - path: { type: PathPrefix, value: /silo-private }
+          method: HEAD
+        - path: { type: PathPrefix, value: /silo-private }
+          method: OPTIONS
+      backendRefs:
+        - name: garage
+          port: 3900

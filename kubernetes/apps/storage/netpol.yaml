@@ -164,6 +164,16 @@ spec:
               protocol: TCP
             - port: "3903" # garage.rphilipsen.nl
               protocol: TCP
+    # The gateway for the internet: the route garage-s3-public
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway
+            k8s:app.kubernetes.io/component: proxy
+            k8s:gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
