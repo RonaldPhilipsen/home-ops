@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Run radvd only while the tunnel to the VPS works. When radvd stops, it tells the
+# devices that the router is gone, and they use IPv4. home-ipv6-watch.service runs
+# this script, and nothing else starts radvd.
+set -euo pipefail
+
+# From the address of the NAS on home6, so that the ping takes the tunnel
+answers() {
+    ping -6 -n -q -c 1 -W 3 -I 2a03:4000:20:367::1 "${1}" >/dev/null 2>&1
+}
+
+failures=0
+while true; do
+    # Another program can remove the table, for example "nft flush ruleset", or turn
+    # forwarding off. The pings below start on the NAS and do not show either. The
+    # stop turns forwarding off, and it also stops the tunnel, radvd and this script.
+    if ! nft list chain inet home_ipv6 forward >/dev/null 2>&1 \
+        || [[ $(sysctl -n net.ipv6.conf.all.forwarding) != 1 ]]; then
+        echo "the firewall table home_ipv6 is gone or IPv6 forwarding is off, IPv6 for home stops" >&2
+        exec systemctl stop --no-block home-ipv6-firewall.service
+    fi
+
+    # Quad9 and a DNS root server. One answer is enough.
+    if answers 2620:fe::fe || answers 2001:500:2::c; then
+        failures=0
+        # Does nothing if radvd runs. The job mode refuses the start during
+        # "systemctl stop home-ipv6-watch radvd", so the stop always wins.
+        systemctl start --job-mode=fail radvd.service || echo "radvd did not start" >&2
+    else
+        failures=$((failures + 1))
+        if ((failures == 3)); then
+            echo "no answer through the tunnel, radvd stops" >&2
+        fi
+        if ((failures >= 3)); then
+            systemctl stop radvd.service || echo "radvd did not stop" >&2
+        fi
+    fi
+    sleep 20
+done

@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for th
 
 | Directory | Content | Access |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the fixed NFS ports, the firewall | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the fixed NFS ports, the firewall, the IPv6 router | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
@@ -137,7 +137,7 @@ The module `firewall` in `host` lets only the ports in use into the NAS. It uses
 | 8443/tcp | Registry pushes | The nodes and the management VLAN |
 | 111, 2049, 4045, 20048, 32765 tcp+udp | rpcbind, NFS, lockd, mountd, statd | The clients in `/etc/exports` |
 
-The rules also accept ping, IPv6 neighbor discovery, DHCP answers, the loopback interface and the answers to connections that the NAS opened. All private networks means 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16, because devices on several VLANs use DNS and the time server of the NAS. The NAS has only a link-local IPv6 address, so the rules drop all other IPv6.
+The rules also accept ping, IPv6 neighbor discovery, DHCP answers, the loopback interface and the answers to connections that the NAS opened. All private networks means 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16, because devices on several VLANs use DNS and the time server of the NAS. The rules drop all other IPv6 to the NAS itself. The IPv6 traffic of the home devices has its own table, see [IPv6](#ipv6).
 
 The kopiur repositories mount paths such as `/exports/Volsync/kopia`, and only NFSv3 finds those paths. NFSv3 needs mountd, statd and lockd, and these get a new port at each start. The module `nfs` gives them fixed ports in `/etc/nfs.conf.d/10-home-ops-ports.conf` and `/etc/modprobe.d/lockd-ports.conf`. The script restarts nothing, because a restart of mountd also restarts the NFS server, and then all clients wait about 90 seconds. The new ports apply at the next start of the NFS server. Until then, the module `firewall` refuses to load the rules. To add an NFS client, change `/etc/exports` and the set `nfs_clients`.
 
@@ -189,6 +189,71 @@ sudo systemctl stop nas-firewall.service
 Stop deletes only the table, and all ports are open. At the next boot, or with `sudo systemctl start nas-firewall.service`, the rules return. To remove the firewall, also run `sudo systemctl disable nas-firewall.service`.
 
 To go back to the older rule for only the Garage port, first stop and disable `nas-firewall.service`. Then revert the commit and apply `host` again.
+
+## IPv6
+
+The internet provider gives no IPv6, so the block `2a03:4000:20:367::/64` comes from the VPS at netcup. A WireGuard tunnel takes it to the NAS, and the NAS is the IPv6 router of one home network. The module `ipv6` in `host` installs these parts:
+
+| Part | Task |
+| --- | --- |
+| `wg-quick@wg-vps.service` | The tunnel to the VPS |
+| `home6` | A VLAN interface on `eth0`, in NetworkManager. It has the address `2a03:4000:20:367::1`. |
+| `home-ipv6-firewall.service` | Loads the table `inet home_ipv6` and then turns IPv6 forwarding on |
+| `radvd.service` | Tells the devices that the NAS is their router |
+| `home-ipv6-watch.service` | Starts radvd when the tunnel works, and stops it after three failed checks |
+
+Devices can open connections to the internet and to each other. The internet and the other home networks cannot open a connection to a device. The table also drops all IPv4 that enters on `home6`, because the NAS has no IPv4 there. From the tunnel, the NAS itself accepts only answers, ping and ICMPv6 errors. The table does not depend on `nas-firewall.service`. If the table does not load, forwarding stays off, and the tunnel and radvd do not start. If another program removes the table or turns forwarding off, the watch turns all parts off within about 30 seconds.
+
+The NAS itself keeps using IPv4. Only traffic from `home6` and from its address uses the routing table 367, which has the default route to the tunnel. The main table has none.
+
+When the tunnel fails, radvd stops after about 80 seconds and tells the devices that the router is gone. They then use IPv4. When the tunnel works again, the watch starts radvd. Never start or enable radvd by hand.
+
+To move the router to another VLAN, change `id` in `host/files/ipv6/home6.nmconnection` and apply `host`. The script withdraws the router on the old network first. It does not touch the connection of `eth0`. If a step fails, the script restores the previous state.
+
+To test the rules, the watch and radvd without the NAS, run `opentofu/host/tests/ipv6.sh`. It needs podman, but not root.
+
+### See the state of IPv6
+
+```sh
+sudo wg show wg-vps
+systemctl status home-ipv6-watch radvd
+ip -6 rule
+ip -6 route show table 367
+sudo nft list table inet home_ipv6
+ping -6 -c 3 -I 2a03:4000:20:367::1 2620:fe::fe
+```
+
+A tunnel that works has a handshake of less than three minutes ago.
+
+Do not reload `wg-quick@wg-vps`, because a reload removes the private key from the tunnel. Restart it instead.
+
+### Stop IPv6
+
+```sh
+sudo systemctl stop home-ipv6-watch radvd
+```
+
+The devices lose the router at once and use IPv4. IPv6 starts again at the next boot, when you apply a change of this module, or with `sudo systemctl start home-ipv6-watch`. To keep it off after a boot, also run `sudo systemctl disable home-ipv6-watch`.
+
+If you stop `home-ipv6-firewall`, all other parts stop too. To start all of them again, run `sudo systemctl start wg-quick@wg-vps home-ipv6-watch`.
+
+### Replace a key
+
+IPv6 stops until both ends have the new key. The devices use IPv4 in that time.
+
+For a new key on the NAS:
+
+1. Delete the old key on the NAS with `sudo rm /etc/wireguard/wg-vps.key`.
+2. Make the new key from your workstation:
+
+    ```sh
+    tofu -chdir=host apply -replace=module.ipv6.terraform_data.install
+    ```
+
+3. Read the public key on the NAS with `cat /var/lib/home-ipv6/nas.pub`.
+4. Put it into `wg-home.conf` of the image `vps-edge` in the repository `containers`, and update the VPS.
+
+For a new key on the VPS, put its public key into `host/files/ipv6/wg-vps.conf` and apply `host`.
 
 ## Pi-hole
 

@@ -1,0 +1,32 @@
+# The home network that gets IPv6, as a VLAN on eth0. The NAS is its IPv6 router.
+# To move the router to another network, change only the id under [vlan].
+[connection]
+id=home6
+uuid=6f2f5c0e-8d0b-4a3c-9d5b-3c5f6a7e0367
+type=vlan
+interface-name=home6
+# Try again for as long as eth0 is not there
+autoconnect-retries=0
+
+[vlan]
+id=50
+parent=eth0
+
+# The NAS keeps its only IPv4 address on eth0
+[ipv4]
+method=disabled
+
+[ipv6]
+method=manual
+address1=2a03:4000:20:367::1/128
+route1=2a03:4000:20:367::/64
+# Table 367 is for traffic from home. The main table gets no default route, so
+# the programs of the NAS keep using IPv4.
+route2=2a03:4000:20:367::/64
+route2_options=table=367
+# The route of the tunnel has a lower metric and wins. Without the tunnel, this
+# route refuses the packets, so they never leave through eth0.
+route3=::/0,::,4096
+route3_options=table=367,type=unreachable
+routing-rule1=priority 1000 from ::/0 iif home6 table 367
+routing-rule2=priority 1001 from 2a03:4000:20:367::1 table 367

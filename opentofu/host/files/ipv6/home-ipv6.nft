@@ -1,0 +1,35 @@
+#!/usr/sbin/nft -f
+# IPv6 of the home network, with the NAS as the router. Devices can open
+# connections to the internet and to each other, and only the answers come back.
+# This table does not depend on "inet nas_firewall", which limits the ports of
+# the NAS itself. This file replaces only its own table.
+
+define block = 2a03:4000:20:367::/64
+
+# Create the table if it is missing, so that the delete never fails
+table inet home_ipv6
+delete table inet home_ipv6
+
+table inet home_ipv6 {
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+
+		ct state established,related accept
+		iifname "home6" oifname "wg-vps" ip6 saddr $block accept
+		iifname "home6" oifname "home6" ip6 saddr $block accept
+	}
+
+	# The NAS has no IPv4 on home6. Without this rule, a device could send IPv4
+	# straight to the NAS and pass the rules of the gateway.
+	chain input {
+		type filter hook input priority filter; policy accept;
+
+		iifname "home6" meta nfproto ipv4 drop
+
+		# From the tunnel, the NAS takes only answers, ping and the errors that
+		# IPv6 needs. This holds also while "inet nas_firewall" is not loaded.
+		iifname "wg-vps" ct state established,related accept
+		iifname "wg-vps" icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, echo-request } accept
+		iifname "wg-vps" drop
+	}
+}

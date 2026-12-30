@@ -136,7 +136,8 @@ module "firewall" {
   depends_on = [module.nfs]
 }
 
-# The WireGuard key of the NAS for the IPv6 tunnel
+# The IPv6 router of the home network, with a WireGuard tunnel to the VPS. After
+# the firewall, because its rules also protect the IPv6 address of the NAS.
 module "ipv6" {
   source = "./service"
 

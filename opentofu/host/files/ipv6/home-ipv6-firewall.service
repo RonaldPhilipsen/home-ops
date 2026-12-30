@@ -1,0 +1,25 @@
+[Unit]
+Description=Firewall and IPv6 forwarding for the home network
+# Load the rules before the network and the services start
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+After=systemd-sysctl.service
+Conflicts=shutdown.target
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+StandardInput=null
+ProtectSystem=full
+ProtectHome=true
+# Forwarding is on only while the rules are loaded. If nft fails, the next line
+# does not run. For this reason, the setting is not in /etc/sysctl.d.
+ExecStart=/usr/sbin/nft -f /etc/nftables.d/home-ipv6.nft
+ExecStart=/usr/sbin/sysctl -q -w net.ipv6.conf.all.forwarding=1 net.ipv6.conf.default.forwarding=1
+ExecReload=/usr/sbin/nft -f /etc/nftables.d/home-ipv6.nft
+ExecStop=/usr/sbin/sysctl -q -w net.ipv6.conf.all.forwarding=0 net.ipv6.conf.default.forwarding=0
+ExecStop=/usr/sbin/nft delete table inet home_ipv6
+
+[Install]
+WantedBy=sysinit.target

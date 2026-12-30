@@ -1,0 +1,16 @@
+[Unit]
+Description=Announce the IPv6 router only while the tunnel to the VPS works
+Requires=home-ipv6-firewall.service
+After=home-ipv6-firewall.service
+
+[Service]
+Type=exec
+ExecStart=/usr/local/lib/home-ipv6-watch
+Restart=on-failure
+RestartSec=20
+StandardInput=null
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
