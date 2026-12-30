@@ -22,6 +22,9 @@ spec:
         # renovate: datasource=docker depName=registry.k8s.io/sig-storage/snapshot-controller
         tag: v8.7.1@sha256:d3c3893704c86f0fe428a6429c705b7103a653bea151db0fc5ab0fdb25bb2290
       replicaCount: 1
+      # Helm merges this with the chart defaults.
+      securityContext:
+        allowPrivilegeEscalation: false
       pod:
         topologySpreadConstraints:
           - maxSkew: 1

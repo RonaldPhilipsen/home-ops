@@ -30,6 +30,13 @@ spec:
     fullnameOverride: reloader
     reloader:
       readOnlyRootFileSystem: true
+      # The chart already sets a user that is not root.
+      deployment:
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
       podMonitor:
         enabled: true
         namespace: "{{ .Release.Namespace }}"

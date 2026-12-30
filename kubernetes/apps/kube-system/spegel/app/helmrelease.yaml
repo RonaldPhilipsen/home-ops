@@ -22,6 +22,15 @@ spec:
     remediation:
       retries: 3
   values:
+    # Spegel runs as root: it uses the containerd socket and writes the registry
+    # configuration on the node. All these files belong to root, so it needs no
+    # capability.
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+      readOnlyRootFilesystem: true
     spegel:
       containerdSock: /run/containerd/containerd.sock
       # Talos reads containerd registry hosts from here, not /etc/containerd/certs.d.

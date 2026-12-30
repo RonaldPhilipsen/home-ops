@@ -23,6 +23,8 @@ spec:
       retries: 3
   values:
     operator:
+      securityContext:
+        allowPrivilegeEscalation: false
       image:
         repository: quay.io/piraeusdatastore/piraeus-operator
         # renovate: datasource=docker depName=quay.io/piraeusdatastore/piraeus-operator
