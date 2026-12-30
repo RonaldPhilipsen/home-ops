@@ -10,6 +10,8 @@ define nodes = 172.16.20.4-172.16.20.6
 define management = 172.16.99.0/24
 # Home Assistant mounts its backup export and the media
 define home_assistant = 172.16.10.24
+# The devices on Default, which reach the NAS over IPv6 on home6
+define home_ipv6 = fddb:f9d5:b4a7:1::/64
 
 # Create the table if it is missing, so that the delete never fails
 table inet nas_firewall
@@ -64,6 +66,7 @@ table inet nas_firewall {
 
 		# Pi-hole and ntpsec
 		meta l4proto { tcp, udp } th dport 53 ip saddr @lan accept
+		iifname "home6" ip6 saddr $home_ipv6 meta l4proto { tcp, udp } th dport 53 accept
 		udp dport 123 ip saddr @lan accept
 
 		# nginx: Pi-hole, S3, Garage, the registry and the manifests
@@ -81,7 +84,7 @@ table inet nas_firewall {
 		# Broadcast and multicast noise: drop without a log line
 		meta pkttype { broadcast, multicast } counter drop
 
-		# All others, also all IPv6, because the NAS has only a link-local address
+		# All others, also all other IPv6
 		limit rate 10/minute burst 20 packets log prefix "nas-firewall drop: " level info
 		counter drop
 	}

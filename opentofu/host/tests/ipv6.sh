@@ -24,42 +24,44 @@ works() {
     ip netns exec "${from}" ping -n -q -c 1 -W 1 "$@" "${to}" >/dev/null 2>&1
 }
 
-# reaches_port <namespace> <address>: no program listens on the port, so a refusal
+# reaches_port <namespace> <address> [port]: no program listens on the port, so a refusal
 # shows that the packet arrived
 reaches_port() {
     local answer
-    answer=$(ip netns exec "${1}" timeout 1 bash -c "</dev/tcp/${2}/8080" 2>&1) || true
+    answer=$(ip netns exec "${1}" timeout 1 bash -c "</dev/tcp/${2}/${3:-8080}" 2>&1) || true
     [[ ${answer} == *"Connection refused"* ]]
 }
 
-# A server on port 7000 that answers each client with the address that it sees
+# A server that answers each client with the address that it sees. Arguments: the
+# port and the address to listen on.
 seen_server='
-import socket, threading
+import socket, sys, threading
+here = (sys.argv[2], int(sys.argv[1]))
 udp = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
-udp.bind(("::", 7000))
+udp.bind(here)
 def answer_udp():
     while True:
         _, client = udp.recvfrom(100)
         udp.sendto((client[0] + "\n").encode(), client)
 threading.Thread(target=answer_udp, daemon=True).start()
-tcp = socket.create_server(("::", 7000), family=socket.AF_INET6)
+tcp = socket.create_server(here, family=socket.AF_INET6)
 while True:
     connection, client = tcp.accept()
     connection.sendall((client[0] + "\n").encode())
     connection.close()
 '
 
-# seen <namespace> <tcp|udp> <address>: the source address that the server sees.
+# seen <namespace> <tcp|udp> <address> [port]: the source address that the server sees.
 # head takes a whole UDP packet at once, but read takes only its first byte.
 seen() {
     ip netns exec "${1}" timeout 2 bash -c \
-        "exec 3<>/dev/${2}/${3}/7000; echo >&3; head -n 1 <&3" 2>/dev/null || true
+        "exec 3<>/dev/${2}/${3}/${4:-7000}; echo >&3; head -n 1 <&3" 2>/dev/null || true
 }
 
-# is_seen <what> <namespace> <tcp|udp> <address> <wanted source>
+# is_seen <what> <namespace> <tcp|udp> <address> <wanted source> [port]
 is_seen() {
     local got
-    got=$(seen "${2}" "${3}" "${4}")
+    got=$(seen "${2}" "${3}" "${4}" "${6:-7000}")
     [[ ${got} == "${5}" ]] || fail "${1} (${3}): the other side sees '${got}', not ${5}"
 }
 
@@ -262,19 +264,32 @@ table ip6 count {
     }
 }
 NFT
+    # DNS servers on the internet, and Pi-hole on the NAS. The internet sees the
+    # public address of a device and Pi-hole the private one, so the answer shows
+    # which of them got the question.
+    ip netns exec internet python3 -c "${seen_server}" 53 :: &
+    ip netns exec internet python3 -c "${seen_server}" 853 :: &
+    python3 -c "${seen_server}" 53 fddb:f9d5:b4a7:1::1 &
     for name in internet device2; do
-        ip netns exec "${name}" python3 -c "${seen_server}" &
+        ip netns exec "${name}" python3 -c "${seen_server}" 7000 :: &
     done
     ip netns exec internet python3 -c 'import socket
 server = socket.create_server(("10.255.255.1", 22))
 while True: server.accept()[0].close()' &
     # shellcheck disable=SC2064 # the numbers of the servers are known now
     trap "kill $(jobs -p | xargs)" EXIT
-    for name in internet device2; do
+    local number
+    for path in "internet ::1 7000" "device2 ::1 7000" "internet ::1 53" "internet ::1 853" \
+        "device1 fddb:f9d5:b4a7:1::1 53"; do
+        read -r from to number <<<"${path}"
         for _ in {1..50}; do
-            [[ -z $(seen "${name}" tcp ::1) ]] || break
+            [[ -z $(seen "${from}" tcp "${to}" "${number}") ]] || break
             sleep 0.1
         done
+    done
+
+    for path in tcp udp; do
+        is_seen "encrypted DNS without the rules" device1 "${path}" 2001:db8::2 fddb:f9d5:b4a7:1::a 853
     done
 
     for state in open closed; do
@@ -331,6 +346,24 @@ while True: server.accept()[0].close()' &
         is_seen "device to device" device1 "${path}" fddb:f9d5:b4a7:1::b fddb:f9d5:b4a7:1::a
     done
     ok "the internet sees the public address of each device, and devices see the private one"
+
+    # Also with the firewall of the NAS itself, which must let Pi-hole answer
+    nft -f "${files}/../firewall/nas-firewall.nft"
+    for path in tcp udp; do
+        for to in fddb:f9d5:b4a7:1::1 2001:db8::2; do
+            is_seen "DNS from a device to ${to}" device1 "${path}" "${to}" fddb:f9d5:b4a7:1::a 53
+        done
+        is_seen "encrypted DNS from a device" device1 "${path}" 2001:db8::2 "" 853
+        is_seen "DNS from a device to a device" device1 "${path}" fddb:f9d5:b4a7:1::b "" 53
+        # The internet cannot use Pi-hole, not even with a route to its address
+        is_seen "DNS from the internet to the public address" internet "${path}" 2a03:4000:20:367::1 "" 53
+        is_seen "DNS from the internet to Pi-hole" internet "${path}" fddb:f9d5:b4a7:1::1 "" 53
+        is_seen "DNS from another home network" other "${path}" fddb:f9d5:b4a7:1::1 "" 53
+    done
+    reaches_port device1 2001:db8::2 853 || fail "the rules do not refuse encrypted DNS at once"
+    if reaches_port device1 fddb:f9d5:b4a7:1::1; then fail "a device reaches another port of the NAS"; fi
+    nft delete table inet nas_firewall
+    ok "DNS of the devices goes to Pi-hole, and only devices can use it"
 
     answer=$(ip netns exec device1 ping -n -c 1 -W 1 -M "do" -s 1352 2001:db8:1::5 2>&1) || true
     [[ ${answer} == *"Packet too big: mtu=1300"* || ${answer} == *"mtu: 1300"* ]] \
@@ -471,13 +504,15 @@ wait "${radvd}" || true
 sleep 0.5
 
 for line in 'AdvDefaultLifetime 300;' 'AdvLinkMTU 1420;' 'prefix fddb:f9d5:b4a7:1::/64' \
-    'AdvOnLink off;' 'AdvAutonomous on;' 'AdvValidLifetime 86400;' 'AdvPreferredLifetime 14400;'; do
+    'AdvOnLink off;' 'AdvAutonomous on;' 'AdvValidLifetime 86400;' 'AdvPreferredLifetime 14400;' \
+    'RDNSS fddb:f9d5:b4a7:1::1' 'AdvRDNSSLifetime 300;'; do
     grep -qF "${line}" /tmp/first || { echo "not announced: ${line}"; cat /tmp/first /tmp/radvd.log; exit 1; }
 done
-if grep -q RDNSS /tmp/first; then echo "announces a DNS server"; exit 1; fi
 if grep -q 'AdvDefaultLifetime 0;' /tmp/first; then echo "lifetime 0 before the stop"; exit 1; fi
 grep -q 'AdvDefaultLifetime 0;' /tmp/received \
     || { echo "no goodbye after the stop"; cat /tmp/received /tmp/radvd.log; exit 1; }
+grep -q 'AdvRDNSSLifetime 0;' /tmp/received \
+    || { echo "the DNS server stays after the stop"; cat /tmp/received /tmp/radvd.log; exit 1; }
 CONTAINER
     ok "radvd accepts its file, announces the router, and withdraws it when it stops"
 }

@@ -36,12 +36,14 @@ healthy() {
 nodes_and_management='^(172\.16\.20\.[4-6]|172\.16\.99\.[0-9]+)$'
 nfs_clients='^(172\.16\.20\.[4-6]|172\.16\.99\.[0-9]+|172\.16\.10\.24)$'
 lan='^(10\.[0-9.]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9.]+|192\.168\.[0-9.]+)$'
+home_ipv6='^fddb:f9d5:b4a7:1:'
 nfs_ports='^(111|2049|4045|20048|32765)$'
 allowed() {
     local port=${1} address=${2}
     case ${port} in
         22 | 8443 | 3901) [[ ${address} =~ ${nodes_and_management} ]] ;;
-        53 | 80 | 443) [[ ${address} =~ ${lan} ]] ;;
+        53) [[ ${address} =~ ${lan} || ${address} =~ ${home_ipv6} ]] ;;
+        80 | 443) [[ ${address} =~ ${lan} ]] ;;
         *) [[ ${port} =~ ${nfs_ports} && ${address} =~ ${nfs_clients} ]] ;;
     esac
 }

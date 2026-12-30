@@ -132,14 +132,14 @@ The module `firewall` in `host` lets only the ports in use into the NAS. It uses
 | Port | Service | From |
 | --- | --- | --- |
 | 22/tcp | SSH | The nodes and the management VLAN |
-| 53/tcp+udp | Pi-hole | All private networks |
+| 53/tcp+udp | Pi-hole | All private networks, and the devices on `Default` over IPv6 |
 | 80/tcp, 443/tcp | nginx | All private networks |
 | 123/udp | ntpsec | All private networks |
 | 3901/tcp | Garage RPC | The nodes and the management VLAN |
 | 8443/tcp | Registry pushes | The nodes and the management VLAN |
 | 111, 2049, 4045, 20048, 32765 tcp+udp | rpcbind, NFS, lockd, mountd, statd | The clients in `/etc/exports` |
 
-The rules also accept ping, IPv6 neighbor discovery, DHCP answers, the loopback interface and the answers to connections that the NAS opened. All private networks means 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16, because devices on several VLANs use DNS and the time server of the NAS. The rules drop all other IPv6 to the NAS itself. The IPv6 traffic of the home devices has its own table, see [IPv6](#ipv6).
+The rules also accept ping, IPv6 neighbor discovery, DHCP answers, the loopback interface and the answers to connections that the NAS opened. All private networks means 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16, because devices on several VLANs use DNS and the time server of the NAS. Of IPv6, only DNS from `Default` can reach a service on the NAS. The IPv6 traffic of the home devices has its own table, see [IPv6](#ipv6).
 
 The kopiur repositories mount paths such as `/exports/Volsync/kopia`, and only NFSv3 finds those paths. NFSv3 needs mountd, statd and lockd, and these get a new port at each start. The module `nfs` gives them fixed ports in `/etc/nfs.conf.d/10-home-ops-ports.conf` and `/etc/modprobe.d/lockd-ports.conf`. The script restarts nothing, because a restart of mountd also restarts the NFS server, and then all clients wait about 90 seconds. The new ports apply at the next start of the NFS server. Until then, the module `firewall` refuses to load the rules. To add an NFS client, see [NFS exports and mounts](#nfs-exports-and-mounts).
 
@@ -240,7 +240,13 @@ The NAS itself keeps using IPv4. Only traffic from `home6` and from its address 
 
 When the tunnel fails, radvd stops after about 80 seconds and tells the devices that the router is gone. They then use IPv4. When the tunnel works again, the watch starts radvd. Never start or enable radvd by hand.
 
-To change the private prefix, change it in `home6.nmconnection`, `home-ipv6.nft` and `radvd.conf`. Devices keep an old address for up to a day, but the rules refuse it. Reconnect the devices to remove it.
+Devices also get their DNS from Pi-hole over IPv6. radvd announces `fddb:f9d5:b4a7:1::1`, and DHCP still gives the IPv4 addresses of Pi-hole and Blocky. If a device asks another DNS server over IPv6 on port 53, the NAS sends the question to Pi-hole. The NAS refuses encrypted DNS on port 853 (DoT and DoQ) over IPv6. The rules cannot see DNS over HTTPS, because it looks like normal web traffic. Pi-hole asks its own upstream servers over IPv4, so these rules do not touch it.
+
+When radvd stops, it withdraws the DNS server. If the NAS fails without a goodbye, devices keep the address for up to 5 minutes. They then use the servers from DHCP, and Blocky answers.
+
+Pi-hole sees the MAC address of a device over IPv6, but over IPv4 only its IP address, because the gateway is in between. So a client in Pi-hole with a MAC address applies only to IPv6.
+
+To change the private prefix, change it in `home6.nmconnection`, `home-ipv6.nft`, `radvd.conf`, and `nas-firewall.nft` and `install.sh` of the module `firewall`. Devices keep an old address for up to a day, but the rules refuse it. Reconnect the devices to remove it.
 
 To move the router to another VLAN, change `id` in `host/files/ipv6/home6.nmconnection` and apply `host`. The script withdraws the router on the old network first. It does not touch the connection of `eth0`. If a step fails, the script restores the previous state.
 

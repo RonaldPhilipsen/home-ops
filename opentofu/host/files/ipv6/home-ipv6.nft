@@ -12,13 +12,30 @@ define public = 2a03:4000:20:367::/64
 # 2a03:4000:20:367::20:0/112, which is for the cluster.
 define reserved = { fddb:f9d5:b4a7:1::1, fddb:f9d5:b4a7:1::20:0/112 }
 
+# Pi-hole, on the address of the NAS that radvd.conf announces as DNS server
+define pihole = fddb:f9d5:b4a7:1::1
+
 # Create the table if it is missing, so that the delete never fails
 table inet home_ipv6
 delete table inet home_ipv6
 
 table inet home_ipv6 {
+	# Some devices ask a fixed DNS server on the internet. Pi-hole answers them
+	# instead, and the device does not notice.
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+
+		iifname "home6" ip6 saddr $private ip6 daddr != $private meta l4proto { tcp, udp } th dport 53 dnat ip6 to $pihole
+	}
+
 	chain forward {
 		type filter hook forward priority filter; policy drop;
+
+		# Encrypted DNS (DoT and DoQ) cannot go to Pi-hole. A refusal is faster for
+		# the device than no answer. Before the next rule, so that connections from
+		# before these rules stop too.
+		iifname "home6" oifname "wg-vps" tcp dport 853 reject with tcp reset
+		iifname "home6" oifname "wg-vps" udp dport 853 reject
 
 		ct state established,related accept
 		# Without a connection, for example a late RST. The translation ignores such
