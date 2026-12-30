@@ -39,22 +39,26 @@ There is a template over at [onedr0p/flux-cluster-template](https://github.com/o
 
 My cluster runs [Talos](https://talos.dev/) on bare metal. The nodes boot the installer over the network from [netboot.xyz](https://netboot.xyz/). This is a hyper-converged cluster: workloads and block storage share the same nodes. Piraeus replicates the block storage across the nodes with DRBD. I also have a separate NAS for NFS shares, bulk file storage, backups, and the NAS half of the [multi-homed storage](#-multi-homed-storage).
 
+[Setup.md](./Setup.md) describes how to build the cluster and maintain its nodes. [Disaster-recovery.md](./Disaster-recovery.md) describes how to restore the cluster and the NAS, and [Debugging.md](./Debugging.md) how to find the cause of a problem.
+
 ## Core Components
 
-- [Cilium](https://cilium.io/): CNI, load balancer IPs, and the [Gateway API](https://gateway-api.sigs.k8s.io/) implementation for the `external` and `internal` gateways.
+- [Cilium](https://cilium.io/): CNI, network policies and load balancer IPs.
+- [Envoy Gateway](https://gateway.envoyproxy.io/): the [Gateway API](https://gateway-api.sigs.k8s.io/) implementation for the gateways `envoy-external`, `envoy-internal` and `public`.
 - [cert-manager](https://cert-manager.io/docs/) and [trust-manager](https://cert-manager.io/docs/trust/trust-manager/): Let's Encrypt certificates for the gateways, and internal CAs for TLS between services.
 - [external-dns](https://github.com/kubernetes-sigs/external-dns): writes DNS records for the gateway routes to Pi-hole, the Omada controller, and deSEC (see [DNS](#-dns)).
 - [external-secrets](https://github.com/external-secrets/external-secrets/): Kubernetes secrets from [1Password](https://1password.com/).
 - [Piraeus](https://piraeus.io/): replicated block storage with LINSTOR and DRBD.
+- [kopiur](https://github.com/home-operations/kopiur): backups of the volumes to the NAS, with a copy outside the house.
 - [CloudNativePG](https://cloudnative-pg.io/): Postgres clusters, with backups to Garage.
 - [SPIRE](https://spiffe.io/): workload identities, for example for database access without passwords.
 - [Authelia](https://www.authelia.com/) and [LLDAP](https://github.com/lldap/lldap): OIDC login and the user directory.
 - [VictoriaMetrics](https://victoriametrics.com/) and [Grafana](https://grafana.com/): metrics, logs, traces, and dashboards.
 - [Spegel](https://spegel.dev/): shares container images between the nodes.
-- [tofu-controller](https://github.com/flux-iac/tofu-controller): applies the OpenTofu configuration of the NAS.
-- [tuppr](https://tuppr.home-operations.com/): upgrades Talos on the nodes.
+- [tofu-controller](https://github.com/flux-iac/tofu-controller): applies the [OpenTofu](./opentofu/) configuration of the NAS, the LLDAP groups and the domains.
+- [tuppr](https://tuppr.home-operations.com/): upgrades Talos and Kubernetes on the nodes.
 - [Forgejo](https://forgejo.org/): hosts my Git repositories and runs their workflows. GitHub has a mirror.
-- [actions-runner-controller](https://github.com/actions/actions-runner-controller): self-hosted GitHub runners.
+- [actions-runner-controller](https://github.com/actions/actions-runner-controller): GitHub runners for this repository only.
 
 ### GitOps
 
@@ -74,8 +78,10 @@ This Git repository contains the following directories.
 ├── 📁 apps           # applications
 ├── 📁 components     # re-useable components
 └── 📁 flux           # core flux configuration
-📁 opentofu           # configuration of the NAS
+📁 opentofu           # configuration of the NAS, the LLDAP groups, the domains and the VPS firewall
+📁 scripts            # bootstrap, publish and lint scripts
 📁 talos              # Talos node configuration
+📁 workstation        # the Tdarr node on my desktop
 ```
 
 ---
@@ -99,7 +105,7 @@ The alternative solution to these two problems would be to host a Kubernetes clu
 
 ### Home DNS
 
-I run Pi-hole on the CM3588, so that DNS stays up when I work on the cluster. The `external-dns-pihole` instance writes the records of the `external` and `internal` gateways to Pi-hole. The `external-dns-omada` instance writes the same records to the Omada controller.
+I run Pi-hole on the CM3588, so that DNS stays up when I work on the cluster. The `external-dns-pihole` instance writes the records of the gateways `envoy-external` and `envoy-internal` to Pi-hole. The `external-dns-omada` instance writes the same records to the Omada controller.
 
 [Blocky](https://0xerr0r.github.io/blocky/) runs in the cluster as a fallback resolver. It uses the same upstreams and block lists as Pi-hole. It gets the local names from [k8s_gateway](https://codeberg.org/k8s-gateway/k8s_gateway), which reads the routes, services and DNSEndpoints of the cluster. For this reason, local names also resolve when the NAS is down.
 

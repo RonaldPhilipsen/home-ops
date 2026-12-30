@@ -1,237 +1,207 @@
-## 🚀 Let's Go!
+# Set up the cluster
 
-There are **5 stages** outlined below for completing this project, make sure you follow the stages in order.
+This document tells you how to build the cluster and how to maintain its nodes. After a disaster, start with [Disaster-recovery.md](Disaster-recovery.md). It tells you when to use the steps here.
 
-### Stage 1: Machine Preparation
+Nobody tested the full procedure on the real hardware. The build of the Talos configuration passed a test with new secrets and without a cluster.
 
-> [!IMPORTANT]
-> If you have **3 or more nodes** it is recommended to make 3 of them controller nodes for a highly available control plane. This project configures **all nodes** to be able to run workloads. **Worker nodes** are therefore **optional**.
->
-> **Minimum system requirements**
->
-> | Role           | Cores | Memory | System Disk    |
-> | -------------- | ----- | ------ | -------------- |
-> | Control/Worker | 3     | 16GB   | 256GB SSD/NVMe |
+The commands are for the fish shell. Run them from the root of this repository. mise, the tool manager, selects the tool versions there, and sets `KUBECONFIG` and `TALOSCONFIG`.
 
-1. Head over to the [Talos Linux Image Factory](https://factory.talos.dev) and follow the instructions. Be sure to only choose the **bare-minimum system extensions** as some might require additional configuration and prevent Talos from booting without it. You can always add system extensions after Talos is installed and working.
+## The nodes
 
-2. This will eventually lead you to download a Talos Linux ISO (or for SBCs a RAW) image. Make sure to note the **schematic ID** you will need this later on.
+All nodes run [Talos](https://talos.dev/), a Linux system without a shell or SSH. You manage it with `talosctl`. The file [talos/talstomize.yaml](talos/talstomize.yaml) has the addresses, disks and network cards of the nodes.
 
-3. Flash the Talos ISO or RAW image to a USB drive and boot from it on your nodes.
+| Node | Address | Role | Processor |
+| --- | --- | --- | --- |
+| `k8s-neo-alpha` | 172.16.20.6 | Control plane, and also apps | AMD |
+| `k8s-neo-beta` | 172.16.20.5 | Worker | Intel |
+| `k8s-neo-charlie` | 172.16.20.4 | Worker | Intel |
 
-4. Verify with `nmap` that your nodes are available on the network. (Replace `192.168.1.0/24` with the network your nodes are on.)
+The Kubernetes API has the extra address 172.16.20.20. The control plane node holds it.
 
-    ```sh
-    nmap -Pn -n -p 50000 192.168.1.0/24 -vv | grep 'Discovered'
+## Prepare the workstation
+
+1. Connect the workstation to the management VLAN (172.16.99.0/24). The firewall of the nodes refuses `talosctl` from other home networks.
+2. Clone this repository. Forgejo runs in the cluster, so use the mirror on GitHub when the cluster is down.
+
+    ```fish
+    git clone https://git.rphilipsen.nl/ronald245/home-ops.git
+    # When Forgejo is down:
+    git clone https://github.com/RonaldPhilipsen/home-ops.git
     ```
 
-### Stage 2: Local Workstation
+3. Install [mise](https://mise.jdx.dev/getting-started.html) and activate it in fish.
+4. Install the tools of `.mise.toml`:
 
-> [!TIP]
-> It is recommended to set the visibility of your repository to `Public` so you can easily request help if you get stuck.
-
-1. Create a new repository by clicking the green `Use this template` button at the top of this page, then clone the new repo you just created and `cd` into it. Alternatively you can us the [GitHub CLI](https://cli.github.com/) ...
-
-    ```sh
-    export REPONAME="home-ops"
-    gh repo create $REPONAME --template onedr0p/cluster-template --disable-wiki --public --clone && cd $REPONAME
-    ```
-
-2. **Install** and **activate** [mise](https://mise.jdx.dev/) following the instructions for your workstation [here](https://mise.jdx.dev/getting-started.html).
-
-3. Use `mise` to install the **required** CLI tools:
-
-    ```sh
+    ```fish
+    cd home-ops
     mise trust
-    pip install pipx
     mise install
     ```
 
-    📍 _**Having trouble installing the tools?** Try unsetting the `GITHUB_TOKEN` env var and then run these commands again_
+5. Install the [1Password app and the 1Password CLI](https://developer.1password.com/docs/cli/get-started/). `.mise.toml` does not contain them.
+6. In the 1Password app, open Settings > Developer and turn on "Integrate with 1Password CLI".
+7. Run `op vault list`. The list must show the vaults `Kubernetes` and `Kubernetes-admin`.
 
-    📍 _**Having trouble compiling Python?** Try running `mise settings python.compile=0` and then run these commands again_
+## Build the Talos configuration
 
-### Stage 3: Cloudflare configuration
+1. Get the Talos secrets from 1Password. Do not create new ones for an existing cluster, see "Back up the Talos secrets" in [Disaster-recovery.md](Disaster-recovery.md#back-up-the-talos-secrets).
 
-> [!WARNING]
-> If any of the commands fail with `command not found` or `unknown command` it means `mise` is either not install or configured incorrectly.
-
-1. Create a Cloudflare API token for use with cloudflared and external-dns by reviewing the official [documentation](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) and following the instructions below.
-    - Click the blue `Use template` button for the `Edit zone DNS` template.
-    - Name your token `kubernetes`
-    - Under `Permissions`, click `+ Add More` and add permissions `Zone - DNS - Edit` and `Account - Cloudflare Tunnel - Read`
-    - Limit the permissions to a specific account and/or zone resources and then click `Continue to Summary` and then `Create Token`.
-    - **Save this token somewhere safe**, you will need it later on.
-
-2. Create the Cloudflare Tunnel:
-
-    ```sh
-    cloudflared tunnel login
-    cloudflared tunnel create --credentials-file cloudflare-tunnel.json kubernetes
-    ```
-
-### Stage 4: Cluster configuration
-
-1. Update [talos/talstomize.yaml](talos/talstomize.yaml) and the files in [talos/patches](talos/patches) with your cluster endpoint, node details, disk selectors, network settings, and desired Talos and Kubernetes versions.
-
-2. Create the Talos cluster secrets and store a copy in the 1Password document `talsecret` in the `Kubernetes` vault. talstomize reads `talos/talsecret.yaml`, which git ignores:
-
-    ```sh
-    talosctl gen secrets --output-file talos/talsecret.yaml
-    op document create talos/talsecret.yaml --vault Kubernetes --title talsecret
-    ```
-
-    On another workstation, get the file from 1Password:
-
-    ```sh
+    ```fish
     op document get talsecret --vault Kubernetes --out-file talos/talsecret.yaml
+    chmod 600 talos/talsecret.yaml
     ```
 
-3. Render the Talos machine configurations and client configuration:
+2. Build the configuration of each node. Git ignores the result, because it contains secrets.
 
-    ```sh
+    ```fish
     talstomize build talos --output talos/clusterconfig
     ```
 
-4. Review the generated files in `talos/clusterconfig`, then push your configuration changes to git. Secrets are not stored in git: they come from 1Password.
+## Start the nodes in maintenance mode
 
-    ```sh
-    git add -A
-    git commit -m "chore: initial commit :rocket:"
-    git push
+In maintenance mode, a node runs Talos from memory and waits for its configuration. If the cluster still operates, you can also use the [network boot](#add-a-machine-with-network-boot).
+
+1. Download the Talos image for the processor of the node:
+
+    ```fish
+    set talos (yq .talosVersion talos/talstomize.yaml)
+    # Intel: beta and charlie
+    curl -fLo talos-intel.iso https://factory.talos.dev/image/d31de5ef473fb3af0ac279756aa4b79b05c7aa0e088ed541204c934177451d10/$talos/metal-amd64.iso
+    # AMD: alpha
+    curl -fLo talos-amd.iso https://factory.talos.dev/image/d2cd3e7ee1bb688fe686922e80556c0c665363c7361fad72e701cfeb7969bd44/$talos/metal-amd64.iso
     ```
 
-> [!TIP]
-> Using a **private repository**? Make sure to paste the public key from `github-deploy.key.pub` into the deploy keys section of your GitHub repository settings. This will make sure Flux has read/write access to your repository.
+2. Write the image to a USB drive. This erases the USB drive.
+3. If the old Talos on the node still answers, erase its disk first.
 
-### Stage 5: Bootstrap Talos, Kubernetes, and Flux
+    Do not run this command on a node with data that you need. It deletes Talos and all volumes on the system disk.
 
-> [!WARNING]
-> It might take a while for the cluster to be setup (10+ minutes is normal). During which time you will see a variety of error messages like: "couldn't get current server API group list," "error: no matching resources found", etc. 'Ready' will remain "False" as no CNI is deployed yet. **This is a normal.** If this step gets interrupted, e.g. by pressing <kbd>Ctrl</kbd> + <kbd>C</kbd>, you likely will need to [reset the cluster](#-reset) before trying again
-
-1. Apply the generated configuration to the nodes. Use `--insecure` only for the initial install while nodes are in maintenance mode:
-
-    ```sh
-    talstomize apply --file talos/talstomize.yaml -- --insecure
+    ```fish
+    talosctl reset --nodes <address> --reboot --graceful=false
     ```
 
-2. Bootstrap etcd on exactly one control-plane node, replacing `<control-plane-ip>` with its IP address:
+4. In the firmware of the node, turn off Secure Boot and start from the USB drive.
+5. Read the address of the node on its screen. The node gets this address from DHCP, so it can differ from the table above.
+6. Look for old partitions on the disk of the node:
 
-    ```sh
-    talosctl bootstrap --nodes <control-plane-ip>
+    ```fish
+    talosctl get discoveredvolumes --insecure --nodes <address>
     ```
 
-3. Download the Kubernetes client configuration:
+If the system disk still has partitions of an older Talos, such as `META`, erase the whole disk before you continue. With an old `META` partition, Talos can skip the installation, and the node then does not start from its disk. The `serial` in `talos/talstomize.yaml` shows which disk is the system disk.
 
-    ```sh
-    talosctl kubeconfig kubeconfig --force --merge=false --nodes <control-plane-ip>
+## Install Talos
+
+1. Send the configuration to each node. Talos then installs itself on the disk and restarts the node. A node in maintenance mode needs `--insecure`.
+
+    ```fish
+    talosctl apply-config --insecure --nodes <address> --file talos/clusterconfig/<node>.yaml
     ```
 
-4. Push your changes to git:
+    `<address>` is the address on the screen, and `<node>` is the name of the node, for example `k8s-neo-alpha`.
 
-    ```sh
-    git add -A
-    git commit -m "chore: add talos encrypted secret :lock:"
-    git push
+2. Remove the USB drive when the node restarts. The node then uses the address from the table.
+3. Start etcd, the database of Kubernetes. Do this one time, and only on `k8s-neo-alpha`. If the command fails, wait until the node is up and try again.
+
+    ```fish
+    talosctl bootstrap --nodes 172.16.20.6
     ```
 
-5. Install the bootstrap resources and Helm releases, then start Flux reconciliation:
+4. Get the login for Kubernetes. This command replaces the file `kubeconfig` in this repository.
 
-    ```sh
+    ```fish
+    talosctl kubeconfig kubeconfig --force --merge=false --nodes 172.16.20.6
+    ```
+
+5. Run `kubectl get nodes`. The list must show the three nodes. They stay `NotReady`, because the cluster has no network yet.
+
+## Install the apps
+
+1. Make sure that the registry on the NAS has the manifests. Flux, which installs all apps, reads them from there. The command must show version numbers:
+
+    ```fish
+    curl -s https://manifests.rphilipsen.nl/v2/home-ops/manifests/tags/list | jq -r '.tags[]' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 3
+    ```
+
+2. Run the bootstrap script. If it stops, correct the cause and run it again. It skips the parts that are ready.
+
+    ```fish
     bash scripts/bootstrap-apps.sh
     ```
 
-6. Watch the rollout of your cluster happen:
+    The script creates the namespaces, the secret for 1Password and the public key for the manifests. Then it installs the resource definitions (CRDs) that Flux needs at the start. Last, it installs Cilium, CoreDNS, cert-manager and Flux.
 
-    ```sh
-    kubectl get pods --all-namespaces --watch
+3. If you restore a cluster, continue in [Disaster-recovery.md](Disaster-recovery.md#restore-the-cluster) now. The databases wait for Garage.
+4. Follow the progress. Errors are normal at the start, because many apps wait for other apps.
+
+    ```fish
+    flux get kustomizations -A --watch
     ```
 
-## 📣 Post installation
+## Make sure that the cluster operates
 
-### ✅ Verifications
+1. Run `cilium status --wait`. The command must end without an error.
+2. Run these commands. In each list, the column `READY` must show `True`:
 
-1. Check the status of Cilium:
-
-    ```sh
-    cilium status
+    ```fish
+    flux get sources oci -A
+    flux get kustomizations -A
+    flux get helmreleases -A
+    kubectl get certificates -A
     ```
 
-2. Check the status of Flux and if the Flux resources are up-to-date and in a ready state:
+3. Run `kubectl get gateways -A`. The column `PROGRAMMED` must show `True`.
+4. Ask Blocky, the DNS server in the cluster, for a local name. The answer must be `172.16.21.31`:
 
-    📍 _Run `flux reconcile kustomization flux-system --with-source` to force Flux to sync your Git repository state_
-
-    ```sh
-    flux check
-    flux get sources git flux-system
-    flux get ks -A
-    flux get hr -A
+    ```fish
+    dig @172.16.21.53 internal.rphilipsen.nl +short
     ```
 
-3. Check TCP connectivity to both the ingress controllers:
+If something does not work, see [Debugging.md](Debugging.md).
 
-    ```sh
-    nmap -Pn -n -p 443 ${cluster_ingress_addr} ${cloudflare_ingress_addr} -vv
+## Maintain the nodes
+
+You need the file `talos/talsecret.yaml` for these steps, see "Build the Talos configuration". Flux does not apply the directory `talos`. A merge changes nothing on the nodes until you apply it.
+
+### Change the configuration
+
+1. Change `talos/talstomize.yaml` or a file in [talos/patches](talos/patches/).
+2. Build the configuration, and see what changes on one node. The output can contain secrets.
+
+    ```fish
+    talstomize build talos --output talos/clusterconfig
+    talstomize apply --file talos/talstomize.yaml --node <node> -- --dry-run
     ```
 
-4. Check you can resolve DNS for `echo`, this should resolve to `${cluster_ingress_addr}`:
+3. Apply it to one node at a time. Some changes restart the node.
 
-    ```sh
-    dig @${cluster_dns_gateway_addr} echo.${cloudflare_domain}
+    ```fish
+    talstomize apply --file talos/talstomize.yaml --node <node>
     ```
 
-5. Check the status of your wildcard `Certificate`:
+A change of the extensions or the kernel arguments also needs a new installation image. This command drains and restarts the node:
 
-    ```sh
-    kubectl -n cert-manager describe certificates
-    ```
-
-### 🌐 Public DNS
-
-> [!TIP]
-> Use the `external` ingress class to make applications public to the internet.
-
-The `external-dns` application created in the `network` namespace will handle creating public DNS records. By default, `echo` is the only subdomain reachable from the public internet. In order to make additional applications public you must **set the correct ingress class name and ingress annotations** like in the HelmRelease for `echo`.
-
-### 🏠 Home DNS
-
-> [!TIP]
-> Use the `internal` ingress class to make applications private to your network. If you're having trouble with internal DNS resolution check out [this](https://github.com/onedr0p/cluster-template/discussions/719) GitHub discussion.
-
-`k8s_gateway` will provide DNS resolution to external Kubernetes resources (i.e. points of entry to the cluster) from any device that uses your home DNS server. For this to work, your home DNS server must be configured to forward DNS queries for `${cloudflare_domain}` to `${cluster_dns_gateway_addr}` instead of the upstream DNS server(s) it normally uses. This is a form of **split DNS** (aka split-horizon DNS / conditional forwarding).
-
-_... Nothing working? That is expected, this is DNS after all!_
-
-## 💥 Reset
-
-> [!WARNING]
-> **Resetting** the cluster **multiple times in a short period of time** could lead to being **rate limited by DockerHub or Let's Encrypt**.
-
-There might be a situation where you want to destroy your Kubernetes cluster. The following command will reset your nodes back to maintenance mode.
-
-```sh
-talosctl reset --nodes <node-ip> --reboot --graceful=false
+```fish
+talosctl upgrade --nodes <address> --image (yq 'select(.machine.install.image) | .machine.install.image' talos/clusterconfig/<node>.yaml)
 ```
 
-## 🛠️ Talos and Kubernetes Maintenance
+### Update Talos and Kubernetes
 
-### ⚙️ Updating Talos node configuration
+tuppr, an operator in the cluster, updates the nodes. Renovate opens a pull request with the new version, and the merge starts the update. The plans are in `kubernetes/apps/system-upgrade/tuppr/plans`.
 
-> [!TIP]
-> Ensure you have updated `talstomize.yaml` and any patches with your updated configuration. In some cases you **not only need to apply the configuration but also upgrade talos** to apply new configuration.
+1. Before you merge, save a copy of etcd. Keep the file outside this repository, because it contains all secrets of the cluster.
 
-```sh
-# (Re)generate the Talos config
-talstomize build talos --output talos/clusterconfig
-# Apply the config to all nodes, or add --node <node-name> for one node
-talstomize apply --file talos/talstomize.yaml
-```
+    ```fish
+    talosctl --nodes 172.16.20.6 etcd snapshot ~/etcd.snapshot
+    ```
 
-### 🌐 Network boot a new machine
+2. Merge the pull request at a quiet time. An update of Talos drains and restarts each node. The Kubernetes API is down while `k8s-neo-alpha` restarts.
+3. Follow the progress with `kubectl get talosupgrades,kubernetesupgrades`.
+4. After an update of Talos, change `nbx_talos_version` in `kubernetes/apps/network/netbootxyz/app/resources/custom.ipxe` to the same version. Renovate ignores that file.
 
-The cluster runs [netboot.xyz](https://netboot.xyz) in the `network` namespace on `172.16.21.69`. A new machine can start Talos from the network, without a USB drive.
+### Add a machine with network boot
 
-Two conditions apply. The cluster must be up, so this does not help for the first node of a new cluster. The machine needs internet access, because the Talos kernel comes from the [Talos Linux Image Factory](https://factory.talos.dev).
+The cluster runs [netboot.xyz](https://netboot.xyz) in the `network` namespace on `172.16.21.69`. A new machine can start Talos from the network, without a USB drive. This works only when the cluster is up, so it does not help for the first node. The machine needs internet access, because the Talos kernel comes from the [Talos Linux Image Factory](https://factory.talos.dev).
 
 Do this one time on the gateway:
 
@@ -242,93 +212,12 @@ Do this one time on the gateway:
 
 Do this for each new machine:
 
-1. In the firmware setup, select UEFI boot mode and disable Secure Boot.
+1. In the firmware, select UEFI boot mode and turn off Secure Boot.
 2. Select network boot (PXE) from the one-time boot menu.
-3. Wait 10 seconds for `Talos Intel`, or select `Talos AMD`, `Talos generic`, or the netboot.xyz menu.
-4. Talos starts in maintenance mode, the state where a node waits for its machine configuration. Add the node to `talos/talstomize.yaml`.
-5. Build and apply the configuration for the new node only. A node in maintenance mode needs `--insecure`:
+3. Wait 10 seconds for `Talos Intel`, or select `Talos AMD`, `Talos generic`, or the netboot.xyz menu. Talos starts in maintenance mode.
+4. Add the node to `talos/talstomize.yaml`. If the node needs its own patches, see [talos/patches](talos/patches/README.md).
+5. Add the address of every network card of the node to `kubernetes/apps/network/netbootxyz/app/resources/local-vars.ipxe`, and merge the change. A listed node starts from its disk and not from the network.
+6. Look for old partitions, see step 6 of "Start the nodes in maintenance mode".
+7. Follow "Build the Talos configuration", and then do steps 1 and 2 of "Install Talos" for the new node only.
 
-    ```sh
-    talstomize build talos --output talos/clusterconfig
-    talstomize apply --file talos/talstomize.yaml --node <node-name> -- --insecure
-    ```
-
-The cluster nodes are an exception. `kubernetes/apps/network/netbootxyz/app/resources/local-vars.ipxe` lists their network card addresses. A listed node gets the netboot.xyz menu and leaves it after 10 seconds. The firmware then continues with the next boot entry, which must be the local disk. The node first prints "Local TFTP failed" and tries the public menu, so the disk boot can take longer. To reinstall a listed node, select `Custom URL Menu` in that menu.
-
-When you add a node, add the address of every network card of the node to `local-vars.ipxe`. When you change `talosVersion` in `talos/talstomize.yaml`, change `nbx_talos_version` in `custom.ipxe` in the same directory.
-
-### ⬆️ Updating Talos and Kubernetes versions
-
-> [!TIP]
-> Ensure the `talosVersion` and `kubernetesVersion` in `talstomize.yaml` are up-to-date with the version you wish to upgrade to. Render and apply the Talos configuration before upgrading nodes.
-
-```sh
-# Upgrade one node to the installer image rendered by Talstomize
-talosctl upgrade --nodes <node-ip> --image "$(yq --raw-output '.machine.install.image' talos/clusterconfig/<node-name>.yaml)" --timeout 10m
-```
-
-```sh
-# Upgrade cluster to a newer Kubernetes version
-talosctl upgrade-k8s --to <kubernetes-version>
-```
-
-## 🤖 Renovate
-
-[Renovate](https://www.mend.io/renovate) is a tool that automates dependency management. It is designed to scan your repository around the clock and open PRs for out-of-date dependencies it finds. Common dependencies it can discover are Helm charts, container images, GitHub Actions and more! In most cases merging a PR will cause Flux to apply the update to your cluster.
-
-To enable Renovate, click the 'Configure' button over at their [Github app page](https://github.com/apps/renovate) and select your repository. Renovate creates a "Dependency Dashboard" as an issue in your repository, giving an overview of the status of all updates. The dashboard has interactive checkboxes that let you do things like advance scheduling or reattempt update PRs you closed without merging.
-
-The base Renovate configuration in your repository can be viewed at [.renovaterc.json5](.renovaterc.json5). By default it is scheduled to be active with PRs every weekend, but you can [change the schedule to anything you want](https://docs.renovatebot.com/presets-schedule), or remove it if you want Renovate to open PRs immediately.
-
-## 🐛 Debugging
-
-Below is a general guide on trying to debug an issue with an resource or application. For example, if a workload/resource is not showing up or a pod has started but in a `CrashLoopBackOff` or `Pending` state. These steps do not include a way to fix the problem as the problem could be one of many different things.
-
-1. Check if the Flux resources are up-to-date and in a ready state:
-
-    📍 _Run `flux reconcile kustomization flux-system --with-source` to force Flux to sync your Git repository state_
-
-    ```sh
-    flux get sources git -A
-    flux get ks -A
-    flux get hr -A
-    ```
-
-2. Do you see the pod of the workload you are debugging:
-
-    ```sh
-    kubectl -n <namespace> get pods -o wide
-    ```
-
-3. Check the logs of the pod if its there:
-
-    ```sh
-    kubectl -n <namespace> logs <pod-name> -f
-    ```
-
-4. If a resource exists try to describe it to see what problems it might have:
-
-    ```sh
-    kubectl -n <namespace> describe <resource> <name>
-    ```
-
-5. Check the namespace events:
-
-    ```sh
-    kubectl -n <namespace> get events --sort-by='.metadata.creationTimestamp'
-    ```
-
-Resolving problems that you have could take some tweaking of your YAML manifests in order to get things working, other times it could be a external factor like permissions on a NFS server. If you are unable to figure out your problem see the support sections below.
-
-## ❔ What's next
-
-The cluster is your oyster (or something like that). Below are some optional considerations you might want to review.
-
-### DNS
-
-Instead of using [k8s_gateway](https://github.com/ori-edge/k8s_gateway) to provide DNS for your applications you might want to check out [external-dns](https://github.com/kubernetes-sigs/external-dns), there is wide support for many different DNS providers such as [Pi-hole](https://github.com/kubernetes-sigs/external-dns/blob/master/docs/tutorials/pihole.md), [UniFi](https://github.com/kashalls/external-dns-unifi-webhook), [Adguard Home](https://github.com/muhlba91/external-dns-provider-adguard), [Bind](https://github.com/kubernetes-sigs/external-dns/blob/master/docs/tutorials/rfc2136.md) and more.
-
-### Storage
-
-You might find you need persistent storage for your workloads with features like replicated storage or to connect to a NFS/SMB/iSCSI server. If you need any of those features be sure to check out the projects like [rook-ceph](https://github.com/rook/rook), [longhorn](https://github.com/longhorn/longhorn), [openebs](https://github.com/openebs/openebs), [democratic-csi](https://github.com/democratic-csi/democratic-csi), [csi-driver-nfs](https://github.com/kubernetes-csi/csi-driver-nfs), [csi-driver-smb](https://github.com/kubernetes-csi/csi-driver-smb)
-or [synology-csi](https://github.com/SynologyOpenSource/synology-csi).
+A listed node gets the netboot.xyz menu and leaves it after 10 seconds. The firmware then continues with the next boot entry, which must be the local disk. The node first prints "Local TFTP failed" and tries the public menu, so the start can take longer. To install a listed node again, select `Custom URL Menu` in that menu.

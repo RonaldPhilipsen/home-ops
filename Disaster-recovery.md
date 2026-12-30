@@ -1,6 +1,6 @@
 # Disaster recovery
 
-This document tells you how to restore the NAS and the cluster. Start with the part that you lost:
+This document tells you how to restore the NAS and the cluster. Start with the part that you lost. The commands on the workstation are for the fish shell, and the commands on the NAS are for bash.
 
 - If the NAS does not start, but its data disks are good, follow "Restore the NAS".
 - If you lost the cluster, follow "Restore the cluster".
@@ -24,7 +24,7 @@ The NAS is a FriendlyELEC CM3588 with the address 172.16.20.7. Its operating sys
 | Pi-hole configuration | eMMC | OpenTofu restores most of it |
 | RAID, mounts and NFS configuration | eMMC | You restore it with this document |
 
-The secrets are in 1Password, with one file to keep in mind. `talos/talsecret.yaml` holds the root keys of the Talos cluster in plain text. Git ignores it, so it exists only on your workstation. See "Back up the Talos secrets" in "Restore the cluster". The OpenTofu state is on your workstation, in `opentofu/host`, `opentofu/services` and `opentofu/pihole`.
+The secrets are in 1Password. That includes the document `talsecret` with the root keys of the Talos cluster, see "Back up the Talos secrets". The OpenTofu state of `host` is only on your workstation, in `opentofu/host`. The states of `services` and `pihole` are in the cluster. The copies of those two on your workstation can be old. Each night, the cluster also writes them to `/mnt/storage/config/tofu-state` on the NAS. Nobody tested a restore from there.
 
 ## Restore the NAS
 
@@ -173,10 +173,10 @@ OpenTofu changes and updates Pi-hole, but it does not install it.
     ```
 
 3. Run `sudo pihole setpassword`. Enter the value of `PIHOLE_PASSWORD` from the item `pihole` in the `Kubernetes` vault.
-4. Add the name of the registry. The cluster adds the other local names later, but it needs this name to start.
+4. Add the names of the registry. The cluster adds the other local names later, but it needs these names to start. Flux reads its manifests from `manifests.rphilipsen.nl`.
 
     ```sh
-    sudo pihole-FTL --config dns.hosts '["172.16.20.7 registry.rphilipsen.nl"]'
+    sudo pihole-FTL --config dns.hosts '["172.16.20.7 registry.rphilipsen.nl", "172.16.20.7 manifests.rphilipsen.nl"]'
     ```
 
 The groups and clients of Pi-hole are not in this repository. If you use them, create them again on the web page.
@@ -228,7 +228,7 @@ After the installation, run `sudo pihole -g` on the NAS to download the block li
 
 1. On the NAS, run `systemctl --failed`. The list must be empty, except for `lightdm`. The NAS does not need this graphical login screen.
 2. On your workstation, run `dig @172.16.20.7 registry.rphilipsen.nl +short`. The answer must be `172.16.20.7`.
-3. Run `curl -I https://registry.rphilipsen.nl/v2/`. The status must be 200.
+3. Run `curl -s -o /dev/null -w '%{http_code}\n' https://registry.rphilipsen.nl/v2/`. The answer must be `200`.
 4. On the NAS, run `garage status`. If the cluster operates, the list must show three healthy nodes.
 5. If the cluster operates, run `flux get sources oci -A` on your workstation. The source `flux-system` must be ready.
 
@@ -236,33 +236,41 @@ The host key of the NAS is new. Read it with `ssh-keyscan -t ed25519 172.16.20.7
 
 ## Restore the cluster
 
-The NAS must operate first.
+The NAS must operate first. Flux needs the registry on the NAS, and the apps need NFS and Garage.
 
-1. Start the Talos nodes in maintenance mode. In this mode, a node waits for its configuration. See stage 1 of [Setup.md](Setup.md).
-2. Prepare your workstation with steps 2 and 3 of stage 2 in `Setup.md`.
-3. Get the existing Talos secrets. Do not create new ones.
+1. Read this section to the end before you start Flux. Two parts need a change of the manifests before that, see "Change the manifests before Flux starts".
+2. Follow [Setup.md](Setup.md) from "Prepare the workstation" to the end of "Install Talos". Use the Talos secrets from 1Password and do not create new ones.
+3. Do steps 1 and 2 of "Install the apps" in `Setup.md`. The script `scripts/bootstrap-apps.sh` starts Flux.
+4. Wait until the pods `garage-0` and `garage-1` run:
 
-    ```sh
-    op document get talsecret --vault Kubernetes --out-file talos/talsecret.yaml
+    ```fish
+    kubectl -n storage get pods --watch
     ```
 
-4. Build the configuration with step 3 of stage 4 in `Setup.md`.
-5. Follow stage 5 in `Setup.md`, but skip the step that pushes to Git. The last command, `bash scripts/bootstrap-apps.sh`, starts Flux.
-6. When the Garage pods run, follow "Restore Garage" immediately. The databases cannot start without it.
+5. Follow "Restore Garage" immediately. The databases cannot start without it.
+6. Follow "Restore the databases" and "Restore the volumes".
+7. Follow "Make sure that the cluster operates" in `Setup.md`.
 
-The OpenTofu state in the cluster is lost too. tofu-controller starts with an empty state and applies `services` again, which changes no data. For `pihole`, set `import_pihole` to `true` in `kubernetes/apps/tofu-system/tofu-controller/nas/pihole.yaml` before you start Flux. After the first run, set it to `false` again.
+### Change the manifests before Flux starts
+
+Flux reads the signed manifests from the registry, and not your local files. While the cluster is down, Forgejo and the runners are down too. To publish a change, commit it on your local `main` and follow "Publish from a workstation" in [opentofu/README.md](opentofu/README.md#publish-from-a-workstation).
+
+Make these two changes before you run `scripts/bootstrap-apps.sh`:
+
+- The OpenTofu state in the cluster is lost. For `services`, tofu-controller starts with an empty state and applies everything again, which changes no data. For `pihole`, set `import_pihole` to `true` in `kubernetes/apps/tofu-system/tofu-controller/nas/pihole.yaml`. After the first run, set it to `false` again.
+- The database `pg-memini` starts empty, because its manifest uses `initdb`. To restore it, change `bootstrap` in `kubernetes/apps/ai/cnpg/app/cluster.yaml`. Use the `recovery` and `externalClusters` parts of `kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml` as the example.
 
 ### Back up the Talos secrets
 
-Without `talos/talsecret.yaml` you cannot rebuild the machine configurations of the existing cluster. The file is plain text and git ignores it. Keep one copy in the 1Password document `talsecret` in the `Kubernetes` vault. Do not keep other copies, for example in cloud storage or in a chat.
+The file `talos/talsecret.yaml` holds the root keys of the cluster in plain text, and Git ignores it. Without it, you cannot build the configuration of the nodes for the existing cluster. Keep one copy in the 1Password document `talsecret` in the `Kubernetes` vault. Do not keep other copies, for example in cloud storage or in a chat.
 
-Check whether the copy exists:
+Make sure that the copy exists. The command must show `present`:
 
 ```fish
 op document get talsecret --vault Kubernetes --out-file /dev/null; and echo present
 ```
 
-Create the copy when it is missing. Do not run `talosctl gen secrets` again, because new secrets do not match the running cluster:
+Do not run `talosctl gen secrets` again, because new secrets do not match the running cluster. If the copy is missing, create it from the file:
 
 ```fish
 op document create talos/talsecret.yaml --vault Kubernetes --title talsecret
@@ -309,18 +317,16 @@ Do not keep a copy of this Secret in a file on disk. 1Password is the only copy.
     op item get 1pwconnect --vault Kubernetes-admin --fields label=credentials,label=token,label=admin_token --format json >/dev/null && echo ok
     ```
 
-2. Create the Secret. The values go from `op` to `kubectl` through standard input, so they do not appear in the shell history or in the process list:
+2. Create the Secret. Keep `--no-newline`, because with a newline at the end, Connect rejects the token. Keep `--fifo`, because without it, fish writes the values to a file on disk. The values do not appear in the shell history or in the process list.
 
-    ```sh
+    ```fish
     kubectl --namespace external-secrets create secret generic onepassword-connect-secret \
-        --from-file=1pw_credentials_json=<(op read --no-newline op://Kubernetes-admin/1pwconnect/credentials) \
-        --from-file=token=<(op read --no-newline op://Kubernetes-admin/1pwconnect/token) \
-        --from-file=admin_token=<(op read --no-newline op://Kubernetes-admin/1pwconnect/admin_token) \
+        --from-file=1pw_credentials_json=(op read --no-newline op://Kubernetes-admin/1pwconnect/credentials | psub --fifo) \
+        --from-file=token=(op read --no-newline op://Kubernetes-admin/1pwconnect/token | psub --fifo) \
+        --from-file=admin_token=(op read --no-newline op://Kubernetes-admin/1pwconnect/admin_token | psub --fifo) \
         --dry-run=client --output=yaml \
         | kubectl apply --server-side --filename -
     ```
-
-    The `<( )` syntax is for bash and zsh. In fish, use `(op read --no-newline ... | psub)` instead. Keep `--no-newline`: without it, the values get a trailing newline and Connect rejects the token.
 
 3. Restart Connect so that it reads the new Secret:
 
@@ -344,10 +350,10 @@ These steps are for the loss of both pods. If only one pod lost its data, replac
 
 1. On your workstation, read the IDs of the new nodes:
 
-    ```sh
-    for pod in garage-0 garage-1; do
+    ```fish
+    for pod in garage-0 garage-1
         kubectl -n storage exec $pod -c app -- /garage -c /etc/garage/garage.toml node id -q
-    done
+    end
     ```
 
 2. On the NAS, connect to both nodes. Replace `<id-0>` and `<id-1>` with the part of each ID before the `@`.
@@ -389,7 +395,7 @@ The [Garage documentation](https://garagehq.deuxfleurs.fr/documentation/operatio
 CloudNativePG, the Postgres operator, makes backups in Garage.
 
 - `postgres` and `immich-postgres` restore themselves from the last backup when Flux creates them. If they started before Garage operated, they try again.
-- `pg-memini` starts empty, because its manifest uses `initdb`. To restore it, change `bootstrap` in `kubernetes/apps/ai/cnpg/app/cluster.yaml` before Flux creates it. Use the `recovery` and `externalClusters` parts of `kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml` as the example.
+- `pg-memini` starts empty, unless you changed its manifest first. See "Change the manifests before Flux starts".
 
 To see the state, run `kubectl get clusters.postgresql.cnpg.io -A`.
 
@@ -401,11 +407,17 @@ The old shared bucket `pg-backup` is gone. A restore to a time before 2026-12-17
 
 ### Restore the volumes
 
-kopiur, the backup operator, makes a backup of the application volumes each hour. It writes them to the NAS with NFS, so it does not need Garage. The password is in 1Password, and the cluster gets it from there.
+kopiur, the backup operator, makes a backup of the application volumes each hour. It writes them to the NAS with NFS, so it does not need Garage. Each application has its own repository and its own password. The cluster gets the passwords from 1Password.
 
 Volumes with a `Restore` resource get the last backup when Flux creates them. If there is no backup, the volume stays in the state `Pending`, so an application never starts with an empty volume. Run `kubectl get restores.kopiur.home-operations.com -A` to see them.
 
-The volumes of Grafana (`observability/grafana-pvc`) and SPIRE (`spiffe/spire-data-spire-server-0`) have a backup, but no automatic restore. This example restores Grafana:
+These volumes have a backup, but no automatic restore:
+
+- Grafana: `observability/grafana-pvc`
+- SPIRE: `spiffe/spire-data-spire-server-0`
+- The two kiosks: `grayjay-desktop/config-grayjay-desktop-0` and `config-grayjay-desktop-1`
+
+This example restores Grafana:
 
 1. Stop the Grafana pod. Suspend its Flux resources first, because Flux starts the pod again.
 2. Apply this resource:
@@ -448,7 +460,7 @@ If the cluster still operates, do not delete its volumes. They are then the only
 1. Create a new array and a btrfs file system, and write down the new UUID.
 2. Follow "Restore the NAS" with the new UUID. Create the five directories in `/mnt/storage` before you mount the NFS directories.
 3. Garage on the NAS now has a new ID. Follow "Restore Garage" for the zone `nas` with the address 172.16.20.7, but run the commands in the pod `garage-0`. Use `kubectl -n storage exec garage-0 -c app -- /garage -c /etc/garage/garage.toml` in place of `garage`. Leave out `--allow-missing-data` in step 6.
-4. The registry is empty. Run the workflow `publish-manifests.yaml` on GitHub to fill it. If the workflow cannot run, use "Publish from a workstation" in [opentofu/README.md](opentofu/README.md).
+4. The registry is empty. To fill it, run the workflow `publish-manifests.yaml` on `main` in Forgejo. If Forgejo is down, run the workflow on GitHub and approve it there. Both workflows need the runners in the cluster. If the cluster is down too, use "Publish from a workstation" in [opentofu/README.md](opentofu/README.md#publish-from-a-workstation).
 5. Update the UUIDs in this document.
 
 ## Test the Home Assistant backup

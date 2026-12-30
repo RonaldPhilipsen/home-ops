@@ -1,15 +1,13 @@
-# Talos Patching
+# Talos patches
 
-This directory contains Kustomization patches that are layered into the talstomize configuration.
+These files change the Talos configuration of the nodes. [talstomize.yaml](../talstomize.yaml) lists each file, and talstomize ignores a file that is not in a list. [Setup.md](../../Setup.md#change-the-configuration) tells you how to apply a change. See also the [Talos documentation about patches](https://docs.siderolabs.com/talos/latest/configure-your-talos-cluster/system-configuration/patching).
 
-<https://www.talos.dev/v1.7/talos-guides/configuration/patching/>
+| Directory | Nodes | List in `talstomize.yaml` |
+| --- | --- | --- |
+| `global/` | All nodes | `patches` |
+| `controller/` | Control plane nodes | `controlplanePatches` |
+| `volumes/` | The nodes that name the file | `patches` of the node |
 
-## Patch Directories
+No patch is only for workers. For such a patch, add a directory and list its files in `workerPatches`.
 
-Under this `patches` directory, there are several sub-directories that can contain patches that are layered into the talstomize configuration.
-Each directory is optional and therefore might not created by default.
-
-- `global/`: patches that are applied to both the controller and worker configurations
-- `controller/`: patches that are applied to the controller configurations
-- `worker/`: patches that are applied to the worker configurations
-- `${node-hostname}/`: patches that are applied to the node with the specified name
+Small patches for one node are directly in `talstomize.yaml`, below `patches` of that node.
