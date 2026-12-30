@@ -1,11 +1,9 @@
 [Unit]
-Description=Write the health of the disks for the node exporter
+Description=Send the health of the disks to the OpenTelemetry agent
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/disk-metrics
-RuntimeDirectory=node-exporter
-RuntimeDirectoryPreserve=yes
 # smartctl needs this right for the health of an NVMe disk
 CapabilityBoundingSet=CAP_SYS_ADMIN
 DevicePolicy=closed
@@ -14,4 +12,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-PrivateNetwork=true
+# Only the agent on the loopback address
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prepare the OpenTelemetry agent: user, directories and unit. The user tofu
-# installs the binary and the configuration. Also install the node exporter.
+# installs the binary and the configuration. Also install the node exporter and
+# push-metrics, which the timers of the other modules use.
 # OpenTofu runs this as root. Safe to run again.
 set -Eeuo pipefail
 
@@ -84,6 +85,9 @@ fi
 systemctl enable --quiet prometheus-node-exporter.service
 systemctl restart prometheus-node-exporter.service
 exporter_answers
+
+installed jq || DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends jq
+install -m 0755 push-metrics /usr/local/sbin/
 
 install -m 0644 otelcol.service "${unit}"
 systemctl daemon-reload

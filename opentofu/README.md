@@ -321,7 +321,7 @@ The NAS runs Debian 13, but its kernel comes from the next release, forky (Debia
 | --- | --- |
 | `testing-kernel.sources`, `testing-kernel.pref` | The package source, and the pins. Only the kernel packages have the normal priority of 500. All others from forky have 50, so apt does not prefer them. |
 | `53unattended-kernel` | Lets unattended-upgrades install new kernels. It never reboots the NAS. |
-| `kernel-metrics.timer` | Tells the node exporter each hour if a reboot is needed or a kernel waits. The alerts are `NasRebootRequired` and `NasKernelUpdateWaiting`. |
+| `kernel-metrics.timer` | Sends each hour if a reboot is needed or a kernel waits. The alerts are `NasRebootRequired` and `NasKernelUpdateWaiting`. |
 | `nas-reboot` | Checks the next start, and then reboots |
 
 When a kernel is installed, three hooks in `/etc/kernel/postinst.d` make it ready to start. `initramfs-tools` makes the initrd, `z-cm3588-dtbo` writes the board file to `/boot/dtbs`, and `zz-u-boot-menu` writes the boot menu `/boot/extlinux/extlinux.conf`. The newest kernel is the default. `z-cm3588-dtbo`, `/usr/local/share/cm3588` and `/etc/default/u-boot` are not in OpenTofu.
@@ -361,10 +361,12 @@ The module `hosts` in `host` installs `/etc/resolv.conf` with public DNS servers
 
 The module `disks` in `host` installs two timers:
 
-- `disk-metrics.timer` gives the health of the disks to the node exporter each hour: the SMART values of the four NVMe disks, the wear of the eMMC, file system errors on the eMMC, and the result of the last RAID check and the last scrub.
+- `disk-metrics.timer` sends the health of the disks to the cluster each hour: the SMART values of the four NVMe disks, the wear of the eMMC, file system errors on the eMMC, and the result of the last RAID check and the last scrub.
 - `btrfs-scrub.timer` reads all data on `/mnt/storage` on the third Saturday of the month at 07:30 and compares it with the btrfs checksums. It uses at most 500 MiB/s, so a run takes about 5 to 6 hours. It does not start while the RAID is busy.
 
 Debian checks the RAID itself, from the first Sunday of the month. That check compares only the parity. It can find an error, but not the damaged file. The scrub finds the file, but it does not read the parity. So both are needed. btrfs repairs damaged metadata, because it has two copies. It cannot repair a damaged file, so restore that from a backup.
+
+Both this timer and `kernel-metrics.timer` push their values with `push-metrics` to the OpenTelemetry agent of the NAS, which sends them to the cluster. If a timer sends nothing for 3 hours, the alert `NasCheckSilent` fires. If the NAS sends nothing at all, `NasNoData` fires after 10 minutes.
 
 The alerts are next to the other alerts for the NAS, in `kubernetes/apps/observability/victoria/metrics/nas-rules.yaml`.
 

@@ -173,7 +173,7 @@ module "kernel" {
   depends_on = [module.ipv6]
 }
 
-# The health of the disks for the node exporter, and the monthly btrfs scrub
+# The health of the disks for the alerts, and the monthly btrfs scrub
 module "disks" {
   source = "./service"
 

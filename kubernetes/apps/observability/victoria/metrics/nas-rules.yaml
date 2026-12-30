@@ -73,7 +73,7 @@ spec:
         - alert: NasRebootRequired
           # The time is long, because the reboot needs a quiet moment
           expr: |-
-            max(node_reboot_required{"host.name"="cm3588"}) == 1
+            max(last_over_time(node_reboot_required{"host.name"="cm3588"}[3h])) == 1
           for: 3d
           annotations:
             summary: The NAS needs a reboot
@@ -85,7 +85,7 @@ spec:
           # unattended-upgrades runs once a day, so a new kernel normally waits
           # for less than a day
           expr: |-
-            max(node_kernel_update_waiting{"host.name"="cm3588"}) == 1
+            max(last_over_time(node_kernel_update_waiting{"host.name"="cm3588"}[3h])) == 1
           for: 3d
           annotations:
             summary: The NAS does not install a new kernel
@@ -93,26 +93,25 @@ spec:
               A newer kernel for the NAS is available for 3 days, but unattended-upgrades did not install it. See /var/log/unattended-upgrades/unattended-upgrades.log on the NAS.
           labels:
             severity: warning
-        - alert: NasTextfileStale
-          # Timers on the NAS write these files each hour, for the node exporter.
-          # If one stops, the alerts on its values stay silent. The second part
-          # fires when the file is missing, for example after a reboot.
+        - alert: NasCheckSilent
+          # Timers on the NAS push these values each hour. Between two pushes there
+          # is no fresh sample, so the rules for these values read the last one of 3
+          # hours. If a timer stops, those rules stay silent, and this one fires.
           expr: |-
-            time() - max by (file) (node_textfile_mtime_seconds{"host.name"="cm3588"}) > 3 * 3600
-              or absent_over_time(node_reboot_required{"host.name"="cm3588"}[3h])
-              or absent_over_time(node_emmc_life_time{"host.name"="cm3588"}[3h])
+            label_replace(absent_over_time(node_reboot_required{"host.name"="cm3588"}[3h]), "timer", "kernel-metrics", "", "")
+              or label_replace(absent_over_time(node_emmc_life_time{"host.name"="cm3588"}[3h]), "timer", "disk-metrics", "", "")
           for: 10m
           annotations:
-            summary: A check on the NAS does not run
+            summary: The NAS sends no values from {{ $labels.timer }}
             description: |
-              A file in /run/node-exporter on the NAS is missing or older than 3 hours. See "systemctl list-timers" on the NAS.
+              The timer {{ $labels.timer }} on the NAS has sent nothing for 3 hours. Run "systemctl status {{ $labels.timer }}.service {{ $labels.timer }}.timer" on the NAS. If NasNoData fires too, the NAS sends nothing at all.
           labels:
             severity: warning
         - alert: NasNvmeFailing
           # The disk reports a failure, or does not answer
           expr: |-
-            min by (device) (node_nvme_smart_passed{"host.name"="cm3588"}) == 0
-              or max by (device) (node_nvme_critical_warning{"host.name"="cm3588"}) > 0
+            min by (device) (last_over_time(node_nvme_smart_passed{"host.name"="cm3588"}[3h])) == 0
+              or max by (device) (last_over_time(node_nvme_critical_warning{"host.name"="cm3588"}[3h])) > 0
           for: 5m
           annotations:
             summary: Disk {{ $labels.device }} of the NAS reports a failure
@@ -123,9 +122,9 @@ spec:
         - alert: NasNvmeWorn
           # The disks had 3% to 4% in December 2026
           expr: |-
-            max by (device) (node_nvme_used_ratio{"host.name"="cm3588"}) >= 0.9
-              or min by (device) (node_nvme_available_spare_ratio{"host.name"="cm3588"}) < 0.5
-              or max by (device) (node_nvme_media_errors_total{"host.name"="cm3588"}) > 0
+            max by (device) (last_over_time(node_nvme_used_ratio{"host.name"="cm3588"}[3h])) >= 0.9
+              or min by (device) (last_over_time(node_nvme_available_spare_ratio{"host.name"="cm3588"}[3h])) < 0.5
+              or max by (device) (last_over_time(node_nvme_media_errors_total{"host.name"="cm3588"}[3h])) > 0
           for: 5m
           annotations:
             summary: Disk {{ $labels.device }} of the NAS is worn
@@ -138,7 +137,7 @@ spec:
           # each check of the RAID.
           expr: |-
             sum by (device) (node_btrfs_device_errors_total{"host.name"="cm3588"}) > 0
-              or max by (device) (node_md_mismatch_count{"host.name"="cm3588"}) > 0
+              or max by (device) (last_over_time(node_md_mismatch_count{"host.name"="cm3588"}[3h])) > 0
           annotations:
             summary: The data disks of the NAS have errors
             description: |
@@ -147,8 +146,8 @@ spec:
             severity: critical
         - alert: NasScrubErrors
           expr: |-
-            max(node_btrfs_scrub_uncorrectable_errors{"host.name"="cm3588"}) > 0
-              or max(node_btrfs_scrub_corrected_errors{"host.name"="cm3588"}) > 0
+            max(last_over_time(node_btrfs_scrub_uncorrectable_errors{"host.name"="cm3588"}[3h])) > 0
+              or max(last_over_time(node_btrfs_scrub_corrected_errors{"host.name"="cm3588"}[3h])) > 0
           annotations:
             summary: The monthly scrub of the NAS found damaged data
             description: |
@@ -158,7 +157,7 @@ spec:
         - alert: NasScrubOld
           # The scrub runs each month. There is no value before the first run.
           expr: |-
-            time() - max(node_btrfs_scrub_last_run_timestamp_seconds{"host.name"="cm3588"}) > 45 * 86400
+            time() - max(last_over_time(node_btrfs_scrub_last_run_timestamp_seconds{"host.name"="cm3588"}[3h])) > 45 * 86400
           for: 1h
           annotations:
             summary: The NAS did not check its data for 45 days
@@ -171,8 +170,8 @@ spec:
           # December 2026, so only step 11 (more than 100%) fires. The second part is
           # the reserve: 2 means that 80% of it is used.
           expr: |-
-            max by (device) (node_emmc_life_time{"host.name"="cm3588"}) >= 11
-              or max by (device) (node_emmc_pre_eol{"host.name"="cm3588"}) == 2
+            max by (device) (last_over_time(node_emmc_life_time{"host.name"="cm3588"}[3h])) >= 11
+              or max by (device) (last_over_time(node_emmc_pre_eol{"host.name"="cm3588"}[3h])) == 2
           annotations:
             summary: The system disk of the NAS is worn out
             description: |
@@ -181,8 +180,8 @@ spec:
             severity: warning
         - alert: NasSystemDiskFailing
           expr: |-
-            max by (device) (node_emmc_pre_eol{"host.name"="cm3588"}) >= 3
-              or max by (device) (node_ext4_errors{"host.name"="cm3588"}) > 0
+            max by (device) (last_over_time(node_emmc_pre_eol{"host.name"="cm3588"}[3h])) >= 3
+              or max by (device) (last_over_time(node_ext4_errors{"host.name"="cm3588"}[3h])) > 0
           annotations:
             summary: The system disk of the NAS fails
             description: |

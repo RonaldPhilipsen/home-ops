@@ -1,11 +1,9 @@
 [Unit]
-Description=Write the state of the kernel for the node exporter
+Description=Send the state of the kernel to the OpenTelemetry agent
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/kernel-metrics
-RuntimeDirectory=node-exporter
-RuntimeDirectoryPreserve=yes
 # Root without any right to change the system
 CapabilityBoundingSet=
 NoNewPrivileges=true
@@ -13,4 +11,7 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
-PrivateNetwork=true
+# Only the agent on the loopback address
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET

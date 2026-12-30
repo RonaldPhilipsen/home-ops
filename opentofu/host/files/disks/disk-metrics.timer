@@ -1,5 +1,5 @@
 [Unit]
-Description=Write the health of the disks for the node exporter each hour
+Description=Send the health of the disks to the OpenTelemetry agent each hour
 
 [Timer]
 OnBootSec=2min

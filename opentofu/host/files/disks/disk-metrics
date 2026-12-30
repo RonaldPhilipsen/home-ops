@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Write the health of the disks for the node exporter, which has no rights to ask
-# the disks itself. The file is in memory, so this does not wear out the eMMC. The
-# node exporter has the state of the RAID and the btrfs error counters already.
+# Send the health of the disks to the OpenTelemetry agent. The node exporter has no
+# rights to ask the disks itself. It has the state of the RAID and the btrfs error
+# counters already.
 set -euo pipefail
 
-target=/run/node-exporter/disks.prom
-# btrfs-scrub writes this file after each run
+# btrfs-scrub writes this file after each run, so once a month
 scrub=/var/lib/disk-metrics/scrub.prom
 
 nvme_values=''
@@ -37,9 +36,9 @@ read -r life_a life_b <"${emmc}/life_time"
 # 1 is normal, 2 is 80% of the reserve blocks used, 3 is urgent
 pre_eol=$(<"${emmc}/pre_eol_info")
 
-{
-    # Sort, because each metric needs all its lines together
-    sort <<<"${nvme_values}" | sed '/^$/d'
+# First collect all values, so that an error sends nothing
+metrics=$(
+    printf '%s' "${nvme_values}"
     printf 'node_emmc_life_time{device="%s",estimate="a"} %d\n' "${root%p*}" "${life_a}"
     printf 'node_emmc_life_time{device="%s",estimate="b"} %d\n' "${root%p*}" "${life_b}"
     printf 'node_emmc_pre_eol{device="%s"} %d\n' "${root%p*}" "${pre_eol}"
@@ -49,6 +48,5 @@ pre_eol=$(<"${emmc}/pre_eol_info")
         printf 'node_md_mismatch_count{device="%s"} %d\n' "${device%%/*}" "$(<"${array}")"
     done
     if [[ -f ${scrub} ]]; then cat "${scrub}"; fi
-} >"${target}.new"
-chmod 0644 "${target}.new"
-mv "${target}.new" "${target}"
+)
+push-metrics <<<"${metrics}"

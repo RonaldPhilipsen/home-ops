@@ -1,5 +1,5 @@
 [Unit]
-Description=Write the state of the kernel for the node exporter each hour
+Description=Send the state of the kernel to the OpenTelemetry agent each hour
 
 [Timer]
 OnBootSec=2min

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Take the kernel, and only the kernel, from forky (Debian testing). Install it
-# without a reboot, tell the node exporter when a reboot is needed, and install
+# without a reboot, tell the cluster when a reboot is needed, and install
 # nas-reboot, which checks the next start first. This script does not install a
 # kernel. OpenTofu runs this as root. Safe to run again.
 set -Eeuo pipefail
@@ -59,8 +59,7 @@ install -m 0644 kernel-metrics.service kernel-metrics.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --quiet kernel-metrics.timer
 systemctl restart kernel-metrics.timer
-systemctl start kernel-metrics.service
-metrics=$(curl -fsS http://127.0.0.1:9100/metrics)
-[[ ${metrics} == *$'\nnode_reboot_required '* ]]
+# On a new installation of the NAS, "services" installs the agent later
+if systemctl is-active --quiet otelcol.service; then systemctl start kernel-metrics.service; fi
 
 echo "the kernel comes from forky, without automatic reboots"

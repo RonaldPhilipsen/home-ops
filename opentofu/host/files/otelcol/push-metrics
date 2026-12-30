@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Send metrics to the OpenTelemetry agent of the NAS, which sends them to the
+# cluster. Read lines from stdin in the format of Prometheus:
+#   name{label="value"} 1
+# The metrics have the service name "nas-checks". Nothing is written to a disk.
+set -euo pipefail
+
+body=$(jq -cRn --arg time "$(date +%s%N)" '
+    [inputs | select(test("^(#|$)") | not)
+        | (capture("^(?<name>[a-z][a-z0-9_]*)(\\{(?<labels>[^}]*)\\})? (?<value>[0-9.e+-]+)$")
+            // error("cannot read the line: \(.)"))
+        | {name, gauge: {dataPoints: [{
+            timeUnixNano: $time,
+            asDouble: (.value | tonumber),
+            attributes: [(.labels // "") | scan("([a-z_]+)=\"([^\"]*)\"") | {key: .[0], value: {stringValue: .[1]}}]
+        }]}}]
+    | if length == 0 then error("no metrics") else . end
+    | {resourceMetrics: [{
+        resource: {attributes: [{key: "service.name", value: {stringValue: "nas-checks"}}]},
+        scopeMetrics: [{metrics: .}]
+    }]}')
+
+# The agent can still start, for example after a reboot
+answer=$(curl -fsS --max-time 10 --retry 6 --retry-delay 5 --retry-all-errors \
+    -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:4318/v1/metrics <<<"${body}")
+# The agent answers with 200 also when it refuses a part
+[[ $(jq -r '.partialSuccess.rejectedDataPoints // 0' <<<"${answer}") == 0 ]] \
+    || { echo "the agent refused metrics: ${answer}" >&2; exit 1; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Give the health of the disks to the node exporter, and compare all data with its
+# Send the health of the disks to the cluster, and compare all data with its
 # checksums each month. OpenTofu runs this as root. Safe to run again.
 set -Eeuo pipefail
 
@@ -48,11 +48,7 @@ install -m 0644 disk-metrics.service disk-metrics.timer btrfs-scrub.service btrf
 systemctl daemon-reload
 systemctl enable --quiet "${timers[@]}"
 systemctl restart "${timers[@]}"
-systemctl start disk-metrics.service
+# On a new installation of the NAS, "services" installs the agent later
+if systemctl is-active --quiet otelcol.service; then systemctl start disk-metrics.service; fi
 
-metrics=$(curl -fsS http://127.0.0.1:9100/metrics)
-[[ ${metrics} == *$'\nnode_emmc_life_time{'* && ${metrics} == *$'\nnode_btrfs_device_errors_total{'* ]]
-# Each disk gave all its values
-[[ $(grep -c '^node_nvme_media_errors_total{' <<<"${metrics}") -eq $(find /sys/class/nvme -mindepth 1 | wc -l) ]]
-
-echo "the node exporter shows the health of the disks"
+echo "the timers for the health of the disks are ready"

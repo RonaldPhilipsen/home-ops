@@ -197,7 +197,8 @@ receivers:
               regex: otelcol_exporter_.*failed.*|otelcol_receiver_(refused|failed)_.*|otelcol_exporter_queue_(size|capacity)
               action: keep
 
-  # Traces of nginx and Garage. Only on the loopback address.
+  # Traces of nginx and Garage, and the metrics that the timers of the NAS send
+  # with push-metrics. Only on the loopback address.
   otlp:
     protocols:
       grpc:
@@ -325,6 +326,7 @@ service:
     metrics:
       receivers:
         - host_metrics
+        - otlp
         - prometheus
       processors:
         - memory_limiter
