@@ -113,3 +113,6 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+            # Email (SMTP submission)
+            - port: "587"
+              protocol: TCP

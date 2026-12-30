@@ -166,6 +166,35 @@ spec:
                   secretKeyRef:
                     name: silo-secret
                     key: SECRET_KEY
+              # Email. These fields are locked in the web page.
+              SILO_SMTP_ENABLED: "true"
+              SILO_SMTP_HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-secret
+                    key: SMTP_HOST
+              SILO_SMTP_PORT:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-secret
+                    key: SMTP_PORT
+              SILO_SMTP_SECURITY: starttls
+              SILO_SMTP_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-secret
+                    key: SMTP_USERNAME
+              SILO_SMTP_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-secret
+                    key: SMTP_PASSWORD
+              SILO_SMTP_FROM_ADDRESS:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-secret
+                    key: SMTP_USERNAME
+              SILO_SMTP_FROM_NAME: Silo
               # The public CAs and the internal CA of Valkey
               SSL_CERT_FILE: /etc/internal-ca/ca-certificates.crt
               SILO_PUBLIC_URL: https://silo.rphilipsen.nl
