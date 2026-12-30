@@ -13,12 +13,30 @@ spec:
   dependsOn:
     - name: internal-ca
       namespace: cert-manager
+  # Many Kustomizations depend on this one. A store is ready when External Secrets
+  # can log in to 1Password Connect and read the vaults. The checks have no
+  # "failed" expression, so that a short interruption is waited out until the
+  # timeout and does not fail at once.
+  healthChecks:
+    - apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      name: onepassword-connect
+    - apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      name: onepassword-connect-admin
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      current: status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')
   path: ./kubernetes/apps/external-secrets/onepassword-connect/app
   prune: true
   sourceRef:
     kind: OCIRepository
     name: flux-system
     namespace: flux-system
+  # Check only the stores above. wait: true would also wait for the HelmRelease,
+  # and then each update of Connect would block the Kustomizations that depend on
+  # this one, although the other replica still answers.
   wait: false
   interval: 30m
   retryInterval: 1m
