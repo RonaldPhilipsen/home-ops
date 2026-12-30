@@ -99,8 +99,9 @@ spec:
         - ports:
             - port: "3900"
               protocol: TCP
-    # Metadata, artwork and the plugins of Silo. The except list keeps out the
-    # LAN, the NAS, the router, the gateway addresses and cloud metadata.
+    # The internet, on every port: metadata, artwork, subtitles, plugins and
+    # email. The except list keeps out the LAN, the NAS, the router, the gateway
+    # addresses and cloud metadata.
     - toCIDRSet:
         - cidr: 0.0.0.0/0
           except:
@@ -109,10 +110,3 @@ spec:
             - 192.168.0.0/16
             - 100.64.0.0/10
             - 169.254.0.0/16
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-            # Email (SMTP submission)
-            - port: "587"
-              protocol: TCP
