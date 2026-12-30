@@ -9,6 +9,11 @@ config:
   # signing its own. kubelet-serving-cert-approver approves the CSRs.
   # Same as the deprecated --rotate-server-certificates flag.
   serverTLSBootstrap: true
+  # The most processes and threads that one pod can have, so a fork bomb (for
+  # example in a CI job) cannot use all process IDs of the node. The highest
+  # value seen was 763, in a CI job pod. The kubelet sets the limit only on
+  # pods that it creates after it has this value.
+  podPidsLimit: 4096
 extraArgs:
   max-pods: "200"
 
