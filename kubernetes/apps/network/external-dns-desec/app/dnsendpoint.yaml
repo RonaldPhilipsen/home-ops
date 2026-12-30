@@ -29,7 +29,7 @@ spec:
       recordTTL: 3600
       targets:
         - "protonmail-verification=3b6ea0b5a4dbd525594530e5d44dff2084496004"
-        - "v=spf1 include:_spf.protonmail.ch mx ip6:2a02:58:cd:1300::/64 ~all"
+        - "v=spf1 include:_spf.protonmail.ch -all"
     - dnsName: "_dmarc.lisro.nl"
       recordType: TXT
       recordTTL: 3600
@@ -75,7 +75,7 @@ spec:
       recordTTL: 3600
       targets:
         - "protonmail-verification=d7abbdc4f138cf2275556102351fd31dcc971cbd"
-        - "v=spf1 include:_spf.protonmail.ch ~all"
+        - "v=spf1 include:_spf.protonmail.ch -all"
     - dnsName: "_dmarc.philipsen.dev"
       recordType: TXT
       recordTTL: 3600
