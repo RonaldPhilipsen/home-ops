@@ -125,48 +125,52 @@ function apply_manifests_signing_key() {
     fi
 }
 
-# CRDs to be applied before the helmfile charts are installed
+# CRDs to be applied before the helmfile charts are installed. The script reads the
+# chart and its digest from the HelmRelease that Flux uses, so the versions are always
+# the same and only one place needs an update.
+#
+# - Gateway API: Cilium looks for these definitions when it starts.
+# - Prometheus Operator: the charts in the helmfile contain ServiceMonitors.
+# - VictoriaMetrics Operator: the Kustomization victoria-metrics contains the chart with
+#   these definitions, and also resources that need them. Flux applies nothing of a
+#   Kustomization with an unknown kind, so it can never install that chart by itself.
+#   Most apps wait for it: through snapshot-controller, kopiur and SPIRE.
 function apply_crds() {
     log debug "Applying CRDs"
 
-    # Each entry is "<sha256> <url>". When Renovate bumps a version, the
-    # checksum no longer matches and the script fails until it is updated:
-    # sha256sum of the new download.
-    local -r crds=(
-        # renovate: datasource=github-releases depName=kubernetes-sigs/external-dns
-        "0dbd14aff7edbd9bffc0bb04068f53c6942c94e55567674844fea22fd5f9af9b https://raw.githubusercontent.com/kubernetes-sigs/external-dns/refs/tags/v0.19.0/config/crd/standard/dnsendpoints.externaldns.k8s.io.yaml"
-        # renovate: datasource=github-releases depName=kubernetes-sigs/gateway-api
-        "0414b160767377e85fd362855501200c6b83b84758bcd532652e3fe1cc677e49 https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.0/experimental-install.yaml"
-        # renovate: datasource=github-releases depName=prometheus-operator/prometheus-operator
-        "959d2f54b9bc8fe8268e0deec72d6ce7c4f4859a9c7297401c0bd5cc36448482 https://github.com/prometheus-operator/prometheus-operator/releases/download/v0.91.0/stripped-down-crds.yaml"
+    local -r apps_dir="${ROOT_DIR}/kubernetes/apps"
+    local -r releases=(
+        kube-system/gateway-api-crds/app/helmrelease.yaml
+        observability/prometheus-operator-crds/app/helmrelease.yaml
+        observability/victoria/metrics/helmrelease.yaml
     )
 
-    local tmp_dir
-    tmp_dir="$(mktemp -d)"
-    trap 'rm -rf "${tmp_dir}"' EXIT
+    local crds
+    crds="$(mktemp)"
+    # shellcheck disable=SC2064 # The variable is gone when the trap runs
+    trap "rm -f '${crds}'" EXIT
 
-    local entry crd expected actual file
-    for entry in "${crds[@]}"; do
-        expected="${entry%% *}"
-        crd="${entry#* }"
-        file="${tmp_dir}/crd.yaml"
-
-        if ! curl --fail --silent --show-error --location --output "${file}" "${crd}"; then
-            log error "Failed to download CRDs" "crd=${crd}"
-        fi
-        actual="$(sha256sum "${file}" | cut --delimiter=' ' --fields=1)"
-        if [[ "${actual}" != "${expected}" ]]; then
-            log error "Checksum mismatch for CRDs" "crd=${crd}" "expected=${expected}" "actual=${actual}"
+    local release chart
+    for release in "${releases[@]}"; do
+        # yq fails if the HelmRelease has no address or no digest
+        if ! chart="$(yq --exit-status '.spec.chart.spec | select(.url and .ref.digest) | .url + "@" + .ref.digest' "${apps_dir}/${release}")"; then
+            log error "Failed to read the chart" "file=${release}"
         fi
 
-        if kubectl diff --filename "${file}" &>/dev/null; then
-            log info "CRDs are up-to-date" "crd=${crd}"
+        if ! helm template crds "${chart}" --include-crds \
+            | yq --exit-status 'select(.kind == "CustomResourceDefinition")' >"${crds}";
+        then
+            log error "Failed to get CRDs from the chart" "chart=${chart}"
+        fi
+
+        if kubectl diff --filename "${crds}" &>/dev/null; then
+            log info "CRDs are up-to-date" "chart=${chart}"
             continue
         fi
-        if kubectl apply --server-side --filename "${file}" &>/dev/null; then
-            log info "CRDs applied" "crd=${crd}"
+        if kubectl apply --server-side --filename "${crds}" &>/dev/null; then
+            log info "CRDs applied" "chart=${chart}"
         else
-            log error "Failed to apply CRDs" "crd=${crd}"
+            log error "Failed to apply CRDs" "chart=${chart}"
         fi
     done
 }
@@ -190,7 +194,7 @@ function sync_helm_releases() {
 
 function main() {
     check_env KUBECONFIG TALOSCONFIG
-    check_cli helmfile kubectl kustomize op talstomize yq
+    check_cli helm helmfile kubectl op yq
 
     # Apply resources and Helm releases
     wait_for_nodes
