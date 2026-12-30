@@ -6,6 +6,7 @@ kind: Terraform
 metadata:
   name: ovh
 spec:
+  serviceAccountName: tf-runner-ovh
   approvePlan: auto
   storeReadablePlan: human
   interval: 1h

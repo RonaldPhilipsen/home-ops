@@ -1,0 +1,54 @@
+---
+# The runner of ovh can change only its own state, plan and lock. It can still
+# read every secret in this namespace, because OpenTofu and the runner find the
+# state and the plan with a list of the secrets.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tf-runner-ovh
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tf-runner-ovh
+rules:
+  # Kubernetes cannot limit list and create to names. The name of the TLS secret of
+  # the runner changes, so get has no names either.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["tfstate-default-ovh"]
+    verbs: ["update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["tfplan-default-ovh"]
+    verbs: ["delete"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["list", "create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["tfplan-default-ovh"]
+    verbs: ["get", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["lock-tfstate-default-ovh"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tf-runner-ovh
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tf-runner-ovh
+subjects:
+  - kind: ServiceAccount
+    name: tf-runner-ovh
+    namespace: tofu-system
