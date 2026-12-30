@@ -1,0 +1,42 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app miru
+  namespace: &namespace media
+spec:
+  targetNamespace: *namespace
+  dependsOn:
+    - name: onepassword-connect
+      namespace: external-secrets
+
+  components:
+    - ../../../../components/kopiur/hot
+    - ../../../../components/kopiur/linstor
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./kubernetes/apps/media/miru/app
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  wait: true
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  patches:
+    # Remove after the first good backup: an empty volume is right only once.
+    - target:
+        kind: Restore
+      patch: |-
+        - op: replace
+          path: /spec/policy/onMissingSnapshot
+          value: Continue
+  postBuild:
+    substitute:
+      APP: *app
+      KOPIUR_CAPACITY: 5Gi
+      NAMESPACE: media

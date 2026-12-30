@@ -1,0 +1,34 @@
+---
+# Two random keys, generated in-cluster once (refreshInterval "0"): one for the
+# login sessions and one for credentials that somebody saves in the web page.
+# Both servers get their keys from 1Password, so nothing is lost with these.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: miru-keys
+spec:
+  refreshInterval: "0"
+  target:
+    name: miru-keys
+    template:
+      engineVersion: v2
+      data:
+        AUTH_SESSION_SECRET: "{{ .session_password }}"
+        MIRU_ENCRYPTION_KEY: "{{ .encryption_password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef: &generator
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: miru
+      rewrite:
+        - regexp:
+            source: "(.*)"
+            target: "session_$1"
+    - sourceRef:
+        generatorRef: *generator
+      rewrite:
+        - regexp:
+            source: "(.*)"
+            target: "encryption_$1"

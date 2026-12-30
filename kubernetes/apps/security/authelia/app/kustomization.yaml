@@ -15,6 +15,7 @@ resources:
   - ./discus.yaml
   - ./discus-tls.yaml
   - ./discus-token.yaml
+  - ./miru-secretstore.yaml
   - ./pgadmin-secretstore.yaml
   - ./radarr-secretstore.yaml
   - ./recyclarr-secretstore.yaml

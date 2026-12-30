@@ -115,6 +115,16 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
+    # Miru's OIDC calls (discovery, keys, token, userinfo) to Authelia via the
+    # external gateway; Cilium checks them with Miru's own identity
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app.kubernetes.io/name: miru
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
     # Silo's OIDC calls (discovery, keys, token, userinfo) to Authelia via the
     # external gateway; Cilium checks them with Silo's own identity
     - fromEndpoints:

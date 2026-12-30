@@ -29,6 +29,15 @@ spec:
               protocol: TCP
             - port: "8096"
               protocol: TCP
+    # Miru, through the gateway
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            k8s:app.kubernetes.io/name: miru
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # The metrics have no login
     - fromEndpoints:
         - matchLabels:

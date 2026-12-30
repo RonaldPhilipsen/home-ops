@@ -22,6 +22,7 @@ spec:
       data:
         CONTINUWUITY_OAUTH_CLIENT_SECRET_HASH: "{{ .CONTINUWUITY_OAUTH_CLIENT_SECRET | bcrypt }}"
         FORGEJO_OAUTH_CLIENT_SECRET_HASH: "{{ .FORGEJO_OAUTH_CLIENT_SECRET | bcrypt }}"
+        MIRU_OAUTH_CLIENT_SECRET_HASH: "{{ .MIRU_OAUTH_CLIENT_SECRET | bcrypt }}"
         PGADMIN_OAUTH_CLIENT_SECRET_HASH: "{{ .PGADMIN_OAUTH_CLIENT_SECRET | bcrypt }}"
         RADARR_OAUTH_CLIENT_SECRET_HASH: "{{ .RADARR_OAUTH_CLIENT_SECRET | bcrypt }}"
         RECYCLARR_OAUTH_CLIENT_SECRET_HASH: "{{ .RECYCLARR_OAUTH_CLIENT_SECRET | bcrypt }}"
@@ -87,6 +88,13 @@ spec:
         storeRef:
           kind: SecretStore
           name: tdarr-media
+    # MIRU_OAUTH_CLIENT_SECRET, generated next to Miru in media
+    - extract:
+        key: miru-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: miru-media
     # SILO_OAUTH_CLIENT_SECRET, generated next to Silo in silo
     - extract:
         key: silo-oidc
