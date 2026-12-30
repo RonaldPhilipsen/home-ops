@@ -11,3 +11,4 @@ resources:
   - ./netpol.yaml
   - ./valkey/ks.yaml
   - ./silo/ks.yaml
+  - ./nodes/ks.yaml

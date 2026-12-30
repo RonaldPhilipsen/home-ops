@@ -150,6 +150,18 @@ spec:
               # The API for Jellyfin apps
               JF_PORT: &jfport 8096
               SILO_CONFIG_FILE: /etc/silo/silo.yaml
+              # The transcode nodes, with one key for each node
+              SILO_TRANSCODE_NODES_FILE: /etc/silo/nodes.yaml
+              BETA_NODE_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-node-keys
+                    key: BETA_NODE_KEY
+              CHARLIE_NODE_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: silo-node-keys
+                    key: CHARLIE_NODE_KEY
               # Postgres through the local db-bridge sidecar, which presents the
               # pod's SPIFFE SVID (CN=silo) to CNPG (pg_hba "cert"). The bridge
               # encrypts the connection. Nothing checks the password.
@@ -205,6 +217,7 @@ spec:
               SILO_LAN_DISCOVERY: "false"
               SILO_METRICS_LISTEN: 0.0.0.0:9090
               SILO_PLUGIN_CACHE_DIR: /config/silo/plugins
+              # For the work that no transcode node takes
               SILO_HW_ACCEL: vaapi
               SILO_HW_DEVICE: /dev/dri/renderD128
               # These need the capability NET_ADMIN

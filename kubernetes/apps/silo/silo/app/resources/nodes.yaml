@@ -1,0 +1,10 @@
+# The transcode nodes (kubernetes/apps/silo/nodes). Silo creates them at each
+# start (SILO_TRANSCODE_NODES_FILE). The id of a node is in its key.
+apiVersion: 1
+nodes:
+  beta:
+    url: http://silo-nodes-beta.silo.svc.cluster.local:8080
+    key: { fromEnv: BETA_NODE_KEY }
+  charlie:
+    url: http://silo-nodes-charlie.silo.svc.cluster.local:8080
+    key: { fromEnv: CHARLIE_NODE_KEY }

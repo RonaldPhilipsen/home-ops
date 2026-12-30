@@ -17,6 +17,14 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # The transcode nodes: configuration, reports and the check of each job
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: silo-nodes
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # The gateway of the LAN
     - fromEndpoints:
         - matchLabels:
@@ -48,6 +56,13 @@ spec:
             - port: "9090"
               protocol: TCP
   egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: silo-nodes
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: silo-valkey

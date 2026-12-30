@@ -14,5 +14,6 @@ configMapGenerator:
   - name: silo-config
     files:
       - ./resources/silo.yaml
+      - ./resources/nodes.yaml
 generatorOptions:
   disableNameSuffixHash: true
