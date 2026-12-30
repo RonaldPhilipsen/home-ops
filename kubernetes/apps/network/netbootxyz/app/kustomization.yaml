@@ -7,7 +7,7 @@ resources:
 configMapGenerator:
   - name: netbootxyz-menus
     files:
-      - local-vars.ipxe=./resources/local-vars.ipxe
-      - custom.ipxe=./resources/custom.ipxe
+      - local-vars.ipxe=./menus/local-vars.ipxe
+      - custom.ipxe=./menus/custom.ipxe
 generatorOptions:
   disableNameSuffixHash: true

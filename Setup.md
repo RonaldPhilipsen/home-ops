@@ -197,7 +197,7 @@ tuppr, an operator in the cluster, updates the nodes. Renovate opens a pull requ
 
 2. Merge the pull request at a quiet time. An update of Talos drains and restarts each node. The Kubernetes API is down while `k8s-neo-alpha` restarts.
 3. Follow the progress with `kubectl get talosupgrades,kubernetesupgrades`.
-4. After an update of Talos, change `nbx_talos_version` in `kubernetes/apps/network/netbootxyz/app/resources/custom.ipxe` to the same version. Renovate ignores that file.
+4. After an update of Talos, make sure that `nbx_talos_version` in `kubernetes/apps/network/netbootxyz/app/menus/custom.ipxe` has the same version. The pull request of Renovate changes it too.
 
 ### Add a machine with network boot
 
@@ -216,7 +216,7 @@ Do this for each new machine:
 2. Select network boot (PXE) from the one-time boot menu.
 3. Wait 10 seconds for `Talos Intel`, or select `Talos AMD`, `Talos generic`, or the netboot.xyz menu. Talos starts in maintenance mode.
 4. Add the node to `talos/talstomize.yaml`. If the node needs its own patches, see [talos/patches](talos/patches/README.md).
-5. Add the address of every network card of the node to `kubernetes/apps/network/netbootxyz/app/resources/local-vars.ipxe`, and merge the change. A listed node starts from its disk and not from the network.
+5. Add the address of every network card of the node to `kubernetes/apps/network/netbootxyz/app/menus/local-vars.ipxe`, and merge the change. A listed node starts from its disk and not from the network.
 6. Look for old partitions, see step 6 of "Start the nodes in maintenance mode".
 7. Follow "Build the Talos configuration", and then do steps 1 and 2 of "Install Talos" for the new node only.
 

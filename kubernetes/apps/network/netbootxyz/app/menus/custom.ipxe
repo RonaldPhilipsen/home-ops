@@ -4,9 +4,10 @@
 # From the stock menu ("Custom URL Menu") there is no timeout.
 
 # The stock talos.ipxe menu uses talos_version, so this name differs.
-# This version must match talosVersion in talos/talstomize.yaml.
-# Renovate ignores this directory, so change both by hand.
-set nbx_talos_version v1.14.1
+# This version must match talosVersion in talos/talstomize.yaml. Renovate
+# updates both in one pull request.
+# renovate: datasource=github-releases depName=siderolabs/talos
+set nbx_talos_version v1.15.0
 set talos_pxe https://pxe.factory.talos.dev/pxe
 
 set space:hex 20:20

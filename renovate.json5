@@ -332,18 +332,18 @@
     {
       // An upgrade must pass through the latest patch of each minor.
       // talosctl in .mise.toml reads the Git tag, which exists some hours before
-      // the GitHub release. talstomize.yaml and the TalosUpgrade plans of tuppr
-      // read the release. Wait until all five parts have the update: talosctl,
-      // talstomize.yaml and the three plans.
+      // the GitHub release. talstomize.yaml, the TalosUpgrade plans of tuppr and
+      // the netboot.xyz menu read the release. Wait until all six parts have the
+      // update: talosctl, talstomize.yaml, the three plans and the menu.
       // Change the number below when you add or remove a node plan. If the number
       // is too high, Renovate never opens the pull request.
-      description: ['Group talosctl, talstomize and the TalosUpgrade plans of tuppr'],
+      description: ['Group talosctl, talstomize, the TalosUpgrade plans of tuppr and the netboot.xyz menu'],
       matchPackageNames: [
         'siderolabs/talos',
       ],
       groupName: 'Talos',
       separateMinorPatch: true,
-      minimumGroupSize: 5,
+      minimumGroupSize: 6,
     },
     {
       description: ['Group the gitleaks CLI with the pre-commit hook'],
@@ -397,6 +397,17 @@
     },
   ],
   customManagers: [
+    {
+      // The annotation manager of the preset does not read "set <name> <value>"
+      description: ['Annotated versions in the iPXE menus of netboot.xyz'],
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^kubernetes/apps/network/netbootxyz/app/menus/.+\\.ipxe$/',
+      ],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nset \\w+ (?<currentValue>\\S+)',
+      ],
+    },
     {
       // This datasource finds the new checksum through the asset with the old one
       description: ['GitHub release assets with a SHA-256 in HelmReleases'],

@@ -3,8 +3,8 @@ kind: Talstomize
 
 clusterName: kubernetes
 controlPlaneEndpoint: https://172.16.20.20:6443
-# Keep nbx_talos_version in kubernetes/apps/network/netbootxyz/app/resources/custom.ipxe
-# the same as this version.
+# Keep nbx_talos_version in kubernetes/apps/network/netbootxyz/app/menus/custom.ipxe
+# the same as this version. Renovate updates both together.
 # renovate: datasource=github-releases depName=siderolabs/talos
 talosVersion: v1.15.0
 # The images of kube-apiserver, kube-controller-manager, kube-scheduler and kubelet
