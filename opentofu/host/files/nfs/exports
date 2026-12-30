@@ -7,17 +7,22 @@
 # 172.16.20.6 (alpha), and the management VLAN 172.16.99.0/24.
 # Home Assistant (172.16.10.24) gets its backup folder and read-only Media.
 #
+# Only the workstation 172.16.99.10 (odin) can write as root. From all other
+# clients, root becomes the user nobody (root_squash), so root on a node cannot
+# change the folders above a share. All pods use the user 2000, so they do not
+# notice it. An export for one address wins over the export for its network.
+#
 # With mountpoint, a share that is not mounted is not exported. Without it, the
 # clients get the empty folder below the mount. That folder is on the system disk,
 # and root on a client could then ask for any file there.
 #
 # NFSv4 pseudo-root. Clients mount paths relative to it, for example /Media.
 /exports 172.16.20.4(ro,root_squash,no_subtree_check,fsid=0) 172.16.20.5(ro,root_squash,no_subtree_check,fsid=0) 172.16.20.6(ro,root_squash,no_subtree_check,fsid=0) 172.16.99.0/24(ro,root_squash,no_subtree_check,fsid=0) 172.16.10.24(ro,all_squash,subtree_check,fsid=0)
-/exports/Media 172.16.20.4(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.10.24(ro,all_squash,subtree_check,mountpoint)
-/exports/Photos 172.16.20.4(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,no_root_squash,no_subtree_check,mountpoint)
-/exports/config 172.16.20.4(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,no_root_squash,no_subtree_check,mountpoint)
-/exports/data 172.16.20.4(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,no_root_squash,no_subtree_check,mountpoint)
-/exports/Volsync 172.16.20.4(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,no_root_squash,no_subtree_check,mountpoint)
+/exports/Media 172.16.20.4(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,root_squash,no_subtree_check,mountpoint) 172.16.99.10(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,root_squash,no_subtree_check,mountpoint) 172.16.10.24(ro,all_squash,subtree_check,mountpoint)
+/exports/Photos 172.16.20.4(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,root_squash,no_subtree_check,mountpoint) 172.16.99.10(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,root_squash,no_subtree_check,mountpoint)
+/exports/config 172.16.20.4(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,root_squash,no_subtree_check,mountpoint) 172.16.99.10(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,root_squash,no_subtree_check,mountpoint)
+/exports/data 172.16.20.4(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,root_squash,no_subtree_check,mountpoint) 172.16.99.10(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,root_squash,no_subtree_check,mountpoint)
+/exports/Volsync 172.16.20.4(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,root_squash,no_subtree_check,mountpoint) 172.16.99.10(rw,no_root_squash,no_subtree_check,mountpoint) 172.16.99.0/24(rw,root_squash,no_subtree_check,mountpoint)
 # Home Assistant backups: an image with its own file system, see /etc/fstab. An
 # export is no boundary inside a file system. Do not export a folder of the array
 # here. With mountpoint, the NFS server also starts if the image is not mounted.

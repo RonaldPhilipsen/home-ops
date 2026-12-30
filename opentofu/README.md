@@ -210,6 +210,8 @@ To add or remove an NFS client, change these three places together:
 - the set `nfs_clients` in `host/files/firewall/nas-firewall.nft`
 - the pattern `nfs_clients` in `host/files/firewall/install.sh`
 
+Root on a client becomes the user `nobody` (`root_squash`). Only the workstation 172.16.99.10 keeps root (`no_root_squash`). Everything in the cluster writes as the user 2000, so a pod that runs as root cannot write to a share. To make a folder that belongs to root, use the workstation or the NAS.
+
 The module `mounts` gives `/mnt/storage` and the five shares the options `nosuid` and `nodev`. Programs on the NAS then ignore setuid bits and device files there. NFS clients see no difference. The script adds the options to the six lines in `/etc/fstab` and leaves the rest of the file alone, because an error in this file can stop the boot. It then changes the mounts in place, without an unmount or a restart. If a step fails, it restores the file and the options. The previous file stays in `/var/backups/opentofu-fstab`.
 
 A service with its own view of the file system, such as Garage or Pi-hole, gets the new options at its next start.

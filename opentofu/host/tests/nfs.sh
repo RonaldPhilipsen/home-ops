@@ -16,6 +16,10 @@ ok() { echo "ok: $*"; }
 # --- The clients in the exports and in the firewall ----------------------------
 
 exported=$(grep '^/' "${files}/nfs/exports" | grep -oE '[0-9]+(\.[0-9]+){3}(/[0-9]+)?' | sort -u)
+# The firewall allows a whole /24, so it does not name one address in it
+for net in $(grep '\.0/24$' <<<"${exported}"); do
+    exported=$(grep -vE "^${net%.0/24}\.[0-9]+$" <<<"${exported}")
+done
 nft=${files}/firewall/nas-firewall.nft
 # The set names its elements through "define", and has the nodes as one range
 allowed=$(
@@ -173,6 +177,10 @@ if grep -E '^/exports/' "${files}/nfs/exports" | tr ' ' '\n' | grep '(' | grep -
     fail "an export has no option mountpoint"
 fi
 ok "all shares are exported only while they are mounted"
+
+root_clients=$(grep '^/' "${files}/nfs/exports" | tr ' ' '\n' | grep no_root_squash | sed 's/(.*//' | sort -u)
+[[ ${root_clients} == 172.16.99.10 ]] || fail "these clients can write as root: ${root_clients//$'\n'/ }"
+ok "only the workstation can write as root"
 
 # --- A share folder that is a link at the start -----------------------------------
 

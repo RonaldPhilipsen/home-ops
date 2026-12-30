@@ -1,9 +1,10 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/admissionregistration.k8s.io/validatingadmissionpolicy_v1.json
-# The NAS exports its shares rw with no_root_squash to the node addresses. The
+# The NAS exports its shares rw to the node addresses. It gives root no rights
+# (root_squash), but it trusts every other user number that a pod sends. The
 # kubelet mounts an inline nfs volume from the node, so Cilium policies do not
 # apply, and PodSecurity baseline allows it. Without this policy, anyone who
-# can create a pod mounts every share as root.
+# can create a pod mounts every share as the user that owns the files.
 #
 # storage (kopiur) may mount any path. In other namespaces, a pod may mount
 # only the kopiur repositories of its own namespace: /Volsync/kopiur/<namespace>-<app>.
