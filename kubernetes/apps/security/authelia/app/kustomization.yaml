@@ -29,5 +29,8 @@ configMapGenerator:
   - name: authelia-config-tpl
     files:
       - ./config/configuration.yaml
-generatorOptions:
-  disableNameSuffixHash: true
+# The name of the ConfigMap has a hash of the file. External Secrets does not
+# watch the ConfigMap, but a new name changes the ExternalSecret, so it builds the
+# Secret again at once. Then Reloader restarts Authelia.
+configurations:
+  - ./config/kustomizeconfig.yaml

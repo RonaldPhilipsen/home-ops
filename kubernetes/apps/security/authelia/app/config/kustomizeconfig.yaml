@@ -1,0 +1,8 @@
+---
+# Puts the generated ConfigMap name, with its hash, into the ExternalSecret
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - path: spec/target/template/templateFrom/configMap/name
+        kind: ExternalSecret
