@@ -19,12 +19,11 @@ case "${directory}" in
         eval "$(ssh-agent -s)" >/dev/null
         trap 'ssh-agent -k >/dev/null' EXIT
         admin_read 'nas-tofu/private key?ssh-format=openssh' | ssh-add -q -
-        TF_VAR_zot_oidc_client_secret=$(op read op://Kubernetes/zot/password)
         TF_VAR_desec_api_token=$(admin_read desec-nas/DESEC_API_TOKEN)
         TF_VAR_garage_rpc_secret=$(admin_read garage/GARAGE_RPC_SECRET)
         TF_VAR_garage_admin_token=$(admin_read garage/GARAGE_ADMIN_TOKEN)
         TF_VAR_garage_metrics_token=$(admin_read garage/GARAGE_METRICS_TOKEN)
-        export TF_VAR_zot_oidc_client_secret TF_VAR_desec_api_token \
+        export TF_VAR_desec_api_token \
             TF_VAR_garage_rpc_secret TF_VAR_garage_admin_token TF_VAR_garage_metrics_token
         ;;
     pihole)

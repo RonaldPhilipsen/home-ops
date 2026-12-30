@@ -46,7 +46,6 @@
     "auth": {
       "htpasswd": { "path": "/etc/zot/htpasswd" },
       "failDelay": 2,
-      "apikey": true,
       "bearer": {
         "oidc": [
           {
@@ -76,16 +75,6 @@
             }
           }
         ]
-      },
-      "openid": {
-        "providers": {
-          "oidc": {
-            "name": "Authelia",
-            "issuer": "https://auth.rphilipsen.nl",
-            "credentialsFile": "/etc/zot/oidc-credentials.json",
-            "scopes": ["openid", "profile", "email", "groups"]
-          }
-        }
       }
     },
     "accessControl": {
@@ -140,7 +129,6 @@
       },
       "adminPolicy": {
         "users": ["admin"],
-        "groups": ["lldap_admin"],
         "actions": ["read", "create", "update", "delete"]
       }
     }

@@ -64,7 +64,7 @@ Zot looks at every version in each copy run. After about 2000 versions, limit th
 
 The workflow pushes to port 8443 on the NAS and to `registry-cluster.rphilipsen.nl` in the cluster. The workflow runs on Forgejo. GitHub has a copy that you can start by hand if Forgejo is down. The job logs in with a short-lived identity token from Forgejo or GitHub, so there is no password. Zot accepts the token only from `publish-manifests.yaml` on `main`. Zot starts and operates when Forgejo or GitHub does not answer. The runners also execute code from pull requests, so nginx serves only `home-ops/manifests` on that port. The network policy of the runner blocks all other ports on the NAS and the rest of the LAN. In the cluster, it allows Zot and the webhook of Flux. Without a login, Zot shows only the manifests. At the end, the workflow calls this webhook with a second identity token, so that Flux looks for the new version at once. Flux accepts the token only from the same workflow on `main`.
 
-Zot scans container images for known vulnerabilities and shows the results on the web page. It cannot scan the Flux manifests. The vulnerability databases use about 3.5 GB.
+Zot scans container images for known vulnerabilities. nginx does not serve the results. Zot cannot scan the Flux manifests. The vulnerability databases use about 3.5 GB.
 
 The registry stores all its data in `/mnt/storage/zot` on the data disk, because frequent writes wear out the eMMC. Zot does not start without `/mnt/storage`.
 
@@ -635,15 +635,19 @@ OpenTofu does not detect manual changes to the files on the NAS. To install the 
 ./workstation.sh services apply -replace=module.zot.terraform_data.deploy
 ```
 
-## Log in to the web page
+OpenTofu does not detect a new secret either. If you change a secret, raise `secrets_revision` in `services/main.tf`.
 
-Reading needs no login. For full access, open `https://registry.rphilipsen.nl` and sign in with Authelia. Members of the `lldap_admin` group are administrators. Other users can only read.
+## Log in to the registry
 
-Command-line clients cannot use the Authelia login. Create an API key on the web page after you sign in. Then run `docker login registry.rphilipsen.nl` with your email address as the username and the key as the password.
+Reading needs no login. Zot has no login through Authelia and no API keys. nginx serves only the registry API, so the web page of Zot is not available.
 
-The `password` field of the `zot` item in the `Kubernetes` vault holds the client secret. Authelia and Zot both use it. OpenTofu does not detect a new secret. If you change a secret, raise `secrets_revision` in `services/main.tf`.
+For full access, use the local user `admin`. This login also works when the cluster is down. The password is in the 1Password item `nas-zot-admin` in the vault `Kubernetes-admin`:
 
-Authelia runs in the cluster. If the cluster is down, use the local user `admin`. Its password is in the 1Password item `nas-zot-admin` in the vault `Kubernetes-admin`. On a new NAS, create the user with that password and restart Zot. Zot can need more than 30 seconds to start:
+```sh
+docker login registry.rphilipsen.nl --username admin
+```
+
+On a new NAS, create the user with that password and restart Zot. Zot can need more than 30 seconds to start:
 
 ```sh
 sudo htpasswd -B /etc/zot/htpasswd admin

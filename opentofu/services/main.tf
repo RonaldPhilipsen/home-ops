@@ -11,13 +11,6 @@ variable "nas_host" {
   default     = "tofu@172.16.20.7"
 }
 
-variable "zot_oidc_client_secret" {
-  description = "Secret of the zot client in Authelia"
-  type        = string
-  ephemeral   = true
-  sensitive   = true
-}
-
 # tofu-controller can pass only strings from a secret
 variable "garage_rpc_secret" {
   description = "RPC secret that all Garage nodes share"
@@ -72,13 +65,11 @@ module "zot" {
   files = local.files
 
   settings = {
-    arch             = local.arch
-    secrets_revision = local.secrets_revision
+    arch = local.arch
     # renovate: datasource=github-release-attachments depName=project-zot/zot
     version = "v2.1.24"
     sha256  = "274b2999fe584d44a8bd004ad60450141d07edbe8763dd840e5daa17dc5776e4"
   }
-  secrets = { oidc_client_secret = var.zot_oidc_client_secret }
 }
 
 # Right after Zot, so that the agent runs before nginx and Garage send traces to
