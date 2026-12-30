@@ -10,19 +10,12 @@ metadata:
   name: letsencrypt-production
 spec:
   allowed:
-    commonName:
-      value: rphilipsen.nl
-      validations:
-        - rule: cr.namespace in ['cert-manager', 'kube-system']
-          message: only the wildcard certificates may set a common name
     dnsNames:
       required: true
       values: ["rphilipsen.nl", "*.rphilipsen.nl"]
       validations:
         - rule: >-
             self in {
-              'cert-manager': ['rphilipsen.nl', '*.rphilipsen.nl'],
-              'kube-system': ['rphilipsen.nl', '*.rphilipsen.nl'],
               'envoy-gateway': ['rphilipsen.nl', '*.rphilipsen.nl'],
               'database': ['mqtt.rphilipsen.nl'],
               'network': ['omada.rphilipsen.nl'],
@@ -41,7 +34,6 @@ spec:
       name: letsencrypt-production
     namespace:
       matchNames:
-        - cert-manager # rphilipsen-nl-production (wildcard)
         - envoy-gateway # rphilipsen-nl-wildcard, rphilipsen-nl-apex
         - database # vernemq-tls
         - network # omada-controller
