@@ -192,12 +192,12 @@ To go back to the older rule for only the Garage port, first stop and disable `n
 
 ## IPv6
 
-The internet provider gives no IPv6, so the block `2a03:4000:20:367::/64` comes from the VPS at netcup. A WireGuard tunnel takes it to the NAS, and the NAS is the IPv6 router of one home network. The module `ipv6` in `host` installs these parts:
+The internet provider gives no IPv6, so the block `2a03:4000:20:367::/64` comes from the VPS at netcup. A WireGuard tunnel takes it to the NAS, and the NAS is the IPv6 router of the network `Default` (VLAN 1). The module `ipv6` in `host` installs these parts:
 
 | Part | Task |
 | --- | --- |
 | `wg-quick@wg-vps.service` | The tunnel to the VPS |
-| `home6` | A VLAN interface on `eth0`, in NetworkManager. It has the address `2a03:4000:20:367::1`. |
+| `home6` | The VLAN interface for `Default` on `eth0`, in NetworkManager. The switch port of the NAS must have `Default` as a tagged network. It has the address `2a03:4000:20:367::1`. |
 | `home-ipv6-firewall.service` | Loads the table `inet home_ipv6` and then turns IPv6 forwarding on |
 | `radvd.service` | Tells the devices that the NAS is their router |
 | `home-ipv6-watch.service` | Starts radvd when the tunnel works, and stops it after three failed checks |

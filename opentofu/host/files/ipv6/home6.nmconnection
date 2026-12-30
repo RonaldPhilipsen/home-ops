@@ -9,7 +9,7 @@ interface-name=home6
 autoconnect-retries=0
 
 [vlan]
-id=50
+id=1
 parent=eth0
 
 # The NAS keeps its only IPv4 address on eth0
