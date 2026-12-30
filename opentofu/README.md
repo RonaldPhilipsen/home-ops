@@ -197,10 +197,16 @@ The internet provider gives no IPv6, so the block `2a03:4000:20:367::/64` comes 
 | Part | Task |
 | --- | --- |
 | `wg-quick@wg-vps.service` | The tunnel to the VPS |
-| `home6` | The VLAN interface for `Default` on `eth0`, in NetworkManager. The switch port of the NAS must have `Default` as a tagged network. It has the address `2a03:4000:20:367::1`. |
-| `home-ipv6-firewall.service` | Loads the table `inet home_ipv6` and then turns IPv6 forwarding on |
+| `home6` | The VLAN interface for `Default` on `eth0`, in NetworkManager. The switch port of the NAS must have `Default` as a tagged network. It has the addresses `2a03:4000:20:367::1` and `fddb:f9d5:b4a7:1::1`. |
+| `home-ipv6-firewall.service` | Loads the table `inet home_ipv6`, which also translates the addresses, and then turns IPv6 forwarding on |
 | `radvd.service` | Tells the devices that the NAS is their router |
 | `home-ipv6-watch.service` | Starts radvd when the tunnel works, and stops it after three failed checks |
+
+Devices get private addresses from `fddb:f9d5:b4a7:1::/64`. With a private address, most devices prefer IPv4 for a site that has both, and use IPv6 only for a site that has nothing else. IPv4 is faster, because IPv6 takes the way through the VPS.
+
+The NAS translates each private address to the public address with the same last 64 bits. For example, `fddb:f9d5:b4a7:1::a` becomes `2a03:4000:20:367::a` on the internet. So each device keeps its own public address, and no ports change. A device does not see its public address in its own settings. A web site that shows your address shows the public one. Between devices, the private addresses stay.
+
+The rules accept only private addresses from the devices. They refuse the private address of the NAS, `fddb:f9d5:b4a7:1::1`, as the source of a device. They also refuse the private range `fddb:f9d5:b4a7:1::20:0/112`, because it would become `2a03:4000:20:367::20:0/112`, which is reserved for the cluster. The translation applies only to private addresses, so the cluster can use its public addresses directly. The NAS refuses packets from home to other public addresses of the block. To reach a device from another device, use its private address.
 
 Devices can open connections to the internet and to each other. The internet and the other home networks cannot open a connection to a device. The table also drops all IPv4 that enters on `home6`, because the NAS has no IPv4 there. From the tunnel, the NAS itself accepts only answers, ping and ICMPv6 errors. The table does not depend on `nas-firewall.service`. If the table does not load, forwarding stays off, and the tunnel and radvd do not start. If another program removes the table or turns forwarding off, the watch turns all parts off within about 30 seconds.
 
@@ -208,9 +214,11 @@ The NAS itself keeps using IPv4. Only traffic from `home6` and from its address 
 
 When the tunnel fails, radvd stops after about 80 seconds and tells the devices that the router is gone. They then use IPv4. When the tunnel works again, the watch starts radvd. Never start or enable radvd by hand.
 
+To change the private prefix, change it in `home6.nmconnection`, `home-ipv6.nft` and `radvd.conf`. Devices keep an old address for up to a day, but the rules refuse it. Reconnect the devices to remove it.
+
 To move the router to another VLAN, change `id` in `host/files/ipv6/home6.nmconnection` and apply `host`. The script withdraws the router on the old network first. It does not touch the connection of `eth0`. If a step fails, the script restores the previous state.
 
-To test the rules, the watch and radvd without the NAS, run `opentofu/host/tests/ipv6.sh`. It needs podman, but not root.
+To test the rules, the translation, the watch and radvd without the NAS, run `opentofu/host/tests/ipv6.sh`. It needs podman and python3, but not root.
 
 ### See the state of IPv6
 

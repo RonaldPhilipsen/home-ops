@@ -4,7 +4,13 @@
 # This table does not depend on "inet nas_firewall", which limits the ports of
 # the NAS itself. This file replaces only its own table.
 
-define block = 2a03:4000:20:367::/64
+# Devices have private addresses, so that they prefer IPv4 for sites with both
+define private = fddb:f9d5:b4a7:1::/64
+# The internet sees the address in this block with the same last 64 bits
+define public = 2a03:4000:20:367::/64
+# No device can use these. The first is the NAS itself. The others would become
+# 2a03:4000:20:367::20:0/112, which is for the cluster.
+define reserved = { fddb:f9d5:b4a7:1::1, fddb:f9d5:b4a7:1::20:0/112 }
 
 # Create the table if it is missing, so that the delete never fails
 table inet home_ipv6
@@ -15,8 +21,23 @@ table inet home_ipv6 {
 		type filter hook forward priority filter; policy drop;
 
 		ct state established,related accept
-		iifname "home6" oifname "wg-vps" ip6 saddr $block accept
-		iifname "home6" oifname "home6" ip6 saddr $block accept
+		# Without a connection, for example a late RST. The translation ignores such
+		# packets, so they would leave with their private address. Not between
+		# devices: answers there can go directly, and then the NAS sees only one side.
+		oifname "wg-vps" ct state invalid drop
+		iifname "home6" ip6 saddr $reserved drop
+		iifname "home6" oifname "wg-vps" ip6 saddr $private accept
+		iifname "home6" oifname "home6" ip6 saddr $private accept
+	}
+
+	# Only for private sources. Public addresses from other interfaces stay as
+	# they are. The answers get the private address back without a rule.
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+
+		oifname "wg-vps" ip6 saddr $private snat ip6 prefix to ip6 saddr map {
+			$private : $public
+		}
 	}
 
 	# The NAS has no IPv4 on home6. Without this rule, a device could send IPv4

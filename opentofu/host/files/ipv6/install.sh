@@ -136,17 +136,45 @@ is_changed() {
 
 vlan_id() { sed -n '/^\[vlan\]/,/^\[/s/^id=//p' "${connection}"; }
 
+# setting <name>: the value of a line of the connection file
+setting() { sed -n "s/^${1}=//p" "${connection}"; }
+
+# Compare home6 with its file. The file gives the addresses and routes, because a
+# restore puts an older file in place, which can have other ones.
 home6_is_right() {
-    local link rules home main
-    local block="2a03:4000:20:367::/64 dev home6 "
+    local link rules addresses number value options table routes
     link=$(ip -d link show home6 2>/dev/null) || return 1
     [[ ${link} == *"vlan protocol 802.1Q id $(vlan_id) "* ]] || return 1
     rules=$(ip -6 rule)
     [[ ${rules} == *"1000:"*"from all iif home6 lookup 367"* ]] || return 1
     [[ ${rules} == *"1001:"*"from 2a03:4000:20:367::1 lookup 367"* ]] || return 1
-    home=$(ip -6 route show table 367 2>/dev/null) || return 1
-    main=$(ip -6 route show table main)
-    [[ ${home} == *"${block}"* && ${home} == *"unreachable default"* && ${main} == *"${block}"* ]]
+
+    addresses=$(ip -6 addr show dev home6)
+    for ((number = 1; ; number++)); do
+        value=$(setting "address${number}")
+        [[ -n ${value} ]] || break
+        [[ ${addresses} == *"inet6 ${value} "* ]] || return 1
+    done
+    ((number > 1)) || return 1
+
+    for ((number = 1; ; number++)); do
+        value=$(setting "route${number}")
+        [[ -n ${value} ]] || break
+        value=${value%%,*}
+        [[ ${value} != ::/0 ]] || value=default
+        options=$(setting "route${number}_options")
+        table=main
+        if [[ ${options} =~ table=([0-9]+) ]]; then table=${BASH_REMATCH[1]}; fi
+        if [[ ${options} == *type=unreachable* ]]; then
+            value="unreachable ${value}"
+        else
+            value="${value} dev home6"
+        fi
+        routes=$(ip -6 route show table "${table}" 2>/dev/null) || return 1
+        # Each route is at the start of a line
+        [[ $'\n'${routes} == *$'\n'"${value} "* ]] || return 1
+    done
+    ((number > 1))
 }
 
 rules_are_loaded() {
@@ -206,7 +234,7 @@ ipv6_is_up() {
     rules=$(nft list chain inet home_ipv6 forward) || return 1
     [[ ${rules} == *"policy drop;"* ]] || { echo "the forward rules do not drop by default" >&2; return 1; }
     [[ $(</proc/sys/net/ipv6/conf/all/forwarding) == 1 ]] || { echo "IPv6 forwarding is off" >&2; return 1; }
-    home6_is_right || { echo "home6 is not up with VLAN $(vlan_id) and its routes" >&2; return 1; }
+    home6_is_right || { echo "home6 is not up with VLAN $(vlan_id) and its addresses and routes" >&2; return 1; }
     # One call for all units would succeed when only one of them is active
     for unit in "${units[@]}"; do
         systemctl is-active --quiet "${unit}" || { echo "${unit} is not active" >&2; return 1; }

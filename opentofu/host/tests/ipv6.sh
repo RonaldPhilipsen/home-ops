@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test the files of the IPv6 router without a NAS and without root. The network
 # exists only in namespaces, and radvd runs in a container, so nothing changes on
-# this machine. Needs: nft, ip, ping, unshare, podman, and the internet for the
+# this machine. Needs: nft, ip, ping, unshare, python3, podman, and the internet for the
 # package radvd.
 set -euo pipefail
 
@@ -32,6 +32,100 @@ reaches_port() {
     [[ ${answer} == *"Connection refused"* ]]
 }
 
+# A server on port 7000 that answers each client with the address that it sees
+seen_server='
+import socket, threading
+udp = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+udp.bind(("::", 7000))
+def answer_udp():
+    while True:
+        _, client = udp.recvfrom(100)
+        udp.sendto((client[0] + "\n").encode(), client)
+threading.Thread(target=answer_udp, daemon=True).start()
+tcp = socket.create_server(("::", 7000), family=socket.AF_INET6)
+while True:
+    connection, client = tcp.accept()
+    connection.sendall((client[0] + "\n").encode())
+    connection.close()
+'
+
+# seen <namespace> <tcp|udp> <address>: the source address that the server sees.
+# head takes a whole UDP packet at once, but read takes only its first byte.
+seen() {
+    ip netns exec "${1}" timeout 2 bash -c \
+        "exec 3<>/dev/${2}/${3}/7000; echo >&3; head -n 1 <&3" 2>/dev/null || true
+}
+
+# is_seen <what> <namespace> <tcp|udp> <address> <wanted source>
+is_seen() {
+    local got
+    got=$(seen "${2}" "${3}" "${4}")
+    [[ ${got} == "${5}" ]] || fail "${1} (${3}): the other side sees '${got}', not ${5}"
+}
+
+# Send one TCP packet with these flags and this source, also a source that the
+# device does not have (option 78 is IPV6_FREEBIND). The kernel fills in the checksum.
+send_packet='
+import socket, struct, sys
+raw = socket.socket(socket.AF_INET6, socket.SOCK_RAW, socket.IPPROTO_TCP)
+raw.setsockopt(socket.IPPROTO_IPV6, 78, 1)
+raw.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_CHECKSUM, 16)
+raw.bind((sys.argv[2], 0))
+raw.sendto(struct.pack("!HHIIBBHHH", int(sys.argv[3]), 7999, 1, 1, 5 << 4, int(sys.argv[1]), 1000, 0, 0), ("2001:db8::2", 0))
+'
+port=20000
+
+# leaves <flags> <source>: a packet from device1 arrives on the internet
+leaves() {
+    port=$((port + 1))
+    ip netns exec internet nft reset counter ip6 count single >/dev/null
+    ip netns exec device1 python3 -c "${send_packet}" "${1}" "${2}" "${port}"
+    sleep 0.2
+    [[ $(ip netns exec internet nft list counter ip6 count single) != *"packets 0 "* ]]
+}
+
+# These packets must not leave. A ping cannot show this, because no answer comes
+# back to the device. Name, TCP flags, source.
+closed_packets=(
+    "a stray RST|4|fddb:f9d5:b4a7:1::a"
+    "a stray SYN and ACK|18|fddb:f9d5:b4a7:1::a"
+    "a SYN with FIN|3|fddb:f9d5:b4a7:1::a"
+    "a packet with the private address of the NAS|2|fddb:f9d5:b4a7:1::1"
+)
+
+# The addresses, routes and rules of the NAS come from the real file, so that a
+# mistake there fails the test
+connection=${files}/home6.nmconnection
+setting() { sed -n "s/^${1}=//p" "${connection}"; }
+
+configure_home6() {
+    local number value options destination metric table
+    for ((number = 1; ; number++)); do
+        value=$(setting "address${number}")
+        [[ -n ${value} ]] || break
+        ip addr add "${value}" dev home6 nodad
+    done
+    for ((number = 1; ; number++)); do
+        value=$(setting "route${number}")
+        [[ -n ${value} ]] || break
+        options=$(setting "route${number}_options")
+        IFS=, read -r destination _ metric <<<"${value}"
+        table=main
+        if [[ ${options} =~ table=([0-9]+) ]]; then table=${BASH_REMATCH[1]}; fi
+        if [[ ${options} == *type=unreachable* ]]; then
+            ip -6 route add unreachable "${destination}" metric "${metric:-1024}" table "${table}"
+        else
+            ip -6 route add "${destination}" dev home6 metric "${metric:-1024}" table "${table}"
+        fi
+    done
+    for ((number = 1; ; number++)); do
+        value=$(setting "routing-rule${number}")
+        [[ -n ${value} ]] || break
+        # shellcheck disable=SC2086 # NetworkManager uses the words of "ip rule"
+        ip -6 rule add ${value}
+    done
+}
+
 # link <interface here> <namespace>: a cable from here to eth0 in the namespace
 link() {
     ip link add "${1}" type veth peer name eth0 netns "${2}"
@@ -43,20 +137,25 @@ link() {
 # These paths must be closed with the rules, and open without them. Without the
 # second part, a broken test network would look like a good firewall.
 closed_paths=(
-    "the internet to a device|internet|2a03:4000:20:367::a"
+    "the internet to the private address of a device|internet|fddb:f9d5:b4a7:1::a"
+    "the internet to the public address of a device|internet|2a03:4000:20:367::a"
     "the internet to another home network|internet|fd00:20::2"
-    "another home network to a device|other|2a03:4000:20:367::a"
+    "another home network to a device|other|fddb:f9d5:b4a7:1::a"
     "another home network to the internet|other|2001:db8::2"
     "a device to another home network|device1|fd00:20::2"
     "a device with a wrong source address to the internet|device1|2001:db8::2|-I fd00:bad::a"
+    "a device with a public source address to the internet|device1|2001:db8::2|-I 2a03:4000:20:367::a"
+    "a device with a public source address to a device|device1|fddb:f9d5:b4a7:1::b|-I 2a03:4000:20:367::a"
+    "a device with a public cluster address to the internet|device1|2001:db8::2|-I 2a03:4000:20:367::20:a"
+    "a device with a private address that becomes a cluster address|device1|2001:db8::2|-I fddb:f9d5:b4a7:1::20:a"
     "a device with IPv4 to the NAS|device1|172.16.20.7"
 )
 
 test_rules() {
-    local name address path what from to options state
+    local name address path what from to options state table answer flags
 
     mount -t tmpfs tmpfs /run
-    for name in device1 device2 other internet; do ip netns add "${name}"; done
+    for name in device1 device2 other internet cluster; do ip netns add "${name}"; done
     ip link set lo up
 
     # home6 is a bridge here, so that two devices are behind one interface
@@ -69,33 +168,90 @@ test_rules() {
     ip link set port2 master home6
     link eth0 other
     link wg-vps internet
+    link pods cluster
 
     sysctl -q -w net.ipv6.conf.all.forwarding=1
     sysctl -q -w net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.home6.rp_filter=0
-    ip addr add 2a03:4000:20:367::1/128 dev home6 nodad
+    configure_home6
     ip addr add fe80::1/64 dev home6 nodad
+    ip addr add fe80::1/64 dev pods nodad
     ip addr add fe80::1/64 dev eth0 nodad
     ip addr add fe80::1/64 dev wg-vps nodad
     ip addr add 172.16.20.7/23 dev eth0
-    ip route add 2a03:4000:20:367::/64 dev home6
-    ip route add fd00:bad::/64 dev home6
-    ip route add fd00:20::/64 dev eth0
-    ip route add 2001:db8::/64 dev wg-vps
+
+    # The tunnel here is a cable, so the route also needs the address of the other end
+    grep -qx 'PostUp = ip -6 route add default dev %i table 367' "${files}/wg-vps.conf" \
+        || fail "wg-vps.conf does not have the default route that this test uses"
+    ip route add default via 2001:db8::2 dev wg-vps onlink table 367
+
+    # The NAS does not have these routes. With them, only the rules can close the
+    # forbidden paths.
+    for table in main 367; do
+        ip route add fd00:bad::/64 dev home6 table "${table}"
+        ip route add 2a03:4000:20:367::a/128 dev home6 table "${table}"
+        ip route add 2a03:4000:20:367::20:a/128 dev home6 table "${table}"
+        ip route add fd00:20::/64 dev eth0 table "${table}"
+    done
+    ip -6 rule add priority 1003 iif eth0 table 367
+
+    # A stand-in for the cluster, which will have public addresses
+    ip -6 rule add priority 1002 iif pods table 367
+    ip route add 2a03:4000:20:367::20:0/112 dev pods
+    ip route add 2a03:4000:20:367::20:0/112 dev pods table 367
+
     # So that the answer to a device with IPv4 finds its way
     ip route add 172.16.50.0/24 dev home6
 
-    for path in device1=2a03:4000:20:367::a device2=2a03:4000:20:367::b \
-        other=fd00:20::2 internet=2001:db8::2; do
+    for path in device1=fddb:f9d5:b4a7:1::a device2=fddb:f9d5:b4a7:1::b \
+        cluster=2a03:4000:20:367::20:5 other=fd00:20::2 internet=2001:db8::2; do
         name=${path%%=*} address=${path#*=}
         ip -n "${name}" addr add "${address}/128" dev eth0 nodad
         ip -n "${name}" route add default via fe80::1 dev eth0 src "${address}"
     done
-    # A redirect would send device1 straight to device2, past the router
+    # A redirect would send device1 straight to device2, past the router. device2
+    # accepts redirects, as many real devices do, so its answers go straight to
+    # device1. The rules must also let such half connections through.
     ip netns exec device1 sysctl -q -w net.ipv6.conf.all.accept_redirects=0 net.ipv6.conf.eth0.accept_redirects=0
-    ip -n device1 addr add fd00:bad::a/128 dev eth0 nodad
+    for address in fd00:bad::a 2a03:4000:20:367::a 2a03:4000:20:367::20:a fddb:f9d5:b4a7:1::20:a; do
+        ip -n device1 addr add "${address}/128" dev eth0 nodad
+    done
     ip -n device1 addr add 172.16.50.10/24 dev eth0
     ip -n device1 route add 172.16.20.7/32 dev eth0
     ip -n other addr add 172.16.20.8/23 dev eth0
+
+    # WireGuard has no neighbor discovery, and the rules drop it on wg-vps
+    ip link set wg-vps address 02:00:00:00:00:02
+    ip -n internet link set eth0 address 02:00:00:00:00:03
+    ip neigh replace 2001:db8::2 lladdr 02:00:00:00:00:03 nud permanent dev wg-vps
+    ip -n internet neigh replace fe80::1 lladdr 02:00:00:00:00:02 nud permanent dev eth0
+
+    # Behind the internet is a link that takes only small packets. The internet also
+    # sends packets for the block back, as the VPS does, and counts them.
+    ip netns exec internet sysctl -q -w net.ipv6.conf.all.forwarding=1
+    ip -n internet link add small type dummy
+    ip -n internet link set small mtu 1300 up
+    ip -n internet route add 2001:db8:1::/64 dev small
+    ip netns exec internet nft -f - <<'NFT'
+table ip6 count {
+    counter single { }
+    chain prerouting {
+        type filter hook prerouting priority raw;
+        ip6 daddr 2a03:4000:20:367::dead counter
+        tcp dport 7999 counter name single
+    }
+}
+NFT
+    for name in internet device2; do
+        ip netns exec "${name}" python3 -c "${seen_server}" &
+    done
+    # shellcheck disable=SC2064 # the numbers of the servers are known now
+    trap "kill $(jobs -p | xargs)" EXIT
+    for name in internet device2; do
+        for _ in {1..50}; do
+            [[ -z $(seen "${name}" tcp ::1) ]] || break
+            sleep 0.1
+        done
+    done
 
     for state in open closed; do
         if [[ ${state} == closed ]]; then
@@ -112,6 +268,15 @@ test_rules() {
                 [[ ${state} == closed ]] || fail "the test network is broken: ${what}"
             fi
         done
+        for path in "${closed_packets[@]}"; do
+            IFS='|' read -r what flags from <<<"${path}"
+            if leaves "${flags}" "${from}"; then
+                [[ ${state} == open ]] || fail "the rules let through: ${what}"
+            else
+                [[ ${state} == closed ]] || fail "the test network is broken: ${what}"
+            fi
+        done
+        leaves 2 fddb:f9d5:b4a7:1::a || fail "a normal first packet does not leave (${state})"
         if reaches_port internet 2a03:4000:20:367::1; then
             [[ ${state} == open ]] || fail "the rules let through: the internet to a TCP port of the NAS"
         else
@@ -121,11 +286,53 @@ test_rules() {
         ping -n -q -c 1 -W 1 -I 2a03:4000:20:367::1 2001:db8::2 >/dev/null 2>&1 \
             || fail "the pings of the watch get no answer (${state})"
         works device1 2001:db8::2 || fail "a device cannot reach the internet (${state})"
-        works device1 2a03:4000:20:367::b || fail "a device cannot reach another device (${state})"
-        works device1 2a03:4000:20:367::1 || fail "a device cannot reach the router (${state})"
+        works device1 fddb:f9d5:b4a7:1::b || fail "a device cannot reach another device (${state})"
+        works device1 fddb:f9d5:b4a7:1::1 || fail "a device cannot reach the router (${state})"
+        works device1 2a03:4000:20:367::1 || fail "a device cannot reach the public address of the router (${state})"
         works other 172.16.20.7 || fail "IPv4 on eth0 does not work (${state})"
     done
     ok "devices reach the internet and each other, and all other paths are closed"
+
+    for path in tcp udp; do
+        is_seen "device1 to the internet" device1 "${path}" 2001:db8::2 2a03:4000:20:367::a
+        is_seen "device2 to the internet" device2 "${path}" 2001:db8::2 2a03:4000:20:367::b
+        is_seen "device to device" device1 "${path}" fddb:f9d5:b4a7:1::b fddb:f9d5:b4a7:1::a
+    done
+    ok "the internet sees the public address of each device, and devices see the private one"
+
+    answer=$(ip netns exec device1 ping -n -c 1 -W 1 -M "do" -s 1352 2001:db8:1::5 2>&1) || true
+    [[ ${answer} == *"Packet too big: mtu=1300"* || ${answer} == *"mtu: 1300"* ]] \
+        || fail "a device gets no packet-too-big: ${answer}"
+    ok "an ICMPv6 error for a translated connection reaches the device"
+
+    # An address of the block that nobody uses. The router limits its ICMPv6 errors,
+    # so the first ping can get no answer.
+    answer=$(ip netns exec device1 ping -n -c 3 -i 0.5 -W 1 2a03:4000:20:367::dead 2>&1) || true
+    [[ ${answer} == *"From fddb:f9d5:b4a7:1::1 "*"Destination unreachable"* ]] \
+        || fail "the router does not refuse an unused public address: ${answer}"
+    ip netns exec internet nft list chain ip6 count prerouting | grep -q 'dead counter packets 0 ' \
+        || fail "a packet to an unused public address leaves through the tunnel"
+    ip route del unreachable 2a03:4000:20:367::/64 metric 4096 table 367
+    works device1 2a03:4000:20:367::dead || true
+    if ip netns exec internet nft list chain ip6 count prerouting | grep -q 'dead counter packets 0 '; then
+        fail "the test network is broken: the counter does not count"
+    fi
+    ok "a packet to an unused public address stays at home"
+
+    is_seen "the cluster without its own rule" cluster tcp 2001:db8::2 ""
+    nft add rule inet home_ipv6 forward iifname "pods" oifname "wg-vps" ip6 saddr 2a03:4000:20:367::20:0/112 accept
+    for path in tcp udp; do
+        is_seen "the cluster to the internet" cluster "${path}" 2001:db8::2 2a03:4000:20:367::20:5
+    done
+    ok "public addresses from another interface stay as they are"
+
+    # Without the tunnel, and with a default route in the main table
+    ip route del default via 2001:db8::2 dev wg-vps table 367
+    ip route add default via fd00:20::2 dev eth0
+    answer=$(ip -6 route get 2001:db8::2 from fddb:f9d5:b4a7:1::a iif home6 2>&1) || true
+    [[ ${answer} == *"No route to host"* || ${answer} == *unreachable* ]] \
+        || fail "without the tunnel, packets from home take another way: ${answer}"
+    ok "without the tunnel, packets from home go nowhere"
 }
 
 # --- The watch, with fake programs --------------------------------------------
@@ -231,7 +438,7 @@ kill -TERM "${radvd}"
 wait "${radvd}" || true
 sleep 0.5
 
-for line in 'AdvDefaultLifetime 300;' 'AdvLinkMTU 1420;' 'prefix 2a03:4000:20:367::/64' \
+for line in 'AdvDefaultLifetime 300;' 'AdvLinkMTU 1420;' 'prefix fddb:f9d5:b4a7:1::/64' \
     'AdvOnLink off;' 'AdvAutonomous on;' 'AdvValidLifetime 86400;' 'AdvPreferredLifetime 14400;'; do
     grep -qF "${line}" /tmp/first || { echo "not announced: ${line}"; cat /tmp/first /tmp/radvd.log; exit 1; }
 done
@@ -250,7 +457,7 @@ case ${1:-all} in
     watch) test_watch ;;
     radvd) test_radvd ;;
     all)
-        for tool in nft ip ping unshare podman sysctl timeout; do
+        for tool in nft ip ping unshare python3 podman sysctl timeout; do
             command -v "${tool}" >/dev/null || fail "${tool} is missing on this machine"
         done
         unshare -rnm "${self}" rules &

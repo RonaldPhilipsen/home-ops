@@ -18,15 +18,22 @@ method=disabled
 
 [ipv6]
 method=manual
+# The public address is for the NAS itself, for example for the pings of
+# home-ipv6-watch. The devices use the private network.
 address1=2a03:4000:20:367::1/128
-route1=2a03:4000:20:367::/64
+address2=fddb:f9d5:b4a7:1::1/128
+route1=fddb:f9d5:b4a7:1::/64
 # Table 367 is for traffic from home. The main table gets no default route, so
 # the programs of the NAS keep using IPv4.
-route2=2a03:4000:20:367::/64
+route2=fddb:f9d5:b4a7:1::/64
 route2_options=table=367
+# Public addresses of the block that have no route of their own do not exist.
+# Refuse them here, so that these packets do not go through the tunnel.
+route3=2a03:4000:20:367::/64,::,4096
+route3_options=table=367,type=unreachable
 # The route of the tunnel has a lower metric and wins. Without the tunnel, this
 # route refuses the packets, so they never leave through eth0.
-route3=::/0,::,4096
-route3_options=table=367,type=unreachable
+route4=::/0,::,4096
+route4_options=table=367,type=unreachable
 routing-rule1=priority 1000 from ::/0 iif home6 table 367
 routing-rule2=priority 1001 from 2a03:4000:20:367::1 table 367
