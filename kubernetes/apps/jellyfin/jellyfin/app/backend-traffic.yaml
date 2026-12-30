@@ -1,0 +1,17 @@
+---
+# The gateway uses HTTP/2 to Jellyfin by itself, and then the handshake of a
+# WebSocket fails: the client gets no Sec-WebSocket-Accept header. With this, the
+# gateway uses the HTTP version of the client, and a WebSocket starts with
+# HTTP/1.1. The timeouts come from the policy of the gateway.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: jellyfin
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+  mergeType: StrategicMerge
+  useClientProtocol: true
