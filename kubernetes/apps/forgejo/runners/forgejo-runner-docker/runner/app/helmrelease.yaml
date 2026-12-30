@@ -1,79 +1,16 @@
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# The settings of this runner. The shared part is in
+# kubernetes/components/forgejo-runner/release/helmrelease.yaml.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: forgejo-runner-docker
-  annotations:
-    kustomize.toolkit.fluxcd.io/substitute: disabled
 spec:
-  chart:
-    kind: OCIRepository
-    spec:
-      interval: 5m
-      ref:
-        tag: 13.3.1
-        digest: sha256:85d7c1e5d0b392424dc79192aa06c91daa88b61eda50147ab0da81b74c698e65
-      url: oci://git.erwanleboucher.dev/eleboucher/charts/forgejo-runner
-      # Accept only charts with a signature of the upstream release key
-      verify:
-        provider: cosign
-        secretRef:
-          name: forgejo-runner-chart-signing-key
-  interval: 1h
-  install:
-    remediation:
-      retries: -1
-  upgrade:
-    cleanupOnFail: true
-    remediation:
-      retries: 3
   # Runs the jobs with "runs-on: docker", for image builds and "services:". Each
   # job is a pod with its own Docker. Jobs without Docker belong on the runner in
   # kubernetes/apps/forgejo/runners/forgejo-runner.
   values:
     fullnameOverride: forgejo-runner-docker
-    # The same name in both namespaces, for the network policies
-    nameOverride: forgejo-runner
-    forgejo:
-      url: https://git.rphilipsen.nl
-      existingSecret: runner-secret
-    # The runner exits when Forgejo does not answer, for example while Forgejo
-    # or the cluster DNS moves to another node. Wait in the start command, so
-    # that it also holds for a restart of the container in the same pod. The
-    # last command is the default command of the chart.
-    command:
-      - sh
-      - -ec
-      - |
-        trap 'exit 0' TERM
-        until wget -q -T 5 -O /dev/null https://git.rphilipsen.nl/api/v1/version; do
-          echo "Forgejo does not answer, next try in 5 seconds"
-          sleep 5
-        done
-        exec /bin/forgejo-runner daemon \
-          --config /config/runner.yaml \
-          --url "https://git.rphilipsen.nl" \
-          --uuid "$(cat /etc/forgejo-runner-secret/uuid)" \
-          --token-url file:///etc/forgejo-runner-secret/token
-    image:
-      repository: data.forgejo.org/forgejo/runner
-      tag: 13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
-    plugin:
-      image:
-        # Own build of the upstream plugin, signed with cosign. It sends the job
-        # environment through stdin, so the exec request URL holds no secrets.
-        repository: ghcr.io/ronaldphilipsen/runner-k8s-plugin
-        tag: 13.3.1.2@sha256:09bb1562e002dcf16a58cb20fbad9a4ccf72ad3f439c605cb351f8fa2bc07574
-      resources:
-        requests:
-          cpu: 5m
-          memory: 64Mi
-        limits:
-          memory: 512Mi
-    podSecurityContext:
-      seccompProfile:
-        type: RuntimeDefault
     runnerConfig: |
       log:
         level: info
@@ -111,6 +48,8 @@ spec:
         timeout: 3h
         shutdown_timeout: 3m
     podSpecs:
+      # Not used here
+      podspec-default.yaml: null
       podspec-docker.yaml: |
         # Root in the job, also in the privileged container, is an
         # unprivileged user on the node. Never remove this line.

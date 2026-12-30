@@ -3,5 +3,12 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ./helmrelease.yaml
+  - ../../../../../../components/forgejo-runner/release
   - ./image-cache.yaml
+patches:
+  - path: ./helmrelease.yaml
+    target:
+      kind: HelmRelease
+      name: runner
+    options:
+      allowNameChange: true
