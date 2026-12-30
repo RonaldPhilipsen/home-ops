@@ -40,8 +40,8 @@ spec:
               limits:
                 memory: 1Gi
       runner:
-        # The worker nodes have CPU for one of these jobs or heavy jobs at a
-        # time. A job without a node waits at most poll_timeout.
+        # The worker nodes have memory for one of these jobs and one heavy job
+        # at a time. A job without a node waits at most poll_timeout.
         capacity: 1
         labels:
           - docker:k8s:///config/podspec-docker.yaml
@@ -68,7 +68,7 @@ spec:
         # namespace cannot write cgroups, so "docker run --memory" does nothing
         resources:
           requests:
-            cpu: "1"
+            cpu: 250m
             memory: 6Gi
           limits:
             cpu: "4"

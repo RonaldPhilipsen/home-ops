@@ -42,8 +42,8 @@ spec:
               limits:
                 memory: 1Gi
       runner:
-        # The worker nodes have CPU for one of these jobs or docker jobs at a
-        # time. A job without a node waits at most poll_timeout.
+        # The worker nodes have memory for one of these jobs and one docker job
+        # at a time. A job without a node waits at most poll_timeout.
         capacity: 1
         labels:
           - heavy:k8s:///config/podspec-heavy.yaml
@@ -88,7 +88,7 @@ spec:
                 value: /shared/toolcache
             resources:
               requests:
-                cpu: "1"
+                cpu: 250m
                 memory: 6Gi
               limits:
                 cpu: "8"
