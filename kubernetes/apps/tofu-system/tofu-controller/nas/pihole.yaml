@@ -5,6 +5,7 @@ kind: Terraform
 metadata:
   name: pihole
 spec:
+  serviceAccountName: tf-runner-pihole
   approvePlan: auto
   storeReadablePlan: human
   interval: 1h

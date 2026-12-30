@@ -9,5 +9,6 @@ resources:
   - ./netpol.yaml
   - ./ocirepository.yaml
   - ./pihole.yaml
+  - ./runner-rbac.yaml
   - ./services.yaml
   - ./state-export-rbac.yaml

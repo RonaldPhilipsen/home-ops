@@ -5,6 +5,7 @@ kind: Terraform
 metadata:
   name: lldap
 spec:
+  serviceAccountName: tf-runner-lldap
   approvePlan: auto
   storeReadablePlan: human
   interval: 1h
