@@ -1,0 +1,76 @@
+---
+# The rules of the kopiur chart do not cover SnapshotReplication. The metrics
+# kopiur_snapshot_replication_* come from the custom resource configuration of
+# kube-state-metrics (observability/victoria/metrics/helmrelease.yaml).
+# The policies photos and tofu-state write directly to the offsite repository,
+# so KopiurLastBackupFailed and KopiurBackupStale of the chart cover them.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kopiur-offsite
+spec:
+  groups:
+    - name: kopiur-offsite.rules
+      rules:
+        # The phase stays Failed until a run succeeds. kopiur tries again about
+        # one hour after a failure, so the wait gives the second try a chance.
+        - alert: KopiurOffsiteCopyFailed
+          expr: |-
+            max by (namespace, name) (kopiur_snapshot_replication_phase{phase="Failed"}) == 1
+          for: 90m
+          annotations:
+            summary: The offsite copy of {{ $labels.name }} failed
+            description: |
+              The last run of SnapshotReplication {{ $labels.namespace }}/{{ $labels.name }} failed, and the retry did not succeed. The Ready condition of the resource shows the error.
+          labels:
+            severity: warning
+
+        # The copies run once a day. The 6 extra hours are for the run itself,
+        # for retries and for maintenance. Before the first success, the time
+        # counts from the creation. This also finds a copy that never starts,
+        # for example because a repository is not ready or the copy is suspended.
+        - alert: KopiurOffsiteCopyStale
+          expr: |-
+            time() - (
+              max by (namespace, name) (kopiur_snapshot_replication_last_success_timestamp_seconds)
+              or
+              max by (namespace, name) (kopiur_snapshot_replication_created)
+            ) > 30 * 3600
+            unless on (namespace, name) kopiur_snapshot_replication_phase{phase="Failed"} == 1
+          for: 10m
+          annotations:
+            summary: No recent offsite copy of {{ $labels.name }}
+            description: |
+              SnapshotReplication {{ $labels.namespace }}/{{ $labels.name }} had no successful run for {{ $value | humanizeDuration }}. It must run once a day.
+          labels:
+            severity: warning
+
+        # A run that finds no backups in the source is a success for kopiur. A
+        # new app can have no backup yet at its first run, so skip the first
+        # 30 hours.
+        - alert: KopiurOffsiteCopyEmpty
+          expr: |-
+            max by (namespace, name) (kopiur_snapshot_replication_last_run_identities) == 0
+            and on (namespace, name) time() - kopiur_snapshot_replication_created > 30 * 3600
+          for: 10m
+          annotations:
+            summary: The offsite copy of {{ $labels.name }} found no backups
+            description: |
+              The last run of SnapshotReplication {{ $labels.namespace }}/{{ $labels.name }} found no backups in the source repository and copied nothing.
+          labels:
+            severity: warning
+
+        # Without these metrics, the alerts for the offsite copies stay silent
+        - alert: KopiurOffsiteMetricsMissing
+          expr: |-
+            label_replace(absent(kopiur_snapshot_replication_created), "source", "the SnapshotReplications", "", "")
+            or label_replace(absent(kopiur_policy_last_backup_success_timestamp_seconds{namespace="storage", policy="photos"}), "source", "the policy photos", "", "")
+            or label_replace(absent(kopiur_policy_last_backup_success_timestamp_seconds{namespace="storage", policy="tofu-state"}), "source", "the policy tofu-state", "", "")
+          for: 30m
+          annotations:
+            summary: No metrics for the offsite copies of {{ $labels.source }}
+            description: |
+              The other alerts cannot see a failed offsite copy now. The SnapshotReplication metrics come from kube-state-metrics, and the policy metrics come from the kopiur controller. A policy without a successful backup has no metric.
+          labels:
+            severity: warning

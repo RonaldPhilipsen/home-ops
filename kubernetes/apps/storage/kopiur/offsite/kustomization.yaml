@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./netpol.yaml
   - ./photos.yaml
+  - ./prometheusrule.yaml
   - ./repository.yaml
   - ./replications.yaml
   - ./tofu-state.yaml

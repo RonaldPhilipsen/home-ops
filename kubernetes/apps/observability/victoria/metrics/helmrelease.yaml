@@ -848,7 +848,8 @@ spec:
         - validatingwebhookconfigurations
         - volumeattachments
       # The conditions of the Gateway API resources, for the alerts in
-      # envoy-gateway/envoy-gateway/config/prometheusrule.yaml
+      # envoy-gateway/envoy-gateway/config/prometheusrule.yaml, and the status
+      # of the offsite copies, for storage/kopiur/offsite/prometheusrule.yaml
       customResourceState:
         enabled: true
         config:
@@ -923,6 +924,36 @@ spec:
                 metricNamePrefix: gateway_api
                 labelsFromPath: *object-name
                 metrics: *policy-metrics
+              - groupVersionKind: {group: kopiur.home-operations.com, version: v1alpha1, kind: SnapshotReplication}
+                metricNamePrefix: kopiur_snapshot_replication
+                labelsFromPath: *object-name
+                metrics:
+                  - name: created
+                    help: Time when the replication was created
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [metadata, creationTimestamp]
+                  - name: last_success_timestamp_seconds
+                    help: Time of the last successful run, no value before the first one
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, lastReplicated]
+                  - name: last_run_identities
+                    help: Number of backup sources that the last run found
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, lastRun, identitiesSelected]
+                  - name: phase
+                    help: The phase of the replication, 1 for the current one
+                    each:
+                      type: StateSet
+                      stateSet:
+                        labelName: phase
+                        path: [status, phase]
+                        list: [Pending, Replicating, Succeeded, Failed, Suspended]
       rbac:
         extraRules:
           - apiGroups: ["gateway.networking.k8s.io"]
@@ -930,6 +961,9 @@ spec:
             verbs: ["list", "watch"]
           - apiGroups: ["gateway.envoyproxy.io"]
             resources: ["securitypolicies", "clienttrafficpolicies", "backendtrafficpolicies"]
+            verbs: ["list", "watch"]
+          - apiGroups: ["kopiur.home-operations.com"]
+            resources: ["snapshotreplications"]
             verbs: ["list", "watch"]
           # kube-state-metrics looks up which resources exist
           - apiGroups: ["apiextensions.k8s.io"]
