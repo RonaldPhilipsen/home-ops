@@ -53,4 +53,16 @@ table inet home_ipv6 {
 		iifname "wg-vps" icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, echo-request } accept
 		iifname "wg-vps" drop
 	}
+
+	# IPv4 in the tunnel is only for SSH to the VPS. sshd opens the connection of a
+	# ProxyJump as the user who logged in, so only ronald245 can use it. The user
+	# tofu and the services cannot.
+	chain output {
+		type filter hook output priority filter; policy accept;
+
+		oifname "wg-vps" ct state established,related accept
+		oifname "wg-vps" ip daddr 10.255.255.1 tcp dport 22 meta skuid "ronald245" accept
+		oifname "wg-vps" ip daddr 10.255.255.1 icmp type echo-request accept
+		oifname "wg-vps" meta nfproto ipv4 counter reject
+	}
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Test the files of the IPv6 router without a NAS and without root. The network
 # exists only in namespaces, and radvd runs in a container, so nothing changes on
-# this machine. Needs: nft, ip, ping, unshare, python3, podman, and the internet for the
-# package radvd.
+# this machine. Needs: nft, ip, ping, unshare, setpriv, python3, podman, and the
+# internet for the package radvd.
 set -euo pipefail
 
 self=$(readlink -f "${0}")
@@ -149,12 +149,25 @@ closed_paths=(
     "a device with a public cluster address to the internet|device1|2001:db8::2|-I 2a03:4000:20:367::20:a"
     "a device with a private address that becomes a cluster address|device1|2001:db8::2|-I fddb:f9d5:b4a7:1::20:a"
     "a device with IPv4 to the NAS|device1|172.16.20.7"
+    "a device with IPv4 to the VPS|device1|10.255.255.1"
+    "another home network with IPv4 to the VPS|other|10.255.255.1"
+    "the VPS with IPv4 to the NAS|internet|10.255.255.2"
 )
 
+# ssh_as <user ID> <address>: open or closed. A server listens on port 22, because
+# a refusal of the rules looks like a closed port.
+ssh_as() {
+    if setpriv --reuid "${1}" --regid "${1}" --clear-groups \
+        timeout 2 bash -c "exec 3<>/dev/tcp/${2}/22" 2>/dev/null; then echo open; else echo closed; fi
+}
+
 test_rules() {
-    local name address path what from to options state table answer flags
+    local name address path what from to options state table answer flags user
 
     mount -t tmpfs tmpfs /run
+    # The rules name this user, and it does not exist on each machine
+    { grep -v '^ronald245:' /etc/passwd || true; echo "ronald245:x:1001:1001::/:/bin/sh"; } >/run/passwd
+    mount --bind /run/passwd /etc/passwd
     for name in device1 device2 other internet cluster; do ip netns add "${name}"; done
     ip link set lo up
 
@@ -178,6 +191,12 @@ test_rules() {
     ip addr add fe80::1/64 dev eth0 nodad
     ip addr add fe80::1/64 dev wg-vps nodad
     ip addr add 172.16.20.7/23 dev eth0
+    # IPv4 of the tunnel. The NAS does not forward IPv4. It does here, so that only
+    # the rules can close the paths.
+    ip addr add "$(sed -n 's/^Address = //p' "${files}/wg-vps.conf")" dev wg-vps
+    ip -n internet addr add 10.255.255.1/30 dev eth0
+    ip -n internet route add 172.16.0.0/16 via 10.255.255.2
+    sysctl -q -w net.ipv4.ip_forward=1
 
     # The tunnel here is a cable, so the route also needs the address of the other end
     grep -qx 'PostUp = ip -6 route add default dev %i table 367' "${files}/wg-vps.conf" \
@@ -217,7 +236,9 @@ test_rules() {
     done
     ip -n device1 addr add 172.16.50.10/24 dev eth0
     ip -n device1 route add 172.16.20.7/32 dev eth0
+    ip -n device1 route add 10.255.255.1/32 via 172.16.20.7
     ip -n other addr add 172.16.20.8/23 dev eth0
+    ip -n other route add 10.255.255.1/32 via 172.16.20.7
 
     # WireGuard has no neighbor discovery, and the rules drop it on wg-vps
     ip link set wg-vps address 02:00:00:00:00:02
@@ -244,6 +265,9 @@ NFT
     for name in internet device2; do
         ip netns exec "${name}" python3 -c "${seen_server}" &
     done
+    ip netns exec internet python3 -c 'import socket
+server = socket.create_server(("10.255.255.1", 22))
+while True: server.accept()[0].close()' &
     # shellcheck disable=SC2064 # the numbers of the servers are known now
     trap "kill $(jobs -p | xargs)" EXIT
     for name in internet device2; do
@@ -290,8 +314,16 @@ NFT
         works device1 fddb:f9d5:b4a7:1::1 || fail "a device cannot reach the router (${state})"
         works device1 2a03:4000:20:367::1 || fail "a device cannot reach the public address of the router (${state})"
         works other 172.16.20.7 || fail "IPv4 on eth0 does not work (${state})"
+        ping -n -q -c 1 -W 1 10.255.255.1 >/dev/null 2>&1 || fail "the NAS cannot ping the VPS (${state})"
+        [[ $(ssh_as 1001 10.255.255.1) == open ]] || fail "ronald245 cannot reach SSH on the VPS (${state})"
+        # 0 is root, and 991 is a user such as tofu
+        for user in 0 991; do
+            [[ $(ssh_as "${user}" 10.255.255.1) == "${state}" ]] \
+                || fail "SSH from the user ${user} on the NAS to the VPS is not ${state}"
+        done
     done
     ok "devices reach the internet and each other, and all other paths are closed"
+    ok "only ronald245 on the NAS reaches SSH on the VPS through the tunnel"
 
     for path in tcp udp; do
         is_seen "device1 to the internet" device1 "${path}" 2001:db8::2 2a03:4000:20:367::a
@@ -457,10 +489,11 @@ case ${1:-all} in
     watch) test_watch ;;
     radvd) test_radvd ;;
     all)
-        for tool in nft ip ping unshare python3 podman sysctl timeout; do
+        for tool in nft ip ping unshare setpriv python3 podman sysctl timeout; do
             command -v "${tool}" >/dev/null || fail "${tool} is missing on this machine"
         done
-        unshare -rnm "${self}" rules &
+        # --map-auto: the rules look at the user, so the test needs more than one
+        unshare --map-root-user --map-auto -nm "${self}" rules &
         pids=("$!")
         for part in watch radvd; do
             "${self}" "${part}" &

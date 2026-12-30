@@ -246,6 +246,16 @@ To move the router to another VLAN, change `id` in `host/files/ipv6/home6.nmconn
 
 To test the rules, the translation, the watch and radvd without the NAS, run `opentofu/host/tests/ipv6.sh`. It needs podman and python3, but not root.
 
+### SSH to the VPS
+
+The tunnel also carries SSH to the VPS. For this, its ends have IPv4 addresses of their own: 10.255.255.1 is the VPS, and 10.255.255.2 is the NAS. The range `10.255.255.0/30` is not used elsewhere, and it exists only in the tunnel. The NAS does not forward IPv4, so no device can use these addresses. The VPS accepts SSH only from the address of the NAS.
+
+Your workstation logs in to the VPS with the NAS as the jump host. The NAS forwards the encrypted connection and never has the key of the VPS. The settings for `~/.ssh/config` are in the README of the repository `containers`.
+
+On the NAS, only the user `ronald245` can open this connection. The rules refuse it for the user `tofu`, for root and for the services. The key of `tofu` also cannot forward ports.
+
+If the tunnel is down, this way is closed too. The README of `containers` describes how to open a root shell on the VPS without SSH.
+
 ### See the state of IPv6
 
 ```sh
