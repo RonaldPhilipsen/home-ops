@@ -6,9 +6,10 @@
 # can create a pod mounts every share as root.
 #
 # storage (kopiur) may mount any path. In other namespaces, a pod may mount
-# only the kopiur repositories of its own namespace: /exports/Volsync/kopiur/<namespace>-<app>. Apps reach
-# the Media, Photos and config shares through static PersistentVolumes, which
-# only cluster admins create.
+# only the kopiur repositories of its own namespace: /Volsync/kopiur/<namespace>-<app>.
+# This is the NFS 4.2 path. The path with /exports in front is the same folder
+# over NFSv3. Apps reach the Media, Photos and config shares through static
+# PersistentVolumes, which only cluster admins create.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -31,11 +32,12 @@ spec:
       expression: object.spec.?volumes.orValue([]).exists(v, has(v.nfs))
   variables:
     - name: prefix
-      expression: "'/exports/Volsync/kopiur/' + request.namespace + '-'"
+      expression: "'/Volsync/kopiur/' + request.namespace + '-'"
   validations:
     - expression: >-
         object.spec.volumes.filter(v, has(v.nfs)).all(v,
-          v.nfs.path.startsWith(variables.prefix) && !v.nfs.path.contains('..'))
+          (v.nfs.path.startsWith(variables.prefix) || v.nfs.path.startsWith('/exports' + variables.prefix)) &&
+          !v.nfs.path.contains('..'))
       messageExpression: >-
         'inline nfs volumes in this namespace may only mount paths under ' +
         variables.prefix + '*; use a PersistentVolume for other shares'

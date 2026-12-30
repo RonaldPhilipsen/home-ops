@@ -67,7 +67,7 @@ spec:
       volume:
         nfs:
           server: 172.16.20.7
-          path: /exports/Volsync/kopiur/observability-grafana
+          path: /Volsync/kopiur/observability-grafana
   encryption:
     passwordSecretRef:
       name: grafana-kopiur
