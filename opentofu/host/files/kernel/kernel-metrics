@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Write the state of the kernel for the node exporter. The file is in memory, so
+# this does not wear out the eMMC.
+set -euo pipefail
+
+target=/run/node-exporter/kernel.prom
+
+newest=$(linux-version list | linux-version sort | tail -n 1)
+[[ -n ${newest} ]]
+reboot=0
+if [[ ${newest} != "$(uname -r)" || -e /run/reboot-required ]]; then reboot=1; fi
+
+policy=$(LC_ALL=C apt-cache policy linux-image-arm64)
+installed=$(awk '$1 == "Installed:" { print $2 }' <<<"${policy}")
+candidate=$(awk '$1 == "Candidate:" { print $2 }' <<<"${policy}")
+[[ -n ${installed} && -n ${candidate} ]]
+waiting=0
+if [[ ${installed} != "${candidate}" ]]; then waiting=1; fi
+
+cat >"${target}.new" <<EOF
+# HELP node_reboot_required 1 if a newer kernel is installed than the one that runs, or if a package asks for a reboot.
+# TYPE node_reboot_required gauge
+node_reboot_required ${reboot}
+# HELP node_kernel_update_waiting 1 if apt knows a newer kernel than the installed one.
+# TYPE node_kernel_update_waiting gauge
+node_kernel_update_waiting ${waiting}
+EOF
+chmod 0644 "${target}.new"
+mv "${target}.new" "${target}"

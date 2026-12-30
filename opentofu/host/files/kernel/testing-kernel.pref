@@ -1,0 +1,7 @@
+Package: *
+Pin: release n=forky
+Pin-Priority: 50
+
+Package: linux-image-arm64 linux-base linux-base-* linux-binary-* linux-modules-* linux-sysctl-defaults linux-image-7.*
+Pin: release n=forky
+Pin-Priority: 500

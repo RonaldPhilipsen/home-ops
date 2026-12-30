@@ -299,6 +299,46 @@ For a new key on the NAS:
 
 For a new key on the VPS, put its public key into `host/files/ipv6/wg-vps.conf` and apply `host`.
 
+## Kernel
+
+The NAS runs Debian 13, but its kernel comes from the next release, forky (Debian testing). The module `kernel` in `host` installs these parts:
+
+| Part | Task |
+| --- | --- |
+| `testing-kernel.sources`, `testing-kernel.pref` | The package source, and the pins. Only the kernel packages have the normal priority of 500. All others from forky have 50, so apt does not prefer them. |
+| `53unattended-kernel` | Lets unattended-upgrades install new kernels. It never reboots the NAS. |
+| `kernel-metrics.timer` | Tells the node exporter each hour if a reboot is needed or a kernel waits. The alerts are `NasRebootRequired` and `NasKernelUpdateWaiting`. |
+| `nas-reboot` | Checks the next start, and then reboots |
+
+When a kernel is installed, three hooks in `/etc/kernel/postinst.d` make it ready to start. `initramfs-tools` makes the initrd, `z-cm3588-dtbo` writes the board file to `/boot/dtbs`, and `zz-u-boot-menu` writes the boot menu `/boot/extlinux/extlinux.conf`. The newest kernel is the default. `z-cm3588-dtbo`, `/usr/local/share/cm3588` and `/etc/default/u-boot` are not in OpenTofu.
+
+### Reboot the NAS
+
+```sh
+sudo nas-reboot --check
+sudo nas-reboot
+```
+
+The script does not reboot if the files of the new kernel are not complete, the boot menu is wrong, dpkg has unfinished packages, the RAID is degraded, or `/etc/fstab` has an error. An error in `/etc/fstab` can stop the boot before SSH starts. The script also checks that no source of a bind mount is a symbolic link, because `mount` follows links at the boot.
+
+To reboot once at a fixed time, make a timer. It is only in memory, so it cannot run again after the reboot. If a check fails, the unit `nas-reboot-once.service` fails, and the alert `NodeSystemdServiceFailed` fires.
+
+```sh
+sudo systemd-run --unit=nas-reboot-once --on-calendar='2027-01-03 00:00:00' --timer-property=AccuracySec=1s /usr/local/sbin/nas-reboot
+systemctl list-timers nas-reboot-once.timer
+sudo systemctl stop nas-reboot-once.timer
+```
+
+The second command shows the timer, and the third one cancels it.
+
+### Start an older kernel
+
+unattended-upgrades does not remove old kernels. When the newest one works, remove them with `sudo apt autoremove`, and read the list before you agree.
+
+With the serial console (`ttyS2`, 1500000 baud), choose another entry in the first three seconds. Without it, start the NAS from the microSD card and mount the root partition of the eMMC. Then change `default l0` in `boot/extlinux/extlinux.conf` to the label of the older kernel, for example `default l1`. If the NAS starts, but the new kernel has a problem, make the same change on the NAS and run `sudo reboot`. The next kernel update writes the file again.
+
+To test `nas-reboot` without the NAS, run `opentofu/host/tests/reboot.sh`. It needs podman, but not root.
+
 ## Pi-hole
 
 `pihole/main.tf` holds the upstream servers, the block and allow lists, the single domains, the main DNS settings and the web server settings. These parts stay outside OpenTofu:

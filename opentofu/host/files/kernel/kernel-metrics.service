@@ -1,0 +1,16 @@
+[Unit]
+Description=Write the state of the kernel for the node exporter
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kernel-metrics
+RuntimeDirectory=node-exporter
+RuntimeDirectoryPreserve=yes
+# Root without any right to change the system
+CapabilityBoundingSet=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true

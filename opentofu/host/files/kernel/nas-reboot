@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Reboot the NAS into the newest installed kernel, but only if the next start can
+# work. If one check fails, the script names each problem and does not reboot.
+#   nas-reboot --check   only check
+#   nas-reboot           check, then reboot
+set -uo pipefail
+
+extlinux=/boot/extlinux/extlinux.conf
+fstab=/etc/fstab
+
+problems=0
+problem() {
+    echo "PROBLEM: $*" >&2
+    problems=$((problems + 1))
+}
+ok() { echo "ok: $*"; }
+
+# menu <label> <key>: a value of one entry in the boot menu
+menu() { awk -v label="${1}" -v key="${2}" '$1 == "label" { in_entry = ($2 == label) } in_entry && $1 == key { sub(/^[ \t]*[^ \t]+[ \t]+/, ""); print; exit }' "${extlinux}"; }
+
+# entry_files <label>: the kernel, the initrd and the board file of an entry exist,
+# and the eMMC gives them back without an error. The direct read goes around the
+# copy in memory.
+entry_files() {
+    local key path
+    for key in linux initrd fdt; do
+        path=$(menu "${1}" "${key}")
+        [[ -n ${path} && -s ${path} ]] || { problem "the boot entry ${1} has no usable ${key} file (${path:-none})"; return 1; }
+        dd if="${path}" iflag=direct bs=1M status=none 2>/dev/null | cmp -s - "${path}" \
+            || { problem "cannot read ${path} back from the disk"; return 1; }
+    done
+}
+
+check_kernel() {
+    local running newest default version modules module
+    running=$(uname -r)
+    newest=$(linux-version list | linux-version sort | tail -n 1)
+    if [[ ${newest} == "${running}" && ! -e /run/reboot-required ]]; then
+        problem "the newest kernel ${running} runs already, so no reboot is needed"
+    fi
+
+    default=$(awk '$1 == "default" { print $2; exit }' "${extlinux}")
+    version=$(menu "${default}" linux)
+    version=${version#/boot/vmlinuz-}
+    [[ -n ${version} && ${version} == "${newest}" ]] \
+        || problem "the boot menu starts '${version}', but the newest kernel is '${newest}'"
+    entry_files "${default}" || return
+    grep -qoE 'root=[^ ]+' /proc/cmdline && [[ " $(menu "${default}" append) " == *" $(grep -oE 'root=[^ ]+' /proc/cmdline) "* ]] \
+        || problem "the boot menu has another root partition than the running system"
+
+    # The bootloader reads only the files in the entry. These drivers find the
+    # eMMC with the root file system.
+    if modules=$(lsinitramfs "$(menu "${default}" initrd)" 2>/dev/null); then
+        for module in sdhci-of-dwcmshc rk808-regulator spi-rockchip ext4; do
+            grep -q "/${module}\.ko" <<<"${modules}" || problem "the initrd of ${version} has no driver ${module}"
+        done
+        # With this driver in the initrd, the start stopped once
+        ! grep -q '/cpufreq-dt\.ko' <<<"${modules}" || problem "the initrd of ${version} has the driver cpufreq-dt"
+    else
+        problem "cannot read the initrd of ${version}"
+    fi
+    [[ -s /usr/lib/modules/${version}/modules.dep ]] || problem "the modules of ${version} are not complete"
+
+    # The way back
+    local label fallback=''
+    while read -r label; do
+        [[ $(menu "${label}" linux) != "/boot/vmlinuz-${running}" ]] || { fallback=${label}; break; }
+    done < <(awk '$1 == "label" { print $2 }' "${extlinux}")
+    if [[ -z ${fallback} ]]; then
+        problem "the boot menu has no entry for the running kernel ${running}"
+    else
+        entry_files "${fallback}" && ok "boot menu: ${default} is ${version}, ${fallback} is the running ${running}"
+    fi
+}
+
+check_packages() {
+    local audit
+    if pgrep -x 'apt|apt-get|dpkg' >/dev/null || [[ $(systemctl is-active apt-daily-upgrade.service) == activating ]]; then
+        problem "apt or dpkg runs now"
+        return
+    fi
+    audit=$(dpkg --audit 2>&1) || true
+    if [[ -n ${audit} || -n $(ls -A /var/lib/dpkg/updates 2>/dev/null) ]]; then
+        problem "dpkg has unfinished packages: ${audit:-see /var/lib/dpkg/updates}"
+    else
+        ok "all packages are complete"
+    fi
+}
+
+check_raid() {
+    local array found=false
+    for array in /sys/block/md*/md; do
+        [[ -e ${array}/degraded ]] || continue
+        found=true
+        [[ $(<"${array}/degraded") == 0 ]] || problem "$(basename "$(dirname "${array}")") is degraded"
+        case $(<"${array}/sync_action") in
+            idle | check) ;;
+            *) problem "$(basename "$(dirname "${array}")") is busy: $(<"${array}/sync_action")" ;;
+        esac
+    done
+    if ${found}; then ok "checked the RAID"; else problem "no RAID array found"; fi
+}
+
+check_system_disk() {
+    local device errors
+    device=$(basename "$(findmnt -nro SOURCE --mountpoint /)")
+    errors=$(cat "/sys/fs/ext4/${device}/errors_count" 2>/dev/null) || errors=unknown
+    [[ ${errors} == 0 ]] || problem "the system disk ${device} has file system errors: ${errors}"
+    [[ ,$(findmnt -nro OPTIONS --mountpoint /), == *,rw,* ]] || problem "/ is read-only"
+    ok "checked the system disk"
+}
+
+# An error in /etc/fstab can stop the boot before SSH starts
+check_mounts() {
+    local output source target options real
+    output=$(findmnt --verify --tab-file "${fstab}" 2>&1) || problem "findmnt --verify: ${output}"
+    while read -r source target _ options _; do
+        [[ -n ${source} && ${source} != \#* && ${target} == /* ]] || continue
+        mountpoint -q "${target}" || { problem "${target} is in ${fstab}, but not mounted"; continue; }
+        [[ ${source} == /* && ${source} != /dev/* ]] || continue
+        # mount follows a symbolic link at the boot, and could then share
+        # another folder
+        real=$(realpath -e -- "${source}" 2>/dev/null) || real=''
+        [[ ${real} == "${source}" ]] || { problem "${source} is a symbolic link, is behind one, or is missing (${real:-missing})"; continue; }
+        if [[ ,${options}, == *,loop,* ]]; then
+            [[ -f ${source} ]] || { problem "${source} is not a file"; continue; }
+            real=$(losetup -nO BACK-INO "$(findmnt -nro SOURCE --mountpoint "${target}")" 2>/dev/null | tr -d ' ')
+            [[ ${real} == "$(stat -c %i "${source}")" ]] || problem "${source} is not the image that is mounted on ${target}"
+        else
+            [[ $(stat -c %d:%i "${source}") == "$(stat -c %d:%i "${target}")" ]] \
+                || problem "${source} is not the folder that is mounted on ${target}"
+        fi
+    done <"${fstab}"
+    ok "checked ${fstab} and the mounts"
+}
+
+case ${1:-} in
+    --check | '') ;;
+    *) echo "use: nas-reboot [--check]" >&2; exit 2 ;;
+esac
+[[ ${EUID} -eq 0 ]] || { echo "run this with sudo" >&2; exit 2; }
+
+check_kernel
+check_packages
+check_raid
+check_system_disk
+check_mounts
+
+if ((problems > 0)); then
+    echo "NO REBOOT: ${problems} problem(s), see above" >&2
+    exit 1
+fi
+echo "all checks passed"
+[[ ${1:-} != --check ]] || exit 0
+
+echo "rebooting"
+sync
+systemctl reboot

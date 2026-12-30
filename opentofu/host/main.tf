@@ -160,6 +160,18 @@ module "ipv6" {
   depends_on = [module.firewall]
 }
 
+# The kernel from the next Debian release, and nas-reboot. After otelcol, because
+# the node exporter must read the state of the kernel.
+module "kernel" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/kernel"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.ipv6]
+}
+
 # Last, because a mistake here stops the SSH login of the other modules
 module "sshd" {
   source = "./service"
@@ -168,7 +180,7 @@ module "sshd" {
   files         = "${path.module}/files/sshd"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.ipv6]
+  depends_on = [module.kernel]
 }
 
 moved {

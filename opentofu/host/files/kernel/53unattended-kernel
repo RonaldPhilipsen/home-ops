@@ -1,0 +1,10 @@
+// Let unattended-upgrades install the kernel from forky (Debian testing). The
+// pins in /etc/apt/preferences.d/testing-kernel decide which packages may come
+// from there: only the kernel has the normal priority of 500. All other
+// packages of forky have 50, so apt never chooses them over trixie.
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=forky,label=Debian";
+};
+
+// A new kernel starts at the next reboot. Choose that moment yourself.
+Unattended-Upgrade::Automatic-Reboot "false";

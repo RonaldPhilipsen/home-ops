@@ -52,6 +52,10 @@ While the NAS is down, the cluster cannot get new manifests, NFS files or S3 obj
     sudo apt install nfs-kernel-server rpcbind mdadm btrfs-progs rsyslog nginx curl jq sudo dnsutils unattended-upgrades
     ```
 
+6. The image starts the old kernel of FriendlyELEC. The NAS used the kernel of Debian and another bootloader. The files and the steps for this are only on your workstation, in `~/Documents/cm3588-migration`. Its script expects the old partition ID, so read it first. Until the hooks of that step are in `/etc/kernel/postinst.d`, the module `kernel` of `host` stops with an error. The kernel hook and the board file overlay come from `overlay/install-overlay.sh`.
+
+If you have a copy of the whole eMMC, write that to the eMMC instead. Then you can skip all of this.
+
 ### Set the address
 
 The NAS gets its address from DHCP. The address must be 172.16.20.7, because the cluster nodes use it for DNS, NFS and the registry.

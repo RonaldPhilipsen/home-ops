@@ -70,3 +70,40 @@ spec:
               The NAS has sent no file system metrics or no RAID metrics for 10 minutes. The OpenTelemetry agent, the node exporter, the NAS or the route to the cluster can be down.
           labels:
             severity: warning
+        - alert: NasRebootRequired
+          # The time is long, because the reboot needs a quiet moment
+          expr: |-
+            max(node_reboot_required{"host.name"="cm3588"}) == 1
+          for: 3d
+          annotations:
+            summary: The NAS needs a reboot
+            description: |
+              For 3 days, the NAS has a newer kernel than the one that runs, or a package asks for a reboot. Check with "sudo nas-reboot --check" and reboot with "sudo nas-reboot" at a quiet moment.
+          labels:
+            severity: warning
+        - alert: NasKernelUpdateWaiting
+          # unattended-upgrades runs once a day, so a new kernel normally waits
+          # for less than a day
+          expr: |-
+            max(node_kernel_update_waiting{"host.name"="cm3588"}) == 1
+          for: 3d
+          annotations:
+            summary: The NAS does not install a new kernel
+            description: |
+              A newer kernel for the NAS is available for 3 days, but unattended-upgrades did not install it. See /var/log/unattended-upgrades/unattended-upgrades.log on the NAS.
+          labels:
+            severity: warning
+        - alert: NasTextfileStale
+          # Timers on the NAS write these files each hour, for the node exporter.
+          # If one stops, the alerts on its values stay silent. The second part
+          # fires when the file is missing, for example after a reboot.
+          expr: |-
+            time() - max by (file) (node_textfile_mtime_seconds{"host.name"="cm3588"}) > 3 * 3600
+              or absent_over_time(node_reboot_required{"host.name"="cm3588"}[3h])
+          for: 10m
+          annotations:
+            summary: A check on the NAS does not run
+            description: |
+              A file in /run/node-exporter on the NAS is missing or older than 3 hours. See "systemctl list-timers" on the NAS.
+          labels:
+            severity: warning
