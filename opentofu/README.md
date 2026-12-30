@@ -1,6 +1,6 @@
 # OpenTofu
 
-This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for the groups in LLDAP, and for the domains at OVH. Each subdirectory is a separate configuration with its own state:
+This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for the groups in LLDAP, for the domains at OVH, and for the firewall of the VPS at netcup. Each subdirectory is a separate configuration with its own state:
 
 | Directory | Content | Access |
 | --- | --- | --- |
@@ -9,10 +9,11 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for th
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
 | `ovh` | The name servers and DS records of the domains at OVH, the zones at deSEC | The OVH API, as a service account, and the deSEC API |
+| `netcup` | The firewall policy `public` of the VPS | The SCP API of netcup, with your own login |
 
 ## Runs in the cluster
 
-tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/tofu-system/tofu-controller`. It reads `services`, `pihole`, `lldap` and `ovh` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password.
+tofu-controller runs OpenTofu in the cluster. The manifests are in `kubernetes/apps/tofu-system/tofu-controller`. It reads `services`, `pihole`, `lldap` and `ovh` from the same signed artifact as Flux. It never runs `host`, because the cluster must not have your sudo password. It never runs `netcup`, because the token for it has full access to the VPS.
 
 After a merge to `main`, the controller makes a plan and applies it without approval. If a run fails, the Flux Kustomization `tofu-nas`, `tofu-lldap` or `tofu-ovh` fails and sends an alert. To see the state and the last plan, run these commands:
 
@@ -299,6 +300,111 @@ The value `desec` in `domains.tf` is the stage of the domain. Merge one stage at
 
 To go back from `signed`, set the stage to `delegated` and wait for two days before you change the name servers.
 
+## Firewall of the VPS
+
+`netcup` manages the firewall policy `public` of the VPS at netcup. netcup applies the policy in front of the VPS, and drops all incoming traffic that no rule accepts. The rules and their purposes are in `netcup/main.tf`.
+
+These parts stay in the Server Control Panel (SCP) of netcup. Do not add them to OpenTofu:
+
+- The policy `ssh-home`. It has the address of your home, which changes. You assign it to the VPS only when you need SSH.
+- The list of policies on the network interface of the VPS. If OpenTofu managed this list, an apply would remove `ssh-home` while you need it.
+
+Only you apply `netcup`, from your workstation. The cluster must never run it or read its token. The token gives full access to the SCP, so it can also delete the disks and images of the VPS. We know no way to limit the token to the firewall. For the same reason, never add a `Terraform` resource for this directory.
+
+The provider `rixlhq/netcup` is a small community project, and it gets this token. Read the changes in its source code before you merge an update.
+
+### Create the token
+
+You need a refresh token of the SCP. These commands follow the [guide of the provider](https://github.com/rixlhq/terraform-provider-netcup/blob/v3.0.0/docs/guides/scp-authentication.md) and the [API description of netcup](https://www.servercontrolpanel.de/scp-core/api/v1/openapi). They are for fish, and they do not show the token.
+
+1. Ask for a login, and open the address that the second command shows. Log in and approve the request within 10 minutes.
+
+    ```fish
+    set oidc https://www.servercontrolpanel.de/realms/scp/protocol/openid-connect
+    set device (curl -sS -d client_id=scp -d 'scope=offline_access openid' $oidc/auth/device | string collect)
+    echo $device | jq -r .verification_uri_complete
+    ```
+
+2. Get the token. The second command must show `ok`.
+
+    ```fish
+    set login (curl -sS -d client_id=scp -d grant_type=urn:ietf:params:oauth:grant-type:device_code -d device_code=(echo $device | jq -r .device_code) $oidc/token | string collect)
+    echo $login | jq -r 'if .refresh_token then "ok" else .error end'
+    ```
+
+3. Find the number of your SCP user. This command shows the user of the last task in the SCP. The `username` must be your customer number. The `id` is the number that you need. If the command shows `null`, look for the number in the address or the account settings of the SCP.
+
+    ```fish
+    echo $login | jq -r '"Authorization: Bearer " + .access_token' | curl -sS -H @- 'https://www.servercontrolpanel.de/scp-core/api/v1/tasks?limit=1' | jq '.[0].executingUser | {id, username}'
+    ```
+
+4. Save both values in 1Password. Replace `12345` with the `id`. The item is `netcup-scp` in the vault `Personal`, because the cluster cannot read that vault. Its fields are `NETCUP_SCP_REFRESH_TOKEN` and `NETCUP_SCP_USER_ID`.
+
+    ```fish
+    set user_id 12345
+    echo $login | jq --arg user_id $user_id '{title: "netcup-scp", category: "API_CREDENTIAL", fields: [{id: "NETCUP_SCP_REFRESH_TOKEN", label: "NETCUP_SCP_REFRESH_TOKEN", type: "CONCEALED", value: .refresh_token}, {id: "NETCUP_SCP_USER_ID", label: "NETCUP_SCP_USER_ID", type: "STRING", value: $user_id}]}' | op item create --vault Personal - >/dev/null
+    set -e device login user_id
+    ```
+
+The token expires if you do not use it for 30 days. OpenTofu then stops with `invalid_grant`. Archive the item in 1Password and do these steps again.
+
+To revoke the token, run this command. Then make sure that the session is gone in the [account console](https://www.servercontrolpanel.de/realms/scp/account), and archive the item.
+
+```fish
+op read --no-newline op://Personal/netcup-scp/NETCUP_SCP_REFRESH_TOKEN | curl -sS -d client_id=scp -d token_type_hint=refresh_token --data-urlencode token@- https://www.servercontrolpanel.de/realms/scp/protocol/openid-connect/revoke
+```
+
+### Adopt the policy for the first time
+
+The first run finds the policy by its name and adopts it. It does not send any rule to netcup.
+
+1. In the SCP, save all rules of the policy `public`.
+2. Make a plan:
+
+    ```sh
+    cd opentofu
+    ./workstation.sh netcup init
+    ./workstation.sh netcup plan
+    ```
+
+3. The plan must end with this line:
+
+    ```text
+    Plan: 1 to import, 0 to add, 0 to change, 0 to destroy.
+    ```
+
+4. If it does, run `./workstation.sh netcup apply` and answer `yes`. The next plan then shows `No changes`.
+
+If the plan shows anything else, do not apply it:
+
+- `1 to change`: a rule in the SCP is different from `main.tf`. Compare the rules and their order. Correct the side that is wrong, and make a new plan.
+- `1 to add`: OpenTofu did not find the policy and wants to create a second one. Do not continue. Check `NETCUP_SCP_USER_ID` and the import block in `main.tf`.
+- An error about the number of policies: the SCP has no policy `public`, or more than one.
+- An error about a port: a rule in the SCP has a port that is not in `main.tf`.
+
+The state is only on your workstation. If you lose it, do these steps again.
+
+### Change a rule
+
+1. Change the list `rules` in `netcup/main.tf`, and merge the change. A merge changes nothing at netcup.
+2. Pull `main`, and run `./workstation.sh netcup plan`. The plan must show `0 to add, 1 to change, 0 to destroy`. It also shows `(known after apply)` for the ID and for the empty fields of all rules. This is normal. Look for the values that you changed.
+3. Run `./workstation.sh netcup apply`. netcup uses the new rules immediately.
+4. Check the services of the VPS.
+
+If the apply fails, make a new plan before you do anything else, because netcup can have the new rules already.
+
+A plan also shows changes that somebody made in the SCP, and an apply reverts them. There are two exceptions. The plan does not show a rule description that is only in the SCP, and the next change deletes it. For a port that is only in the SCP, the plan stops with an error. So, to remove only a port from a rule, remove it in the SCP and in `main.tf`.
+
+### Go back
+
+Revert the commit, pull `main`, and apply `netcup` again. If this does not work, correct the policy in the SCP. The SCP also works when the firewall blocks all traffic to the VPS.
+
+To stop using OpenTofu for the policy, run this command. The policy stays at netcup. Then delete the directory `netcup` and revoke the token.
+
+```sh
+./workstation.sh netcup state rm netcup_scp_user_firewall_policy.public
+```
+
 ## Secrets and state
 
 The secrets come from 1Password, and they are not in the plan or the state. Prepare your workstation once:
@@ -314,7 +420,7 @@ The state is a local file in each directory, and Git ignores it. If you lose the
 
 ## Install or update
 
-For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change to `host`, apply only `host`. The cluster applies later changes to the other directories. The script `workstation.sh` gets the secrets for all directories except `host`.
+For a new NAS, first follow [Disaster-recovery.md](../Disaster-recovery.md). It prepares the disks, NFS and Pi-hole. Then apply the directories in this order. For a later change to `host`, apply only `host`. The cluster applies later changes to the other directories, except `netcup`, see "Firewall of the VPS". The script `workstation.sh` gets the secrets for all directories except `host`.
 
 ```sh
 cd opentofu
@@ -328,7 +434,7 @@ tofu -chdir=host apply
 
 If you lost the state of `pihole`, but Pi-hole still has its lists, add `-var import_pihole=true` to the first `apply`. Make sure that the plan shows only imports. Do not use the import for a new Pi-hole, because it fails for a list that Pi-hole does not have.
 
-Renovate opens pull requests for new versions of Zot, Garage, Pi-hole, certbot and the OpenTofu providers. After you merge one, the cluster applies it. If the pull request changes `host`, pull `main` and apply `host` yourself. Run `init` first.
+Renovate opens pull requests for new versions of Zot, Garage, Pi-hole, certbot and the OpenTofu providers. After you merge one, the cluster applies it. If the pull request changes `host` or `netcup`, pull `main` and apply that directory yourself. Run `init` first.
 
 The name `registry.rphilipsen.nl` comes from `dnsendpoint-nas.yaml` in the cluster. If you build a new Pi-hole and a new cluster at the same time, add the record to Pi-hole by hand first.
 

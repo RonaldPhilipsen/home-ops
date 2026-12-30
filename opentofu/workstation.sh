@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Run OpenTofu in "services", "pihole", "lldap" or "ovh" with the secrets from 1Password.
-# Usage: workstation.sh <services|pihole|lldap|ovh> <arguments of tofu>...
+# Run OpenTofu in "services", "pihole", "lldap", "ovh" or "netcup" with the secrets from 1Password.
+# Usage: workstation.sh <services|pihole|lldap|ovh|netcup> <arguments of tofu>...
 set -Eeuo pipefail
 
-directory="${1:?services, pihole, lldap or ovh}"
+directory="${1:?services, pihole, lldap, ovh or netcup}"
 shift
 cd "$(dirname "$(readlink -f "${0}")")/${directory}"
 
@@ -42,6 +42,12 @@ case "${directory}" in
         OVH_CLIENT_SECRET=$(admin_read ovh/OVH_CLIENT_SECRET)
         DESEC_API_TOKEN=$(admin_read desec/DESEC_API_TOKEN)
         export OVH_CLIENT_ID OVH_CLIENT_SECRET DESEC_API_TOKEN
+        ;;
+    netcup)
+        # In the vault Personal, because the cluster must not read this token
+        NETCUP_SCP_REFRESH_TOKEN=$(op read op://Personal/netcup-scp/NETCUP_SCP_REFRESH_TOKEN)
+        TF_VAR_user_id=$(op read op://Personal/netcup-scp/NETCUP_SCP_USER_ID)
+        export NETCUP_SCP_REFRESH_TOKEN TF_VAR_user_id
         ;;
     *)
         echo "unknown directory: ${directory}" >&2
