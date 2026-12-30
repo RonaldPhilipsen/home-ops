@@ -325,7 +325,7 @@ spec:
           rules:
             - apiGroups: [""]
               resources: [secrets]
-              resourceNames: [garage-secret, zot-metrics-auth]
+              resourceNames: [garage-secret, linstor-client-tls, zot-metrics-auth]
               verbs: [get]
         - apiVersion: rbac.authorization.k8s.io/v1
           kind: RoleBinding
