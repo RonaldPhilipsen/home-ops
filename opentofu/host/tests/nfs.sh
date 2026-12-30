@@ -104,6 +104,7 @@ run rm /usr/local/bin/mount
 all_have rw,relatime
 run cmp /fstab.nas /etc/fstab || fail "the previous fstab is not back"
 [[ -z $(run sh -c 'ls /etc/fstab.*' 2>/dev/null) ]] || fail "a temporary file is left"
+[[ -z $(run sh -c 'ls -d /etc/systemd/system/exports-*' 2>/dev/null) ]] || fail "a condition is left"
 ok "a failure restores the options and the file"
 
 run sh -c "sed '/Photos/d' /fstab.nas >/etc/fstab"
@@ -111,6 +112,12 @@ if run /files/mounts/install.sh >/dev/null 2>&1; then fail "the script accepted 
 all_have rw,relatime
 run cp /fstab.nas /etc/fstab
 ok "a missing line changes nothing"
+
+run sh -c 'mv /disk/Photos /disk/real && ln -s /disk/real /disk/Photos'
+if run /files/mounts/install.sh >/dev/null 2>&1; then fail "the script accepted a link"; fi
+run cmp /fstab.nas /etc/fstab || fail "the script changed fstab in spite of a link"
+run sh -c 'rm /disk/Photos && mv /disk/real /disk/Photos'
+ok "a share folder that is a link changes nothing"
 
 # --- The normal run ---------------------------------------------------------------
 
@@ -159,3 +166,25 @@ if run /broken/install.sh >/dev/null 2>&1; then fail "the script accepted a wron
 run cmp /files/nfs/exports /etc/exports || fail "the previous exports are not back"
 [[ $(run exportfs -s | wc -l) -eq ${count} ]] || fail "not all exports are active after the failure"
 ok "wrong exports restore the previous ones"
+
+# Without mountpoint, a client can reach the system disk through the empty folder
+# below a share that is not mounted
+if grep -E '^/exports/' "${files}/nfs/exports" | tr ' ' '\n' | grep '(' | grep -v mountpoint; then
+    fail "an export has no option mountpoint"
+fi
+ok "all shares are exported only while they are mounted"
+
+# --- A share folder that is a link at the start -----------------------------------
+
+run sh -c 'mv /disk/Volsync /disk/real && ln -s /etc /disk/Volsync'
+restart
+if run mountpoint -q /exports/Volsync; then fail "the NAS mounted a link"; fi
+[[ -z $(run ls -A /exports/Volsync) ]] || fail "the folder below the mount is not empty"
+for share in Media Photos config data; do
+    run mountpoint -q "/exports/${share}" || fail "/exports/${share} is not mounted"
+done
+run systemctl is-active --quiet local-fs.target || fail "the start stopped at the mounts"
+run sh -c 'rm /disk/Volsync && mv /disk/real /disk/Volsync'
+run systemctl start exports-Volsync.mount
+all_have rw,nosuid,nodev,relatime
+ok "the NAS starts without a share folder that is a link, and mounts the folder later"

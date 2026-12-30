@@ -2,6 +2,10 @@
 # Mount the data disk and the shares with nosuid and nodev. Nothing on the NAS
 # needs a setuid program or a device file there. The options change nothing for the
 # NFS clients. OpenTofu runs this as root. Safe to run again.
+# It also gives each share a condition for systemd: a folder that is a symbolic
+# link is not mounted. Root on an NFS client can replace a folder with a link, and
+# mount would follow it, for example to /etc. The NAS then still starts, and the
+# option mountpoint in /etc/exports keeps the empty folder below the mount private.
 # The script changes only the options of these lines in /etc/fstab, because a
 # wrong line can stop the boot. All other lines stay as they are. It does not
 # unmount anything and restarts no service. If a step fails, it restores the
@@ -21,6 +25,7 @@ wanted=(nosuid nodev)
 fstab=/etc/fstab
 new=/etc/fstab.opentofu-new
 backup=/var/backups/opentofu-fstab
+condition=10-home-ops-no-link.conf
 
 # has_wanted <options>: succeeds if the options contain all wanted ones
 has_wanted() {
@@ -39,6 +44,9 @@ all_options() { findmnt -nro OPTIONS --mountpoint "${1}"; }
 # /etc/fstab, and "defaults" there turns off options such as ro.
 set_options() { mount --options-source disable -o "remount,bind,${2}" "${1}"; }
 
+# source_of <target>: the folder or disk of a mount in /etc/fstab
+source_of() { awk -v target="${1}" '$1 !~ /^#/ && $2 == target { print $1 }' "${fstab}"; }
+
 # sorted <options>: one option on each line, without the wanted ones
 sorted() { tr ',' '\n' <<<"${1}" | grep -vxF "$(printf '%s\n' "${wanted[@]}")" | sort; }
 
@@ -50,6 +58,10 @@ for target in "${mounts[@]}"; do
         || { echo "${target} is not mounted exactly once. Nothing changed." >&2; exit 1; }
     [[ $(awk -v target="${target}" '$1 !~ /^#/ && $2 == target' "${fstab}" | wc -l) -eq 1 ]] \
         || { echo "${fstab} must have exactly one line for ${target}. Nothing changed." >&2; exit 1; }
+    [[ ${target} == /exports/* ]] || continue
+    source=$(source_of "${target}")
+    [[ $(realpath -e -- "${source}") == "${source}" ]] \
+        || { echo "${source} is a symbolic link, or is behind one. Nothing changed." >&2; exit 1; }
 done
 
 trap 'rm -f "${new}"' EXIT
@@ -82,10 +94,12 @@ findmnt --verify --tab-file "${new}" >&2 \
 
 # For each changed mount, the options that bring back the previous state
 declare -A undo=()
+# For each changed condition file, its previous text, or nothing for a new file
+declare -A conditions=()
 fstab_changed=false
 
 rollback() {
-    local status=$? target
+    local status=$? target file
     trap - EXIT
     set +e
     rm -f "${new}"
@@ -94,8 +108,16 @@ rollback() {
         for target in "${!undo[@]}"; do set_options "${target}" "${undo[${target}]}"; done
         if [[ ${fstab_changed} == true ]]; then
             cp -p "${backup}" "${new}" && sync "${new}" && mv "${new}" "${fstab}"
-            systemctl daemon-reload
         fi
+        for file in "${!conditions[@]}"; do
+            if [[ -n ${conditions[${file}]} ]]; then
+                printf '%s\n' "${conditions[${file}]}" >"${file}"
+            else
+                rm -f "${file}"
+                rmdir --ignore-fail-on-non-empty "$(dirname "${file}")"
+            fi
+        done
+        systemctl daemon-reload
     fi
     exit "${status}"
 }
@@ -111,6 +133,22 @@ if ! cmp -s "${new}" "${fstab}"; then
     sync /etc
 fi
 
+# A condition, not an assertion: the start of the NAS goes on without the share
+for target in "${mounts[@]}"; do
+    [[ ${target} == /exports/* ]] || continue
+    file=/etc/systemd/system/$(systemd-escape --path --suffix=mount "${target}").d/${condition}
+    text="# OpenTofu installs this file from opentofu/host/files/mounts in home-ops
+[Unit]
+ConditionPathIsSymbolicLink=!$(source_of "${target}")"
+    previous=''
+    if [[ -f ${file} ]]; then previous=$(<"${file}"); fi
+    [[ ${previous} != "${text}" ]] || continue
+    conditions[${file}]=${previous}
+    install -d -m 0755 -o root -g root "$(dirname "${file}")"
+    printf '%s\n' "${text}" >"${file}"
+    chmod 0644 "${file}"
+done
+
 # systemd makes its mount units from /etc/fstab. This mounts nothing.
 systemctl daemon-reload
 for target in "${mounts[@]}"; do
@@ -118,6 +156,8 @@ for target in "${mounts[@]}"; do
     has_wanted "$(sed -n 's/^Options=//p' "/run/systemd/generator/${unit}")" \
         || { echo "${unit} does not have the options" >&2; exit 1; }
     systemctl is-active --quiet "${unit}" || { echo "${unit} is not active" >&2; exit 1; }
+    [[ ${target} != /exports/* || $(systemctl show -P DropInPaths "${unit}") == *"/${condition}"* ]] \
+        || { echo "${unit} does not have the condition" >&2; exit 1; }
 done
 
 # A bind mount keeps its own options, so change each mount
@@ -137,4 +177,4 @@ for target in "${mounts[@]}"; do
         || { printf '%s changed from:\n%s\nto:\n%s\n' "${target}" "${before}" "${after}" >&2; exit 1; }
 done
 
-echo "the data disk and the shares have the options ${wanted[*]}"
+echo "the data disk and the shares have the options ${wanted[*]}, and no share follows a link"

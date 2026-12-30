@@ -214,6 +214,16 @@ The module `mounts` gives `/mnt/storage` and the five shares the options `nosuid
 
 A service with its own view of the file system, such as Garage or Pi-hole, gets the new options at its next start.
 
+The module `mounts` also protects the shares against a swapped folder. Root on an NFS client can possibly replace a folder in `/mnt/storage` with a symbolic link, for example to `/etc`. Without protection, the NAS mounts and exports that target at the next start. Each of the five mounts has the condition `ConditionPathIsSymbolicLink`, so systemd skips a folder that is a link. The NAS then starts without that share. The option `mountpoint` in `/etc/exports` makes sure that the clients do not get the empty folder below the mount, which is on the system disk.
+
+If a share is missing after a start, look for a link:
+
+```sh
+find /mnt/storage -maxdepth 1 -type l
+```
+
+A link there is a sign of an attack, because nothing on the NAS makes one. Find out where it came from before you restore the folder. Then run `sudo systemctl start exports-<share>.mount`.
+
 To see the options, run this command on the NAS. Each line must show `nosuid,nodev`:
 
 ```sh
@@ -222,7 +232,7 @@ findmnt -rno TARGET,OPTIONS | grep -E '^/(mnt/storage|exports/)'
 
 To test both modules without the NAS, run `opentofu/host/tests/nfs.sh`. It needs podman, but not root.
 
-To go back, revert the commit and apply `host`. This does not remove the mount options. To remove them, restore `/var/backups/opentofu-fstab` to `/etc/fstab` and reboot.
+To go back, revert the commit and apply `host`. This does not remove the mount options and the conditions. To remove the options, restore `/var/backups/opentofu-fstab` to `/etc/fstab` and reboot. To remove the conditions, delete the files `10-home-ops-no-link.conf` in `/etc/systemd/system/exports-*.mount.d` and run `sudo systemctl daemon-reload`.
 
 ## IPv6
 
