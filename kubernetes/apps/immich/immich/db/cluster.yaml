@@ -42,6 +42,12 @@ spec:
     clientCASecret: postgres-client-ca
     replicationTLSSecret: immich-postgres-replication-tls
   postgresql:
+    # A commit waits until the replica has it on disk, so a failover loses no
+    # data. While the replica is away, the primary goes on without it.
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
     # Image-volume extensions (PostgreSQL 18+): CNPG mounts each image at
     # /extensions/<name> and adds lib/ and share/ to the search paths.
     # The catalog has the images. vchord is the pgsty fork.
