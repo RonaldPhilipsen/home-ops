@@ -37,8 +37,9 @@ spec:
         name: renovate-webhook
         key: WEBHOOK_TOKEN
     # Forgejo lets only a repository admin change webhooks, and the account
-    # "renovate" has write access. So the operator uses a token of the owner
-    # for this (externalsecret.yaml). The Renovate jobs do not get that token.
+    # "renovate" has write access. So the operator uses a token of the account
+    # "renovate-webhook" for this (externalsecret.yaml), which must be an admin
+    # collaborator of each repository. The Renovate jobs do not get that token.
     sync:
       enabled: true
       secretRef:

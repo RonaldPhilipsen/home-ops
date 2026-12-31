@@ -47,7 +47,7 @@ register forgejo-runner-slides ronald245/slides
 
 # The accounts of Renovate and Konflate. They are restricted, so they see only
 # public repositories and those that have them as a collaborator. Nobody needs the
-# passwords, because both use an access token (kubernetes/apps/renovate/
+# passwords, because all use an access token (kubernetes/apps/renovate/
 # renovate-operator/config and kubernetes/apps/flux-system/konflate).
 account() {
   forgejo admin user list | awk -v name="$1" '$2 == name { found = 1 } END { exit !found }' ||
@@ -57,6 +57,9 @@ account() {
     echo "warning: $1 account not created"
 }
 account renovate Renovate
+# Manages the webhooks of the Renovate operator. Add it as a collaborator with
+# admin access to each repository that has the account "renovate".
+account renovate-webhook "Renovate webhooks"
 account konflate Konflate
 
 set -- --name authelia --provider openidConnect \
