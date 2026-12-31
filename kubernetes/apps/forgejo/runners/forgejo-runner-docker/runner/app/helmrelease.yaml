@@ -29,7 +29,7 @@ spec:
           address: unix:///plugin/forgejo-runner-k8s.sock
           options:
             namespace: forgejo-runner-docker
-            # A job pod can wait for room on a worker node
+            # A job pod can wait for room on a node
             poll_timeout: 1h
             labels: app.kubernetes.io/name=forgejo-job
             # For containers without resources, such as "services:"
@@ -40,7 +40,7 @@ spec:
               limits:
                 memory: 1Gi
       runner:
-        # The worker nodes have memory for one of these jobs and one heavy job
+        # The nodes must have memory for one of these jobs and one heavy job
         # at a time. A job without a node waits at most poll_timeout.
         capacity: 1
         labels:
@@ -54,14 +54,6 @@ spec:
         # Root in the job, also in the privileged container, is an
         # unprivileged user on the node. Never remove this line.
         hostUsers: false
-        # CI jobs run code from pull requests, so not on the control plane
-        affinity:
-          nodeAffinity:
-            requiredDuringSchedulingIgnoredDuringExecution:
-              nodeSelectorTerms:
-                - matchExpressions:
-                    - key: node-role.kubernetes.io/control-plane
-                      operator: DoesNotExist
         automountServiceAccountToken: false
         enableServiceLinks: false
         # One budget for the job and the images that it builds: a user
@@ -71,7 +63,8 @@ spec:
             cpu: 250m
             memory: 6Gi
           limits:
-            cpu: "4"
+            # The smallest node has 4 CPUs: leave one for the system
+            cpu: "3"
             memory: 8Gi
         initContainers:
           - name: dind

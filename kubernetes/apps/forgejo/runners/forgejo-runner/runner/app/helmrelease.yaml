@@ -31,7 +31,7 @@ spec:
           address: unix:///plugin/forgejo-runner-k8s.sock
           options:
             namespace: forgejo-runner
-            # A job pod can wait for room on a worker node
+            # A job pod can wait for room on a node
             poll_timeout: 1h
             labels: app.kubernetes.io/name=forgejo-job
             # For containers without resources, such as "services:"
@@ -42,7 +42,7 @@ spec:
               limits:
                 memory: 1Gi
       runner:
-        # The worker nodes have memory for one of these jobs and one docker job
+        # The nodes must have memory for one of these jobs and one docker job
         # at a time. A job without a node waits at most poll_timeout.
         capacity: 1
         labels:
@@ -53,14 +53,6 @@ spec:
       # Not used here
       podspec-default.yaml: null
       podspec-heavy.yaml: |
-        # CI jobs run code from pull requests, so not on the control plane
-        affinity:
-          nodeAffinity:
-            requiredDuringSchedulingIgnoredDuringExecution:
-              nodeSelectorTerms:
-                - matchExpressions:
-                    - key: node-role.kubernetes.io/control-plane
-                      operator: DoesNotExist
         hostUsers: false
         automountServiceAccountToken: false
         enableServiceLinks: false
@@ -91,7 +83,8 @@ spec:
                 cpu: 250m
                 memory: 6Gi
               limits:
-                cpu: "8"
+                # The smallest node has 4 CPUs: leave one for the system
+                cpu: "3"
                 memory: 8Gi
             securityContext:
               allowPrivilegeEscalation: false

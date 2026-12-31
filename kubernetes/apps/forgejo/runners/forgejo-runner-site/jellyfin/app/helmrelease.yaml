@@ -35,7 +35,7 @@ spec:
           address: unix:///plugin/forgejo-runner-k8s.sock
           options:
             namespace: forgejo-runner-site
-            # A job pod can wait for room on a worker node
+            # A job pod can wait for room on a node
             poll_timeout: 1h
             labels: app.kubernetes.io/name=forgejo-job-jellyfin
             # For containers without resources, such as "services:"

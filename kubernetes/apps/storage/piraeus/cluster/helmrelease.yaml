@@ -180,10 +180,16 @@ spec:
                     memory: 32Mi
             containers:
               - name: linstor-satellite
+                # Java needs CPU to start and for each health check. With less,
+                # CI jobs on a full node made the checks time out, and the
+                # satellite restarted again and again.
                 resources:
                   requests:
-                    cpu: 10m
+                    cpu: 250m
                     memory: 448Mi
+                # 5 minutes to start (every 10 seconds). The default is 3 tries.
+                startupProbe:
+                  failureThreshold: 30
               - name: drbd-reactor
                 resources:
                   requests:
