@@ -305,6 +305,15 @@ spec:
             namespace: envoy-gateway
             sectionName: https
         rules:
+          # A browser sends Origin and needs the CORS headers of Silo. The login
+          # page of the Jellyfin plugin for Grayjay does this on the kiosks.
+          - matches:
+              - path: { type: Exact, value: /QuickConnect/Enabled }
+                headers:
+                  - { type: RegularExpression, name: Origin, value: ".+" }
+            backendRefs:
+              - name: *app
+                port: *jfport
           # See quick-connect-enabled.yaml
           - matches:
               - path: { type: Exact, value: /QuickConnect/Enabled }
