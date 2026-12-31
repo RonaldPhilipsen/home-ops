@@ -9,4 +9,5 @@ resources:
   - ./database.yaml
   - ./externalsecret-backup.yaml
   - ./objectstore.yaml
+  - ./podmonitor.yaml
   - ./scheduledbackup.yaml

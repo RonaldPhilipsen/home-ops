@@ -104,14 +104,9 @@ spec:
         login: true
         superuser: true
         disablePassword: true
-  monitoring:
-    enablePodMonitor: true
   resources:
     requests:
       cpu: 250m
       memory: 512Mi
     limits:
       memory: 2Gi
-  nodeMaintenanceWindow:
-    inProgress: false
-    reusePVC: true

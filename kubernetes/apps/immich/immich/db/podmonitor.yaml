@@ -1,0 +1,14 @@
+---
+# Not named immich-postgres: the operator deletes its own PodMonitor of that name
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/podmonitor_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: immich-postgres-instances
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: immich-postgres
+      cnpg.io/podRole: instance
+  podMetricsEndpoints:
+    - port: metrics
