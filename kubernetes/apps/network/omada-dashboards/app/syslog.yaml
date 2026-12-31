@@ -18,7 +18,7 @@ spec:
       "annotations": {
         "list": []
       },
-      "description": "Interpret Omada gateway, AP, switch and controller syslog records stored in VictoriaLogs. All panels filter on facility_text, which is only set for syslog data, so Kubernetes logs and events are excluded.",
+      "description": "Interpret Omada gateway, AP, switch and controller syslog records stored in VictoriaLogs. All panels select the syslog stream, the only one with just a cluster name, so VictoriaLogs does not read the Kubernetes logs. Most panels also filter on facility_text, which is only set for syslog data.",
       "editable": true,
       "fiscalYearStartMonth": 0,
       "graphTooltip": 1,
@@ -107,7 +107,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:* | stats sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | stats sum(dedup_count) as events",
               "queryType": "stats",
               "refId": "A"
             }
@@ -179,7 +179,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:* | first 1 by (_time desc) | math (now() - _time) / 1000000000 as lag_s | stats max(lag_s) as lag_s",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | first 1 by (_time desc) | math (now() - _time) / 1000000000 as lag_s | stats max(lag_s) as lag_s",
               "queryType": "stats",
               "refId": "A"
             }
@@ -243,7 +243,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats sum(dedup_count) as blocks",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats sum(dedup_count) as blocks",
               "queryType": "stats",
               "refId": "A"
             }
@@ -307,7 +307,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats count_uniq(src_ip) as clients",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats count_uniq(src_ip) as clients",
               "queryType": "stats",
               "refId": "A"
             }
@@ -371,7 +371,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user hostname:dhcp_server | stats sum(dedup_count) as leases",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user hostname:dhcp_server | stats sum(dedup_count) as leases",
               "queryType": "stats",
               "refId": "A"
             }
@@ -435,7 +435,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:* _msg:\"conflicted ip\" | stats sum(dedup_count) as conflicts",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* _msg:\"conflicted ip\" | stats sum(dedup_count) as conflicts",
               "queryType": "stats",
               "refId": "A"
             }
@@ -499,7 +499,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "_msg:\"[ap:\" | stats sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} _msg:\"[ap:\" | stats sum(dedup_count) as events",
               "queryType": "stats",
               "refId": "A"
             }
@@ -563,7 +563,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:(local3 OR auth) | stats sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:(local3 OR auth) | stats sum(dedup_count) as events",
               "queryType": "stats",
               "refId": "A"
             }
@@ -670,7 +670,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:* | format \"Syslog\" as source | format if (_msg:\"[ACL]\") \"Firewall ACL\" as source | format if (hostname:dhcp_server) \"DHCP\" as source | format if (_msg:\"[ap:\") \"Wireless AP\" as source | format if (_msg:\"conflicted ip\") \"IP conflict\" as source | format if (switch_model:*) \"Switch\" as source | format if (facility_text:local3) \"Controller audit\" as source | format if (facility_text:auth) \"Auth\" as source | stats by (source) sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | format \"Syslog\" as source | format if (_msg:\"[ACL]\") \"Firewall ACL\" as source | format if (hostname:dhcp_server) \"DHCP\" as source | format if (_msg:\"[ap:\") \"Wireless AP\" as source | format if (_msg:\"conflicted ip\") \"IP conflict\" as source | format if (switch_model:*) \"Switch\" as source | format if (facility_text:local3) \"Controller audit\" as source | format if (facility_text:auth) \"Auth\" as source | stats by (source) sum(dedup_count) as events",
               "legendFormat": "{{source}}",
               "queryType": "statsRange",
               "refId": "A"
@@ -765,7 +765,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:* | stats by (severity_text) sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | stats by (severity_text) sum(dedup_count) as events",
               "legendFormat": "{{severity_text}}",
               "queryType": "statsRange",
               "refId": "A"
@@ -828,7 +828,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:* | format \"Syslog\" as source | format if (_msg:\"[ACL]\") \"Firewall ACL\" as source | format if (hostname:dhcp_server) \"DHCP\" as source | format if (_msg:\"[ap:\") \"Wireless AP\" as source | format if (_msg:\"conflicted ip\") \"IP conflict\" as source | format if (switch_model:*) \"Switch\" as source | format if (facility_text:local3) \"Controller audit\" as source | format if (facility_text:auth) \"Auth\" as source | stats by (source) sum(dedup_count) as events | sort by (events desc)",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | format \"Syslog\" as source | format if (_msg:\"[ACL]\") \"Firewall ACL\" as source | format if (hostname:dhcp_server) \"DHCP\" as source | format if (_msg:\"[ap:\") \"Wireless AP\" as source | format if (_msg:\"conflicted ip\") \"IP conflict\" as source | format if (switch_model:*) \"Switch\" as source | format if (facility_text:local3) \"Controller audit\" as source | format if (facility_text:auth) \"Auth\" as source | stats by (source) sum(dedup_count) as events | sort by (events desc)",
               "legendFormat": "{{source}}",
               "queryType": "stats",
               "refId": "A"
@@ -936,7 +936,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats sum(dedup_count) as blocks",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats sum(dedup_count) as blocks",
               "legendFormat": "Blocked",
               "queryType": "statsRange",
               "refId": "A"
@@ -1003,7 +1003,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (src_ip, src_mac) sum(dedup_count) as blocks | sort by (blocks desc) | limit 10",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (src_ip, src_mac) sum(dedup_count) as blocks | sort by (blocks desc) | limit 10",
               "queryType": "stats",
               "refId": "A"
             }
@@ -1095,7 +1095,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (dst_ip, dst_port, proto) sum(dedup_count) as blocks | sort by (blocks desc) | limit 10",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (dst_ip, dst_port, proto) sum(dedup_count) as blocks | sort by (blocks desc) | limit 10",
               "queryType": "stats",
               "refId": "A"
             }
@@ -1188,7 +1188,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (rule_id, action) sum(dedup_count) as events | sort by (events desc) | limit 10",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (rule_id, action) sum(dedup_count) as events | sort by (events desc) | limit 10",
               "queryType": "stats",
               "refId": "A"
             }
@@ -1276,7 +1276,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (proto) sum(dedup_count) as events | sort by (events desc)",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (proto) sum(dedup_count) as events | sort by (events desc)",
               "legendFormat": "{{proto}}",
               "queryType": "stats",
               "refId": "A"
@@ -1343,7 +1343,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (dst_port, proto) sum(dedup_count) as events | sort by (events desc) | limit 10",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (dst_port, proto) sum(dedup_count) as events | sort by (events desc) | limit 10",
               "queryType": "stats",
               "refId": "A"
             }
@@ -1476,7 +1476,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user hostname:dhcp_server | stats sum(dedup_count) as leases",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user hostname:dhcp_server | stats sum(dedup_count) as leases",
               "legendFormat": "Leases",
               "queryType": "statsRange",
               "refId": "A"
@@ -1541,7 +1541,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user hostname:dhcp_server | extract \"allocated IP address <lease_ip> for the [client:<client_mac> ]\" | stats count_uniq(client_mac) as clients",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user hostname:dhcp_server | extract \"allocated IP address <lease_ip> for the [client:<client_mac> ]\" | stats count_uniq(client_mac) as clients",
               "queryType": "stats",
               "refId": "A"
             }
@@ -1605,7 +1605,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user hostname:dhcp_server | extract \"allocated IP address <lease_ip> for the [client:<client_mac> ]\" | stats count_uniq(lease_ip) as addresses",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user hostname:dhcp_server | extract \"allocated IP address <lease_ip> for the [client:<client_mac> ]\" | stats count_uniq(lease_ip) as addresses",
               "queryType": "stats",
               "refId": "A"
             }
@@ -1664,7 +1664,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:user hostname:dhcp_server | extract \"allocated IP address <lease_ip> for the [client:<client_mac> ]\" | fields _time, lease_ip, client_mac | sort by (_time desc) | limit 100",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user hostname:dhcp_server | extract \"allocated IP address <lease_ip> for the [client:<client_mac> ]\" | fields _time, lease_ip, client_mac | sort by (_time desc) | limit 100",
               "queryType": "instant",
               "refId": "A"
             }
@@ -1796,7 +1796,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:* _msg:\"conflicted ip\" | stats sum(dedup_count) as conflicts",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* _msg:\"conflicted ip\" | stats sum(dedup_count) as conflicts",
               "legendFormat": "Conflicts",
               "queryType": "statsRange",
               "refId": "A"
@@ -1856,7 +1856,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:* _msg:\"conflicted ip\" | extract \"conflicted ip: <conflict_ip>\" | fields _time, conflict_ip, _msg | sort by (_time desc) | limit 100",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* _msg:\"conflicted ip\" | extract \"conflicted ip: <conflict_ip>\" | fields _time, conflict_ip, _msg | sort by (_time desc) | limit 100",
               "queryType": "instant",
               "refId": "A"
             }
@@ -1988,7 +1988,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "_msg:\"[ap:\" | extract \"[ap:<ap_name>:<ap_mac>]\" | stats by (ap_name) sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} _msg:\"[ap:\" | extract \"[ap:<ap_name>:<ap_mac>]\" | stats by (ap_name) sum(dedup_count) as events",
               "legendFormat": "{{ap_name}}",
               "queryType": "statsRange",
               "refId": "A"
@@ -2048,7 +2048,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "_msg:\"[ap:\" | extract \"[ap:<ap_name>:<ap_mac>] <ap_event>\" | fields _time, ap_name, ap_mac, ap_event | sort by (_time desc) | limit 100",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} _msg:\"[ap:\" | extract \"[ap:<ap_name>:<ap_mac>] <ap_event>\" | fields _time, ap_name, ap_mac, ap_event | sort by (_time desc) | limit 100",
               "queryType": "instant",
               "refId": "A"
             }
@@ -2141,7 +2141,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:local3 | extract '\"operation\":\"<operation>\"' | stats by (operation) sum(dedup_count) as events | sort by (events desc) | limit 20",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:local3 | extract '\"operation\":\"<operation>\"' | stats by (operation) sum(dedup_count) as events | sort by (events desc) | limit 20",
               "queryType": "stats",
               "refId": "A"
             }
@@ -2225,7 +2225,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:local3 | extract '\"operation\":\"<operation>\"' | fields _time, operation, _msg | sort by (_time desc) | limit 100",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:local3 | extract '\"operation\":\"<operation>\"' | fields _time, operation, _msg | sort by (_time desc) | limit 100",
               "queryType": "instant",
               "refId": "A"
             }
@@ -2295,7 +2295,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:auth | fields _time, _msg | sort by (_time desc) | limit 200",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:auth | fields _time, _msg | sort by (_time desc) | limit 200",
               "queryType": "instant",
               "refId": "A"
             }
@@ -2353,7 +2353,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "facility_text:$facility severity_text:$severity  host.name: syslog-collector $search",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:$facility severity_text:$severity  host.name: syslog-collector $search",
               "queryType": "instant",
               "refId": "A"
             }
