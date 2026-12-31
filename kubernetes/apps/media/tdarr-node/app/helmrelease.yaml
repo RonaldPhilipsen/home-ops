@@ -82,7 +82,7 @@ spec:
               # The chip has one small video engine, and Jellyfin uses it too
               transcodegpuWorkers: "1"
               transcodecpuWorkers: "0"
-              healthcheckgpuWorkers: "0"
+              healthcheckgpuWorkers: "1"
               healthcheckcpuWorkers: "0"
               # The root filesystem is read-only. Without this, ffmpeg logs at
               # each start that it cannot make the cache folder.

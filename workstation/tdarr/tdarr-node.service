@@ -23,7 +23,7 @@ Environment=mkvpropeditPath=/usr/bin/mkvpropedit
 # do their checks on the processor in that time.
 Environment=transcodegpuWorkers=4
 Environment=transcodecpuWorkers=0
-Environment=healthcheckgpuWorkers=0
+Environment=healthcheckgpuWorkers=1
 Environment=healthcheckcpuWorkers=0
 # install.sh installs the pinned version. The server asks nodes to update
 # themselves by default.
