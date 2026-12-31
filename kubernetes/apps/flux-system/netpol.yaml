@@ -52,12 +52,41 @@ spec:
         - ports:
             - port: "5000"
               protocol: TCP
-    - toEntities:
-        - world
+    # The registries on the internet, not the LAN
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
       toPorts:
         - ports:
             - port: "443"
               protocol: TCP
+---
+# source-controller and Konflate read the manifests from manifests.rphilipsen.nl. The
+# name has two addresses: Zot in the cluster (a rule above) and Zot on the NAS.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-manifests-from-nas
+specs:
+  - endpointSelector:
+      matchLabels:
+        app: source-controller
+    egress: &nas
+      - toCIDR:
+          - 172.16.20.7/32
+        toPorts:
+          - ports:
+              - port: "443"
+                protocol: TCP
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/name: konflate
+    egress: *nas
 ---
 # Konflate reads the pull requests from git.rphilipsen.nl. The address resolves to the
 # external gateway, and Cilium checks both the gateway and Forgejo behind it.

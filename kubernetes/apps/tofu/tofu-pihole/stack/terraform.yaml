@@ -23,6 +23,9 @@ spec:
     - name: import_pihole
       value: false
   runnerPodTemplate:
+    metadata:
+      labels:
+        tofu.home-ops/pihole: "true"
     spec:
       envFrom:
         - secretRef:

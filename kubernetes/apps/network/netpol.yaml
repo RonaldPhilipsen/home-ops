@@ -133,8 +133,24 @@ spec:
             - port: "5353"
               protocol: TCP
   egress:
-    - toEntities:
-        - world
+    # Pi-hole on the NAS resolves the names of the deny lists (bootstrapDns)
+    - toCIDR:
+        - 172.16.20.7/32
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # The internet, not the LAN
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
       toPorts:
         - ports:
             - port: "53"
@@ -163,8 +179,29 @@ spec:
           - external-dns
           - omada-cert-sync
   egress:
-    - toEntities:
-        - world
+    # The deSEC API, not the LAN
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # Pi-hole on the NAS
+    - toCIDR:
+        - 172.16.20.7/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # The Omada controller
+    - toCIDR:
+        - 172.16.99.2/32
       toPorts:
         - ports:
             - port: "443"
@@ -191,8 +228,15 @@ spec:
             - port: "69"
               protocol: UDP
   egress:
-    - toEntities:
-        - world
+    # The internet, not the LAN
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
       toPorts:
         - ports:
             - port: "443"

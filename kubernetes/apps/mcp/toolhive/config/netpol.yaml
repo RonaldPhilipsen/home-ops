@@ -143,10 +143,23 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
-    # HTTPS: the gateways (auth.rphilipsen.nl, toolhive.rphilipsen.nl) and
-    # the remote MCP servers (GitHub, Home Assistant, trek)
-    - toEntities:
-        - world
+    # The MCP server of Home Assistant, on the LAN (hass.rphilipsen.nl)
+    - toCIDR:
+        - 172.16.10.24/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # The remote MCP server of GitHub. Not the LAN: the gateways have their own
+    # rules above.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
       toPorts:
         - ports:
             - port: "443"

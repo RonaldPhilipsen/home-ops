@@ -13,8 +13,8 @@ spec:
       toolhive-basename: omada
   egress:
     # The Omada controller API over HTTPS (OMADA_BASE_URL)
-    - toEntities:
-        - world
+    - toCIDR:
+        - 172.16.99.2/32
       toPorts:
         - ports:
             - port: "443"

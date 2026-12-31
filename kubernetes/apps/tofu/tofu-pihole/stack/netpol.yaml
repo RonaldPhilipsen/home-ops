@@ -1,0 +1,19 @@
+---
+# The runner of pihole calls the API of Pi-hole on the NAS, through
+# pihole.rphilipsen.nl. The other pods in this namespace cannot.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-tofu-pihole-to-nas
+spec:
+  endpointSelector:
+    matchLabels:
+      tofu.home-ops/pihole: "true"
+  egress:
+    - toCIDR:
+        - 172.16.20.7/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

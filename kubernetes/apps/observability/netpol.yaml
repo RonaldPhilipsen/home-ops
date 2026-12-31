@@ -121,15 +121,28 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
-    - toEntities:
-        - world
+    # The internet, not the LAN
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
       toPorts:
         - ports:
             - port: "443"
               protocol: TCP
     # SMTP for alertmanager email notifications (ProtonMail submission)
-    - toEntities:
-        - world
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
       toPorts:
         - ports:
             - port: "465"
@@ -158,6 +171,42 @@ spec:
       toPorts:
         - ports:
             - port: "3900"
+              protocol: TCP
+
+---
+# omada-exporter reads the Omada controller, through omada.rphilipsen.nl
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-omada-exporter-to-controller
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: omada-exporter
+  egress:
+    - toCIDR:
+        - 172.16.99.2/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+
+---
+# pihole-exporter reads Pi-hole on the NAS, through pihole.rphilipsen.nl
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-pihole-exporter-to-nas
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: pihole-exporter
+  egress:
+    - toCIDR:
+        - 172.16.20.7/32
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP
 
 ---
