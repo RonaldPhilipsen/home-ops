@@ -24,6 +24,7 @@ spec:
     # Two replicas on different nodes. The operator promotes a standby when a
     # Postgres primary fails, so it must not fail together with the primary.
     replicaCount: 2
+    priorityClassName: infra-critical
     podDisruptionBudget:
       enabled: true
       minAvailable: 1

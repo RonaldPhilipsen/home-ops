@@ -31,6 +31,7 @@ spec:
     # The chart supports only the Recreate strategy, so an update still stops
     # both. The disruption budget is in pdb.yaml, because the chart has none.
     replicaCount: 2
+    priorityClassName: infra-critical
     topologySpreadConstraints:
       - maxSkew: 1
         topologyKey: kubernetes.io/hostname

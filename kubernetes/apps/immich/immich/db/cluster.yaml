@@ -9,6 +9,8 @@ metadata:
     cnpg.io/skipEmptyWalArchiveCheck: "enabled"
 spec:
   instances: 2
+  # The operator does not restart running pods for a change of this field
+  priorityClassName: infra-critical
   # The PostgreSQL image and the extension images come from the catalog
   # (database/cloudnative-pg/ocirepository.yaml), all for the same Debian
   # release. All databases use the C collation, so a change of the base OS does

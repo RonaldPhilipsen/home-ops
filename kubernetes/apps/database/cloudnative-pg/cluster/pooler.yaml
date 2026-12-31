@@ -15,6 +15,7 @@ spec:
       type: ClusterIP
   template:
     spec:
+      priorityClassName: infra-critical
       # The pods carry cnpg.io/poolerName, not the "app" label of the service.
       topologySpreadConstraints:
         - maxSkew: 1

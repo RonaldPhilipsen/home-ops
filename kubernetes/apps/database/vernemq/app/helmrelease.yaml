@@ -47,6 +47,7 @@ spec:
               globalMounts:
                 - path: /vernemq/data
         pod:
+          priorityClassName: infra-critical
           # The start script reads the pod list from the Kubernetes API for discovery
           automountServiceAccountToken: true
           # The image already runs as its vernemq user (UID 10000). Set it here
