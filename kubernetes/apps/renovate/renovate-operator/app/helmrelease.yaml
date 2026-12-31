@@ -61,6 +61,7 @@ spec:
         - api.github.com
         - github.com
         - git.rphilipsen.nl
+        - forgejo.forgejo.svc.cluster.local
       allowedServiceAccounts:
         - renovate-job
     webhook:

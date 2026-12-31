@@ -108,8 +108,9 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
-    # Forgejo through git.rphilipsen.nl. The address resolves to the external
-    # gateway, and Cilium checks both the gateway and Forgejo behind it.
+    # Forgejo: the API through its Service, and Git through git.rphilipsen.nl.
+    # That address resolves to the external gateway, and Cilium checks both the
+    # gateway and Forgejo behind it.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: forgejo

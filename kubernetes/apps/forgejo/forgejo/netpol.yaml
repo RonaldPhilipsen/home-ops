@@ -65,7 +65,8 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
-    # The runners, their jobs and Renovate, through git.rphilipsen.nl
+    # The runners and their jobs through git.rphilipsen.nl, and Renovate also
+    # through the Service
     - fromEndpoints:
         - matchExpressions:
             - key: k8s:io.kubernetes.pod.namespace

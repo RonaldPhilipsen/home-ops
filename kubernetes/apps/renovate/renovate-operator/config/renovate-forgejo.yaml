@@ -46,7 +46,14 @@ spec:
         key: token
   provider:
     name: forgejo
-    endpoint: https://git.rphilipsen.nl
+    # The Service of Forgejo, not the gateway. Envoy Gateway redirects a path
+    # that contains %2F, and Forgejo then returns 404 for the status of a
+    # branch such as renovate/example. Renovate reports that as
+    # "repository-changed". Git still uses git.rphilipsen.nl, because Forgejo
+    # returns that address as the clone URL.
+    endpoint: https://forgejo.forgejo.svc.cluster.local:3000
+    # For the links in the web page of the operator
+    publicEndpoint: https://git.rphilipsen.nl
   extraEnv:
     - name: RENOVATE_ONBOARDING_CONFIG
       value: |
