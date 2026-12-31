@@ -96,6 +96,9 @@ fixtures() {
   audio=gap.mka film plain.hevc audio-gap.mkv
   subs=subs3.srt film plain.hevc three-subs.mkv
   audio_title=Commentary film plain.hevc other-title.mkv
+  # Two tracks have a title without text. mkvmerge leaves such a title out.
+  cp plain.mkv empty-title.mkv
+  mkvpropedit -q empty-title.mkv --edit track:a1 --set name= --edit track:s1 --set name=
   # Picture subtitles that are not in the order of their times. In the second film one has another time.
   pgs 500 3000 2000 4000 >unordered.sup
   pgs 500 3000 2100 4000 >moved.sup
@@ -213,7 +216,8 @@ plus_of() { annexb "$1" | hdr10plus_tool extract - -o "$2" >/dev/null 2>&1; }
 tracks_of() {
   ffprobe -v error -show_entries stream=codec_type,codec_name:stream_tags=language,title,filename,mimetype \
     -of compact=p=0 "$1" |
-    sed 's/|$//; s/language=fra/language=fre/' # ffprobe adds "|" for a stream with side data
+    # ffprobe adds "|" for a stream with side data. A title without text is the same as no title.
+    sed -E 's/\|$//; s/language=fra/language=fre/; s/\|tag:title=(\||$)/\1/'
   ffprobe -v error -show_chapters -show_entries chapter=start_time,end_time:chapter_tags=title -of compact=p=0 "$1"
   mkvmerge -J "$1" | grep -E '"(content_type|file_name|size)"' | grep -v "$(basename "$1")"
 }
@@ -504,6 +508,8 @@ run 'a subtitle that must stay is missing' spoiled_tracks 'tracks, chapters or a
 run 'a subtitle that must go is there' spoiled_tracks 'tracks, chapters or attachments' 1,6 1,2,6
 run 'a sound track is missing' spoiled_tracks 'tracks, chapters or attachments' --no-video '--no-video --no-audio'
 run 'a track has another title' lost_data 'tracks, chapters or attachments' plain other-title
+run 'a track has a title without text' roundtrip empty-title no no
+run 'a title without text is not another title' lost_data 'tracks, chapters or attachments' empty-title other-title
 run 'encode has the full brightness range' refuses 'color_range' plain full-range true
 run 'encode is scaled' refuses 'width' both scaled true
 run 'encode is cropped' refuses 'height' both cropped true

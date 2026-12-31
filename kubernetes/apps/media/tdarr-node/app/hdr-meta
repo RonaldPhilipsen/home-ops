@@ -299,6 +299,9 @@ describe() { # FILE LEFT_OUT MKV
         # ffprobe adds a "|" at the end for a stream with side data.
         language = one_language(take("tag:language"), tags[$1])
         sub(/^index=[0-9]*/, "")
+        # mkvmerge leaves out a title without text. That is the same as no title.
+        sub(/\|tag:title=$/, "")
+        sub(/\|tag:title=\|/, "|")
         print language $0
       }' <(echo "$tags") -
   ffprobe -v error -show_chapters -show_entries chapter=start_time,end_time:chapter_tags=title \
