@@ -1,0 +1,62 @@
+---
+# Alerts for the VPS (vps-edge in the containers repository). The collector on
+# the VPS sends the series each minute. The general alerts for nodes also cover
+# the VPS, for example a full disk, a failed service or a service that restarts
+# again and again.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: vps
+spec:
+  groups:
+    - name: vps.rules
+      rules:
+        - alert: VpsNoData
+          # The VPS pushes its series, so "up" disappears and does not become 0.
+          # NasNoData in nas-rules.yaml explains the window of 8 minutes. The
+          # data comes through Towonel, so this also fires if no agent in the
+          # cluster has a connection to the VPS. The second part fires if only
+          # the node exporter stops.
+          expr: |-
+            absent_over_time(up{"host.name"="vps-edge", "service.name"="otelcol"}[8m])
+              or absent_over_time(node_time_seconds{"host.name"="vps-edge"}[8m])
+          annotations:
+            summary: The VPS sends no metrics
+            description: |
+              The VPS has sent no metrics for 10 minutes. The VPS, its collector, its node exporter or the Towonel connection can be down. If Towonel is down, the public websites are down too.
+          labels:
+            severity: critical
+        - alert: VpsHomeTunnelDown
+          # A tunnel that works has a new handshake about every two minutes. The
+          # value is 0 if there was no handshake since the VPS started.
+          expr: |-
+            time() - max(vps_home_tunnel_last_handshake_timestamp_seconds{"host.name"="vps-edge"}) > 600
+          for: 5m
+          annotations:
+            summary: The WireGuard tunnel between the VPS and the NAS is down
+            description: |
+              The tunnel had no handshake for more than 10 minutes. The home network has no IPv6 to the internet, and SSH to the VPS does not work. Run "sudo wg show wg-vps" on the NAS.
+          labels:
+            severity: warning
+        - alert: VpsUpdateRejected
+          expr: |-
+            max(vps_update_rejected{"host.name"="vps-edge"}) == 1
+          annotations:
+            summary: The VPS refuses its newest system image
+            description: |
+              The newest image of vps-edge failed the boot check on the VPS before, so the VPS keeps the older image and gets no updates. The README of the containers repository tells how to read the list of refused images.
+          labels:
+            severity: warning
+        - alert: VpsHubCertificateExpiring
+          # Caddy renews the certificate about 30 days before its end. The value is
+          # 0 if Caddy gives no certificate, for example during a restart.
+          expr: |-
+            max(vps_hub_certificate_expiry_timestamp_seconds{"host.name"="vps-edge"}) - time() < 14 * 86400
+          for: 1h
+          annotations:
+            summary: The certificate of hub.rphilipsen.nl is not renewed
+            description: |
+              The certificate of the Towonel hub ends in less than 14 days, or Caddy on the VPS gives no certificate. Without it, the Towonel agents cannot log in. Search the logs of towonel.service on the VPS for "acme".
+          labels:
+            severity: warning

@@ -12,6 +12,7 @@ resources:
   - ./pvc.yaml
   - ./httproute.yaml
   - ./vmbackup.yaml
+  - ./vps-rules.yaml
   - ./tls.yaml
   - ./securitypolicy.yaml
 
