@@ -16,8 +16,8 @@ spec:
     spec:
       interval: 30m
       ref:
-        tag: 0.31.2
-        digest: sha256:a87f73b07e120949fa54086f60a129d74b570b8ada883f1e9584aa2964959c70
+        tag: 0.32.0
+        digest: sha256:751cb600528bd7e6b7b86421754c70d27dfdf8698f3c4dcd386e15ae66f74757
       url: oci://ghcr.io/spiffe/helm-charts/spire
   maxHistory: 2
   install:
