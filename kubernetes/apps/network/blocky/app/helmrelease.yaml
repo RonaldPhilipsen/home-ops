@@ -23,6 +23,7 @@ spec:
       retries: 3
   values:
     defaultPodOptions:
+      priorityClassName: infra-critical
       enableServiceLinks: false
       securityContext:
         runAsUser: 100

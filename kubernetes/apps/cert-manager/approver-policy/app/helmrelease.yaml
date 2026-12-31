@@ -27,6 +27,7 @@ spec:
     remediation:
       retries: 3
   values:
+    priorityClassName: infra-critical
     # The chart default has no digest, so the tag could be moved.
     image:
       repository: quay.io/jetstack/cert-manager-approver-policy

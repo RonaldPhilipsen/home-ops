@@ -26,6 +26,11 @@ spec:
     remediation:
       retries: 3
   values:
+    priorityClassName: infra-critical
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
     # The chart default has no digest, so the tag could be moved.
     defaultPackageImage:
       repository: quay.io/jetstack/trust-pkg-debian-trixie

@@ -9,6 +9,7 @@ components:
 resources:
   - ./namespace.yaml
   - ./netpol.yaml
+  - ./priorityclass.yaml
   - ./cilium/ks.yaml
   - ./cluster-default-deny/ks.yaml
   - ./system-namespaces/ks.yaml

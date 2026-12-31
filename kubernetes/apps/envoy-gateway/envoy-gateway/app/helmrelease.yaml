@@ -29,6 +29,7 @@ spec:
     topologyInjector:
       enabled: false
     deployment:
+      priorityClassName: infra-critical
       # The proxies keep their last configuration while the controller is away
       replicas: 1
       envoyGateway:

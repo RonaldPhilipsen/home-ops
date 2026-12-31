@@ -1,0 +1,14 @@
+---
+# For infrastructure that other apps need to start or to be reached: ingress,
+# DNS, identity, secrets, certificates, databases and object storage. When a
+# node is full, these pods replace apps and jobs.
+#
+# It is below the system-*-critical classes on purpose. The kubelet never
+# evicts pods of those classes, also when they use too much memory.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/scheduling.k8s.io/priorityclass_v1.json
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: infra-critical
+value: 1000000
+description: Infrastructure that other apps depend on

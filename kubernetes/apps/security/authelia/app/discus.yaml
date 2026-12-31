@@ -29,6 +29,19 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 5
+  # The chart has no value for the priority class
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: authelia-discus
+            patch: |
+              - op: add
+                path: /spec/template/spec/priorityClassName
+                value: infra-critical
   values:
     # The chart default is the appVersion tag without a digest, so the tag could be moved.
     image:

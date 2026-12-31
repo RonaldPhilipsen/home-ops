@@ -31,6 +31,8 @@ spec:
   values:
     # The chart defaults have no digest, so the tags could be moved.
     spiffe-csi-driver:
+      # Without the driver and the agent, no pod with an SVID starts on the node
+      priorityClassName: system-node-critical
       # The chart uses these for every container in the pod.
       resources:
         requests:
@@ -48,6 +50,7 @@ spec:
         # renovate: datasource=docker depName=ghcr.io/spiffe/spiffe-csi-driver
         tag: 0.4.0@sha256:c8852e1fd48421aae805847abb083abf50e709bce373476ef1bb86e6039f73a4
     spire-agent:
+      priorityClassName: system-node-critical
       resources:
         requests:
           cpu: 10m
@@ -77,6 +80,11 @@ spec:
           # Replicated, so the single-replica server can start on another node.
           storageClass: linstor-replicated
     spire-server:
+      priorityClassName: infra-critical
+      resources:
+        requests:
+          cpu: 10m
+          memory: 160Mi
       chown:
         image:
           registry: docker.io
@@ -84,6 +92,10 @@ spec:
           # renovate: datasource=docker depName=docker.io/library/busybox
           tag: 1.38.0-uclibc@sha256:b2e35951f72501f6a99f1bf45bcfe6d4795be08c518c2f97d0ed2fe776958a3b
       controllerManager:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 96Mi
         image:
           registry: ghcr.io
           repository: spiffe/spire-controller-manager

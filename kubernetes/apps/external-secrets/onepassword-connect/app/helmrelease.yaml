@@ -16,6 +16,7 @@ spec:
   interval: 30m
   values:
     defaultPodOptions:
+      priorityClassName: infra-critical
       securityContext:
         fsGroup: 999
         fsGroupChangePolicy: OnRootMismatch

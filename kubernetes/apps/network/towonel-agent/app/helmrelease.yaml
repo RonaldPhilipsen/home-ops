@@ -93,6 +93,7 @@ spec:
               limits:
                 memory: 256Mi
     defaultPodOptions:
+      priorityClassName: infra-critical
       automountServiceAccountToken: false
       # For open connections when the pod stops
       terminationGracePeriodSeconds: 30

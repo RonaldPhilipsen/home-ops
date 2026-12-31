@@ -75,6 +75,7 @@ spec:
         podDisruptionBudget:
           maxUnavailable: 1
         pod:
+          priorityClassName: infra-critical
           # The containers share this limit. Their requests stay per container.
           resources:
             limits:
@@ -170,6 +171,10 @@ spec:
               allowPrivilegeEscalation: false
               capabilities:
                 drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
             envFrom:
               - secretRef:
                   name: lldap-secret
