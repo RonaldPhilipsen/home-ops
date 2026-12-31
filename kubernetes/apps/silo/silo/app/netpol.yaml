@@ -45,8 +45,7 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # The API for Jellyfin apps: the gateways of the LAN and of the internet, and
-    # Seerr for its login and library
+    # The API for Jellyfin apps: the gateways of the LAN and of the internet
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway
@@ -56,9 +55,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: envoy-gateway
             k8s:app.kubernetes.io/component: proxy
             k8s:gateway.envoyproxy.io/owning-gateway-name: public
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: media
-            k8s:app.kubernetes.io/name: seerr
       toPorts:
         - ports:
             - port: "8096"
@@ -153,6 +149,20 @@ spec:
       toPorts:
         - ports:
             - port: "3900"
+              protocol: TCP
+    # The requests of the users go to Sonarr and Radarr, over HTTPS
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+          matchExpressions:
+            - key: k8s:app.kubernetes.io/name
+              operator: In
+              values:
+                - radarr
+                - sonarr
+      toPorts:
+        - ports:
+            - port: "9898"
               protocol: TCP
     # Metadata, artwork and the plugins of Silo. The except list keeps out the
     # LAN, the NAS, the router, the gateway addresses and cloud metadata.

@@ -71,8 +71,6 @@ spec:
       - host all lldap all reject
       - hostssl authelia authelia all cert
       - host all authelia all reject
-      - hostssl seerr seerr all cert
-      - host all seerr all reject
       - hostssl forgejo forgejo all cert
       - host all forgejo all reject
       - hostssl silo silo all cert
@@ -124,11 +122,6 @@ spec:
         createdb: false
         disablePassword: true
       - name: authelia
-        login: true
-        superuser: false
-        createdb: false
-        disablePassword: true
-      - name: seerr
         login: true
         superuser: false
         createdb: false

@@ -275,33 +275,6 @@ spec:
 apiVersion: kopiur.home-operations.com/v1alpha1
 kind: SnapshotReplication
 metadata:
-  name: seerr
-spec:
-  sourceRef:
-    kind: Repository
-    name: seerr
-    namespace: media
-  destinationRef:
-    kind: ClusterRepository
-    name: offsite
-  schedule:
-    cron: "40 2 * * *"
-  selection:
-    latestOnly: true
-  pruning:
-    retention:
-      keepDaily: 7
-      keepWeekly: 4
-      keepMonthly: 12
-  mover:
-    podSecurityContext:
-      runAsUser: 2000
-      runAsGroup: 2000
-      fsGroup: 2000
----
-apiVersion: kopiur.home-operations.com/v1alpha1
-kind: SnapshotReplication
-metadata:
   name: sonarr
 spec:
   sourceRef:
