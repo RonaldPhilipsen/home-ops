@@ -76,8 +76,9 @@ spec:
               # files below it.
               rootDataPath: /var/lib/tdarr-node
               inContainer: "true"
-              # The node starts paused after each restart of the pod
-              startPaused: "true"
+              # A node that you pause by hand works again after a restart of
+              # the pod
+              startPaused: "false"
               # The chip has one small video engine, and Jellyfin uses it too
               transcodegpuWorkers: "1"
               transcodecpuWorkers: "0"

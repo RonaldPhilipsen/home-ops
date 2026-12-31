@@ -1,7 +1,7 @@
 ---
 # A failed file keeps the status "Transcode error" until somebody handles it,
 # so the alert stays on until then. The desktop with the first node is often
-# off. That is normal, so there is no alert for it.
+# off. That is normal, so only the node in the cluster has an alert.
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -24,5 +24,21 @@ spec:
             summary: Tdarr could not convert files in library {{ $labels.library_name }}
             description: |
               Tdarr could not convert {{ $value }} file(s) in the library {{ $labels.library_name }}. The original files stay. Look at the job report of each file in Tdarr. Then queue the file again or skip it.
+          labels:
+            severity: warning
+        - alert: TdarrNodeNotWorking
+          # A node that is offline has no series. Without the last line, the
+          # alert also starts when only the server or the exporter is down.
+          expr: |-
+            (
+              max(tdarr_node_paused{node_name="alpha"}) == 1
+              or absent(tdarr_node_paused{node_name="alpha"})
+            )
+              and on () max(tdarr_up) == 1
+          for: 1h
+          annotations:
+            summary: The Tdarr node alpha is paused or offline
+            description: |
+              The Tdarr node alpha did not work for one hour, so it converts no films. If nobody paused it on purpose, look at the pod tdarr-node in the namespace media. To start a paused node again, run tdarr-cli node resume alpha.
           labels:
             severity: warning

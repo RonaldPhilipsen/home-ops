@@ -22,4 +22,6 @@ find "$work" -mindepth 1 -delete
 
 # New films get the same file mode as on the desktop
 umask 0002
-exec /app/Tdarr_Node/Tdarr_Node
+# Without catatonit, finished processes stay until the pod reaches its process
+# limit
+exec /usr/bin/catatonit -- /app/Tdarr_Node/Tdarr_Node

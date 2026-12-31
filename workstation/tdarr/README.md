@@ -58,6 +58,23 @@ run `./install.sh` again. Delete folders that you do not need any more by hand.
   The service starts again at the next start of the desktop, or with
   `sudo systemctl start tdarr-node`.
 
+## The node in the cluster
+
+The second node has the name `alpha`. It is the app
+`kubernetes/apps/media/tdarr-node`, and it runs one conversion at a time.
+
+- `tdarr-cli node pause alpha`: the current film continues, no new film starts.
+  After one hour, the alert `TdarrNodeNotWorking` starts.
+- `tdarr-cli node resume alpha`: the node starts to work again.
+
+A restart of the pod also ends a pause. The current film starts again from the
+beginning. A result that waits for approval on this node is lost. The original
+always stays.
+
+The pod can use 200 GiB for work files, so a new video can be 60 GB at most on
+this node. The desktop has no such limit. Its work files are on the same disk as
+your home folder.
+
 ## The flow
 
 `flow-h265.json` is the Tdarr flow that converts the films. It skips a file if
@@ -193,6 +210,9 @@ The job report shows the reason. To try again, run
      tdarr-cli flow replace h265 flow-h265.json
      ```
 
+- "The new video is too large for the space of this node": this happens only on
+  `alpha`. Convert the film on the desktop: pause `alpha`, and then try the film
+  again.
 - "The result is not smaller": the file is now on the skip list of the library.
   Remove it from that list before you try again, for example with a higher `qp`.
 - "The picture differs from the original": play the original at the time that the
