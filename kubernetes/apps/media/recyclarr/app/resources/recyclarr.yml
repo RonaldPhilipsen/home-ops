@@ -20,8 +20,8 @@ sonarr:
         trash_id: c4cadd6b35b95f62c3d47a408e53e2f7
         reset_unmatched_scores:
           enabled: true
-      # Everything uses this profile. It prefers H.265 through the score and
-      # allows no remuxes and no disc copies.
+      # Everything uses this profile. It prefers H.265, and then Dolby Atmos,
+      # through the score. It allows no remuxes and no disc copies.
       - name: Any
         upgrade:
           allowed: true
@@ -78,6 +78,18 @@ sonarr:
         assign_scores_to:
           - name: Any
             score: 500
+      # Atmos decides between releases with the same quality and codec. The score
+      # is lower than for H.265. It also stops an upgrade from H.264 with Atmos
+      # to H.265 without Atmos, because 500 - 150 is below
+      # min_upgrade_format_score.
+      - # Prefer Dolby Atmos
+        trash_ids:
+          - 0d7824bb924701997f874e7ff7d4844a # TrueHD ATMOS
+          - 4232a509ce60c4e208d13825b7c06264 # DD+ ATMOS
+          - b6fbafa7942952a13e17e2b1152b539a # ATMOS (undefined)
+        assign_scores_to:
+          - name: Any
+            score: 150
       - # No penalty for H.265 below 2160p
         trash_ids:
           - 47435ece6b99a0b477caf360e79ba0bb # x265 (HD)
@@ -138,8 +150,8 @@ radarr:
               - Bluray-1080p
               - WEBRip-1080p
               - WEBDL-1080p
-      # Everything uses this profile. It prefers H.265 through the score and
-      # allows no remuxes and no disc copies.
+      # Everything uses this profile. It prefers H.265, and then Dolby Atmos,
+      # through the score. It allows no remuxes and no disc copies.
       - name: Any
         upgrade:
           allowed: true
@@ -199,6 +211,18 @@ radarr:
         assign_scores_to:
           - name: Any
             score: 500
+      # Atmos decides between releases with the same quality and codec. The score
+      # is lower than for H.265. It also stops an upgrade from H.264 with Atmos
+      # to H.265 without Atmos, because 500 - 150 is below
+      # min_upgrade_format_score.
+      - # Prefer Dolby Atmos
+        trash_ids:
+          - 496f355514737f7d83bf7aa4d24f8169 # TrueHD ATMOS
+          - 1af239278386be2919e1bcee0bde047e # DD+ ATMOS
+          - 417804f7f2c4308c1f4c5d380d4c4475 # ATMOS (undefined)
+        assign_scores_to:
+          - name: Any
+            score: 150
       - # No penalty for H.265 below 2160p
         trash_ids:
           - dc98083864ea246d05a42df0d05f81cc # x265 (HD)
