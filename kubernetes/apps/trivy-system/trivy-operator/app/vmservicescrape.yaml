@@ -16,8 +16,9 @@ spec:
       interval: 1m
       # The labels of the reports name the scanned workload, not the operator
       honorLabels: true
-      # One series for each finding: more than the default 16 MiB
-      max_scrape_size: 64MiB
+      # One series for each finding: 57 to 64 MiB, more than the default 16 MiB.
+      # Above the limit the whole scrape fails, so keep a wide margin
+      max_scrape_size: 128MiB
       # The alerts use only the Critical and High vulnerabilities (see
       # prometheusrule.yaml); the other severities are most of the series
       metricRelabelConfigs:
