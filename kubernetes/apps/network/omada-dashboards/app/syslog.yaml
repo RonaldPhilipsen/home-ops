@@ -243,7 +243,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats sum(dedup_count) as blocks",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" _msg:\"ACTION=Block\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>\" | stats sum(dedup_count) as blocks",
               "queryType": "stats",
               "refId": "A"
             }
@@ -307,7 +307,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats count_uniq(src_ip) as clients",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" _msg:\"ACTION=Block\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>\" | stats count_uniq(src_ip) as clients",
               "queryType": "stats",
               "refId": "A"
             }
@@ -936,7 +936,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats sum(dedup_count) as blocks",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" _msg:\"ACTION=Block\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>\" | stats sum(dedup_count) as blocks",
               "legendFormat": "Blocked",
               "queryType": "statsRange",
               "refId": "A"
@@ -1003,7 +1003,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (src_ip, src_mac) sum(dedup_count) as blocks | sort by (blocks desc) | limit 10",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" _msg:\"ACTION=Block\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>\" | stats by (src_ip, src_mac) sum(dedup_count) as blocks | sort by (blocks desc) | limit 10",
               "queryType": "stats",
               "refId": "A"
             }
@@ -1095,7 +1095,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (dst_ip, dst_port, proto) sum(dedup_count) as blocks | sort by (blocks desc) | limit 10",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" _msg:\"ACTION=Block\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>\" | stats by (dst_ip, dst_port, proto) sum(dedup_count) as blocks | sort by (blocks desc) | limit 10",
               "queryType": "stats",
               "refId": "A"
             }
@@ -1188,7 +1188,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (rule_id, action) sum(dedup_count) as events | sort by (events desc) | limit 10",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>\" | stats by (rule_id, action) sum(dedup_count) as events | sort by (events desc) | limit 10",
               "queryType": "stats",
               "refId": "A"
             }
@@ -1276,7 +1276,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (proto) sum(dedup_count) as events | sort by (events desc)",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" _msg:\"ACTION=Block\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>\" | stats by (proto) sum(dedup_count) as events | sort by (events desc)",
               "legendFormat": "{{proto}}",
               "queryType": "stats",
               "refId": "A"
@@ -1343,7 +1343,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>,Sport=<src_port>,Dport=<dst_port>\" | stats by (dst_port, proto) sum(dedup_count) as events | sort by (events desc) | limit 10",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:user _msg:\"[ACL]\" _msg:\"ACTION=Block\" | extract if (action:\"\") \"[ACL]GATEWAY=<gateway_mac>,DESC=<rule_id>,ACTION=<action>,SRC_MAC=<src_mac>,DST_MAC=<dst_mac>,SRC=<src_ip>,DST=<dst_ip>,PROTO=<proto>\" | stats by (dst_port, proto) sum(dedup_count) as events | sort by (events desc) | limit 10",
               "queryType": "stats",
               "refId": "A"
             }

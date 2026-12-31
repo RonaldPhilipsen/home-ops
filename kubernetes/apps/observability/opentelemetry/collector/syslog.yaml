@@ -153,7 +153,8 @@ spec:
           on_error: send
           # Gateway firewall ACL fields arrive in a fixed order, so capture them in one pass.
           # Trailing fields are ignored, so adding a field at the end won't break parsing.
-          regex: '\[ACL\]\s*GATEWAY=(?P<gateway_mac>[^,]+),DESC=(?P<rule_id>[^,]*),ACTION=(?P<action>[^,]+),SRC_MAC=(?P<src_mac>[^,]+),DST_MAC=(?P<dst_mac>[^,]+),SRC=(?P<src_ip>[^,]+),DST=(?P<dst_ip>[^,]+),PROTO=(?P<proto>[^,]+),Sport=(?P<src_port>\d+),Dport=(?P<dst_port>\d+)'
+          # ICMP records have no ports.
+          regex: '\[ACL\]\s*GATEWAY=(?P<gateway_mac>[^,]+),DESC=(?P<rule_id>[^,]*),ACTION=(?P<action>[^,]+),SRC_MAC=(?P<src_mac>[^,]+),DST_MAC=(?P<dst_mac>[^,]+),SRC=(?P<src_ip>[^,]+),DST=(?P<dst_ip>[^,]+),PROTO=(?P<proto>[^,]+)(?:,Sport=(?P<src_port>\d+),Dport=(?P<dst_port>\d+))?'
           output: noop
         # Controller-generated records follow RFC3164: "<PRI>Mon DD HH:MM:SS Controller [Module/Client Info] Message"
         - id: parse_controller
