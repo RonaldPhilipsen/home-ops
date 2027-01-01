@@ -483,6 +483,18 @@ A backup runs each hour. If the new empty volume already has a backup, add `asOf
 
 The other local volumes have no backup in kopiur. Examples are the logs, the traces and the workspace of Turnstone.
 
+#### Restore the Git repositories
+
+The Git repositories of Arbinel are on the NFS share `/git` and not in a local volume. The volume `forgejo/forgejo-git` is this share. The issues, pull requests and accounts are in the database `forgejo`.
+
+If the share is empty but the database is not, Arbinel does not become ready. Restore the share:
+
+1. Suspend the Flux Kustomization and the HelmRelease `forgejo` in the namespace `forgejo`, and scale the Deployment `forgejo` to 0.
+2. Apply the resource from the example above, with these values: the namespace `forgejo`, the repository `forgejo`, the policy `forgejo-git` and the volume `forgejo-git`.
+3. Wait until the restore shows `Completed`, and delete the resource.
+4. If the Garage bucket `arbinel` is empty, copy the content of `/exports/git/bucket` on the NAS to this bucket. This folder holds the attachments, the avatars and the LFS files. The logs and artifacts of Actions have no backup.
+5. Resume the Flux resources.
+
 ## If the data disks are lost
 
 One failed disk does not stop the array. Replace the disk, and add the new one with `sudo mdadm --manage /dev/md0 --add /dev/<new-disk>`. Make sure that you use the correct device, because the command overwrites it. `/proc/mdstat` shows the progress.

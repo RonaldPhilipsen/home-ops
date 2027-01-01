@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs before Forgejo at each start: writes app.ini, installs the theme, updates
+# Runs before Arbinel at each start of each pod: writes app.ini, installs the theme, updates
 # the database, registers the runners, creates the accounts of Renovate and Konflate
 # and adds the Authelia login source.
 set -eu
@@ -8,63 +8,44 @@ set -eu
 mkdir -p "$GITEA_CUSTOM/public"
 cp /setup/robots.txt "$GITEA_CUSTOM/public/robots.txt"
 
-# The theme stays on the data volume, so only a new version needs GitHub. If
-# the download fails, keep the old files, so that git starts anyway.
-install_theme() {
-  curl -fsSL --retry 2 --max-time 30 -o /tmp/theme.tar.gz "$THEME_URL" &&
+# The SSH client of the push mirrors reads the host keys of GitHub here
+mkdir -p -m 0700 "$HOME/.ssh"
+cp /setup/known_hosts "$HOME/.ssh/known_hosts"
+
+# The theme stays on the NFS share, so only a new version needs GitHub. If the
+# download fails, go on without the theme, so that git starts anyway.
+theme=/git/theme/$THEME_SHA256.tar.gz
+download_theme() {
+  mkdir -p /git/theme &&
+    curl -fsSL --retry 2 --max-time 30 -o /tmp/theme.tar.gz "$THEME_URL" &&
     echo "$THEME_SHA256  /tmp/theme.tar.gz" | sha256sum -c - >/dev/null &&
-    mkdir -p "$GITEA_CUSTOM/public/assets/css" &&
-    tar -xzf /tmp/theme.tar.gz -C "$GITEA_CUSTOM/public/assets/css" &&
-    echo "$THEME_SHA256" >"$GITEA_CUSTOM/theme.sha256"
+    cp /tmp/theme.tar.gz "$theme.$HOSTNAME" &&
+    mv "$theme.$HOSTNAME" "$theme"
 }
-if [ "$(cat "$GITEA_CUSTOM/theme.sha256" 2>/dev/null)" != "$THEME_SHA256" ]; then
-  install_theme || echo "warning: theme not installed"
-fi
+{ [ -e "$theme" ] || download_theme; } &&
+  mkdir -p "$GITEA_CUSTOM/public/assets/css" &&
+  tar -xzf "$theme" -C "$GITEA_CUSTOM/public/assets/css" ||
+  echo "warning: theme not installed"
 
-# Once: copy the repositories to the NAS and the other files to Garage. The old
-# volume keeps its copy. If a step fails, the next start tries again.
-if [ ! -e /git/.moved ]; then
-  if [ ! -e /git/repositories ]; then
-    rm -rf /git/repositories.new
-    cp -a /var/lib/gitea/git/repositories /git/repositories.new
-    mv /git/repositories.new /git/repositories
+# The database. The exit codes are in contrib/ha/README.md of Arbinel: 0 is up to
+# date, 5 is a change that running pods accept, and 3 is a change that they do
+# not accept, or an empty database.
+code=0
+forgejo migrate --check || code=$?
+case "$code" in
+0) ;;
+5) forgejo migrate ;;
+3)
+  # The Service answers only when another pod runs
+  if curl -ks --max-time 5 -o /dev/null https://forgejo.forgejo.svc.cluster.local:3000/; then
+    echo "error: the new version cannot share the database with the running pods." >&2
+    echo "Scale the Deployment to 0 and then to 1. When that pod runs, scale to 3." >&2
+    exit 1
   fi
-  # The same settings, but with the old local storage as the source
-  sed 's/^STORAGE_TYPE *=.*/STORAGE_TYPE = local/' "$GITEA_APP_INI" >/tmp/old.ini
-  move() {
-    forgejo --config /tmp/old.ini migrate-storage --type "$1" --storage minio \
-      --minio-base-path "$2/" \
-      --minio-endpoint "$FORGEJO__storage__MINIO_ENDPOINT" \
-      --minio-use-ssl="$FORGEJO__storage__MINIO_USE_SSL" \
-      --minio-location "$FORGEJO__storage__MINIO_LOCATION" \
-      --minio-bucket "$FORGEJO__storage__MINIO_BUCKET" \
-      --minio-access-key-id "$FORGEJO__storage__MINIO_ACCESS_KEY_ID" \
-      --minio-secret-access-key "$FORGEJO__storage__MINIO_SECRET_ACCESS_KEY"
-  }
-  # Not with migrate-storage: it stops at a job that has no log
-  move_logs() {
-    (
-      cd /var/lib/gitea/actions_log
-      echo "user = \"$FORGEJO__storage__MINIO_ACCESS_KEY_ID:$FORGEJO__storage__MINIO_SECRET_ACCESS_KEY\""
-      find . -type f | sed 's#^\./##' | while read -r file; do
-        echo "upload-file = \"/var/lib/gitea/actions_log/$file\""
-        echo "url = \"https://$FORGEJO__storage__MINIO_ENDPOINT/$FORGEJO__storage__MINIO_BUCKET/actions_log/$file\""
-      done
-    ) | curl -sS --fail --fail-early --retry 3 --parallel --parallel-max 20 \
-      --aws-sigv4 "aws:amz:$FORGEJO__storage__MINIO_LOCATION:s3" --config -
-  }
-  move attachments attachments
-  move lfs lfs
-  move avatars avatars
-  move repo-avatars repo-avatars
-  move repo-archivers repo-archive
-  move_logs
-  move actions-artifacts actions_artifacts
-  rm /tmp/old.ini
-  touch /git/.moved
-fi
-
-forgejo migrate
+  forgejo migrate
+  ;;
+*) exit "$code" ;;
+esac
 
 # The runners, with the secrets that the runner pods use. A scope limits the
 # runner to one repository. This is safe to repeat. Without a runner only the

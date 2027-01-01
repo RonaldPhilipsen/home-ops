@@ -101,6 +101,14 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    # setup.sh asks if another Arbinel pod runs
+    - fromEndpoints:
+        - matchLabels:
+            k8s:app.kubernetes.io/name: forgejo
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
     # Zot in the cluster reads the keys of the identity tokens for Actions jobs
     - fromEndpoints:
         - matchLabels:
@@ -121,6 +129,14 @@ spec:
             - port: "2222"
               protocol: TCP
   egress:
+    # setup.sh asks if another Arbinel pod runs
+    - toEndpoints:
+        - matchLabels:
+            k8s:app.kubernetes.io/name: forgejo
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
     # The bucket for attachments, LFS and the files of Actions
     - toEndpoints:
         - matchLabels:

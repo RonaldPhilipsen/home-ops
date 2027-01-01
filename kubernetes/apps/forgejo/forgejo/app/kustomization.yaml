@@ -7,6 +7,7 @@ resources:
   - ./externalsecret.yaml
   - ./gateway-l4.yaml
   - ./helmrelease.yaml
+  - ./pdb.yaml
   - ./pvc.yaml
   - ./spiffeid.yaml
   - ./tls.yaml
@@ -19,6 +20,7 @@ configMapGenerator:
     files:
       - ./resources/setup.sh
       - ./resources/robots.txt
+      - ./resources/known_hosts
       - ./resources/passwd
 generatorOptions:
   disableNameSuffixHash: true

@@ -70,11 +70,26 @@ spec:
   values:
     controllers:
       forgejo:
-        # One writer for the volume
-        strategy: Recreate
+        # One pod on each node. An update replaces one pod at a time.
+        replicas: 3
+        strategy: RollingUpdate
+        rollingUpdate:
+          surge: 0
+          unavailable: 1
         annotations:
           reloader.stakater.com/auto: "true"
         pod:
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/controller: forgejo
+                  app.kubernetes.io/instance: forgejo
+                  app.kubernetes.io/name: forgejo
+          # preStop, and then 60 seconds for running requests such as a clone
+          terminationGracePeriodSeconds: 90
           # The containers share this limit. Their requests stay per container.
           resources:
             limits:
@@ -183,6 +198,11 @@ spec:
               DISCUS_PASSWORD: *discusPassword
               FORGEJO__cache__HOST: *cacheHost
               FORGEJO__queue__CONN_STR: *queueHost
+            lifecycle:
+              # The gateways need some seconds to stop sending requests here
+              preStop:
+                sleep:
+                  seconds: 10
             probes:
               startup:
                 enabled: true
@@ -264,13 +284,25 @@ spec:
                 port: *port
     # advancedMounts: keep the data out of the db-bridge sidecar
     persistence:
+      # Only files that each start writes again. The shared state is in /git,
+      # Garage, Discus and the database.
       data:
-        existingClaim: *app
+        type: emptyDir
         advancedMounts:
           forgejo:
             setup: &data
               - path: /var/lib/gitea
             app: *data
+      keys:
+        type: secret
+        name: forgejo-keys
+        defaultMode: 0440
+        advancedMounts:
+          forgejo:
+            setup: &keys
+              - path: /keys
+                readOnly: true
+            app: *keys
       git:
         existingClaim: forgejo-git
         advancedMounts:
