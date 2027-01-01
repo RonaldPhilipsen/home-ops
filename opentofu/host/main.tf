@@ -67,7 +67,7 @@ module "garage" {
   depends_on = [module.zot]
 }
 
-# Moves the query database of Pi-hole to the RAID, so it does not wear out the eMMC
+# Moves the databases of Pi-hole to the RAID, so they do not wear out the eMMC
 module "pihole" {
   source = "./service"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keep /var/log in memory, because frequent writes wear out the eMMC. log2ram
-# copies the logs to the eMMC once a day and at shutdown. OpenTofu runs this as
-# root. Safe to run again.
+# copies the logs to the eMMC at shutdown, and to the RAID once a day. OpenTofu
+# runs this as root. Safe to run again.
 set -Eeuo pipefail
 
 # stdin can still hold the sudo password
@@ -13,6 +13,9 @@ cd "$(dirname "$(readlink -f "${0}")")"
 # log2ram does not start if /var/log is larger than this
 size=512M
 archive=/mnt/storage/old-logs
+copy=/mnt/storage/log-copy
+
+mountpoint -q /mnt/storage || { echo "/mnt/storage is not mounted" >&2; exit 1; }
 
 command -v log2ram rsync >/dev/null || apt-get install -y log2ram rsync
 
@@ -20,7 +23,6 @@ command -v log2ram rsync >/dev/null || apt-get install -y log2ram rsync
 for log in daemon.log debug messages; do
     [[ -s /var/log/${log} ]] || continue
     if grep -rqs "/var/log/${log}" /etc/rsyslog.conf /etc/rsyslog.d; then continue; fi
-    mountpoint -q /mnt/storage || { echo "/mnt/storage is not mounted" >&2; exit 1; }
     install -d -m 0700 -o root -g root "${archive}"
     target="${archive}/${log}-$(date -r "/var/log/${log}" +%F).gz"
     gzip -c "/var/log/${log}" >"${target}.new"
@@ -33,6 +35,8 @@ done
 # Rotate by size, and check each hour.
 install -m 0644 logrotate-maxsize /etc/logrotate.d/00-maxsize
 install -D -m 0644 logrotate-timer.conf /etc/systemd/system/logrotate.timer.d/hourly.conf
+install -d -m 0700 -o root -g root "${copy}"
+install -D -m 0644 log2ram-daily.conf /etc/systemd/system/log2ram-daily.service.d/storage.conf
 systemctl daemon-reload
 systemctl restart logrotate.timer
 
@@ -66,7 +70,8 @@ if ! grep -qx "SIZE=${size}" /etc/log2ram.conf || [[ $(findmnt -no FSTYPE /var/l
 fi
 
 [[ $(findmnt -no FSTYPE /var/log) == tmpfs ]]
-systemctl reload log2ram.service
+systemctl start log2ram-daily.service
+[[ -s ${copy}/syslog ]]
 systemctl is-active --quiet rsyslog.service nginx.service
 
 echo "the logs are in memory"

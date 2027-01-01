@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for th
 
 | Directory | Content | Access |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database and of the apt cache, the SSH server, the mount options of the shares, the NFS exports, the firewall, the IPv6 router | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole databases and of the apt cache, the SSH server, the mount options of the shares, the NFS exports, the firewall, the IPv6 router | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
@@ -215,7 +215,9 @@ To see the last run, use `systemctl status certbot` on the NAS.
 
 ## Logs
 
-log2ram keeps `/var/log` in memory, because frequent writes wear out the eMMC. It copies the logs to the eMMC each night and at shutdown. After a power failure, the logs since the last copy are lost.
+log2ram keeps `/var/log` in memory, because frequent writes wear out the eMMC. It copies the logs to the eMMC at shutdown, and reads that copy at the next start. Each night, `log2ram-daily.timer` copies them to `/mnt/storage/log-copy` on the RAID.
+
+After a power failure, `/var/log` is as old as the last shutdown, and the logs since the last night are lost. The newer logs are in `/mnt/storage/log-copy`. The next night overwrites them, so save them first if you need them.
 
 The limit is 512 MB. If `/var/log` is larger, log2ram does not start at the next boot, and the logs go directly to the eMMC. Compressed copies of old logs are in `/mnt/storage/old-logs`.
 
@@ -558,7 +560,9 @@ The provider writes its own default for each DNS setting that `pihole_config_dns
 
 The web server of Pi-hole listens on `127.0.0.1:81` only. nginx serves it at `https://pihole.rphilipsen.nl` with the Let's Encrypt certificate. A change to the port, domain or threads restarts pihole-FTL, so DNS on the NAS stops for a few seconds.
 
-The query database `pihole-FTL.db` is in `/mnt/storage/pihole`, because Pi-hole writes it all the time and the eMMC wears out. `host` moves it there and makes Pi-hole start after the RAID is mounted. If the RAID is not mounted, Pi-hole does not start, so DNS on the NAS stops.
+The query database `pihole-FTL.db`, the block list database `gravity.db` and the folder `listsCache` are in `/mnt/storage/pihole`. Pi-hole writes the queries all the time and the lists each week, and the eMMC wears out. `host` moves them there and makes Pi-hole start after the RAID is mounted. If the RAID is not mounted, Pi-hole does not start, so DNS on the NAS stops.
+
+To test the move without the NAS, run `opentofu/host/tests/pihole.sh`. It needs podman, but not root.
 
 `services` holds the versions of Pi-hole. If an installed version is older, the script runs `pihole -up`. This command always installs the newest release, and there is no way back.
 
