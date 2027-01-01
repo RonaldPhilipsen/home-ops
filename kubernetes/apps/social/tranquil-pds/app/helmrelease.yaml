@@ -138,8 +138,10 @@ spec:
               # The host name is in the public directory entry of the account.
               # Do not change it after the first account exists.
               PDS_HOSTNAME: pds.rphilipsen.nl
-              # New accounts get a name below this domain, such as ron.rphilipsen.nl.
-              # Each name needs its own host in the route "handle" below.
+              # New accounts get a name below this domain, such as ron.rphilipsen.nl,
+              # and each such name needs its own route for /.well-known/atproto-did.
+              # The account uses the bare domain as its name. The proof for it is in
+              # kubernetes/apps/default/nginx-static/app/httproute-atproto.yaml.
               PDS_USER_HANDLE_DOMAINS: rphilipsen.nl
               SERVER_HOST: "0.0.0.0"
               # Postgres through the local db-bridge sidecar, which presents the
@@ -250,7 +252,7 @@ spec:
         labels:
           expose: public
         hostnames: ["pds.rphilipsen.nl"]
-        parentRefs: &gateways
+        parentRefs:
           - name: envoy-external
             namespace: envoy-gateway
             sectionName: https
@@ -268,19 +270,6 @@ spec:
                   kind: HTTPRouteFilter
                   name: tranquil-pds-not-found
           - backendRefs:
-              - name: *app
-                port: *port
-      # Other servers read this path to check that the name belongs to the account.
-      # The answer depends on the host name, so the route must not change it.
-      handle:
-        labels:
-          expose: public
-        hostnames: ["ron.rphilipsen.nl"]
-        parentRefs: *gateways
-        rules:
-          - matches:
-              - path: { type: Exact, value: /.well-known/atproto-did }
-            backendRefs:
               - name: *app
                 port: *port
     # advancedMounts keep everything out of the db-bridge sidecar

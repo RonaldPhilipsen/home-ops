@@ -441,7 +441,7 @@ The old shared bucket `pg-backup` is gone. A restore to a time before 2026-12-17
 
 #### Restore Tranquil PDS
 
-After a rebuild, create no new PDS account, because `ron.rphilipsen.nl` lives in the restored database and the 1Password items `tranquil-pds` and `tranquil-pds-recovery-key`. Follow [RESTORE.md of Tranquil PDS](kubernetes/apps/social/tranquil-pds/RESTORE.md).
+After a rebuild, create no new PDS account, because `rphilipsen.nl` lives in the restored database and the 1Password items `tranquil-pds` and `tranquil-pds-recovery-key`. Follow [RESTORE.md of Tranquil PDS](kubernetes/apps/social/tranquil-pds/RESTORE.md).
 
 ### Restore the volumes
 

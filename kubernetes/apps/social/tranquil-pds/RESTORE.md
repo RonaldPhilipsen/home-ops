@@ -1,6 +1,6 @@
 # Restore Tranquil PDS
 
-Tranquil PDS is a personal data server for the AT Protocol, the network behind Bluesky. It holds the account `ron.rphilipsen.nl` and signs all changes of it. This document tells you how to get the account back after a loss of data.
+Tranquil PDS is a personal data server for the AT Protocol, the network behind Bluesky. It holds the account `rphilipsen.nl` and signs all changes of it. This document tells you how to get the account back after a loss of data.
 
 ## What you need
 
@@ -94,7 +94,7 @@ Do the steps in this order. If the server starts with an empty database, it offe
 6. Make sure that the name still belongs to the account. The answer must start with `did:plc:`:
 
    ```fish
-   curl -s https://ron.rphilipsen.nl/.well-known/atproto-did
+   curl -s https://rphilipsen.nl/.well-known/atproto-did
    ```
 
 7. If the login through Authelia fails, Authelia has the hash of an old login secret. Delete the Secret with the hashes, and External Secrets makes it again:
