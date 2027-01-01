@@ -1,0 +1,31 @@
+---
+# What every pod in this namespace may do. The rules of each app are next to the
+# app.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-dns-egress
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+---
+# The apps do not mount a service account token and never call the Kubernetes
+# API. Deny rules win over the allow rules.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-apiserver-egress
+spec:
+  endpointSelector: {}
+  egressDeny:
+    - toEntities:
+        - kube-apiserver

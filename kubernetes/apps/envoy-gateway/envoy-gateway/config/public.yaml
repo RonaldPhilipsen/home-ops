@@ -46,6 +46,7 @@ spec:
                   - renovate
                   - security
                   - silo
+                  - social
                   - storage
       tls:
         mode: Terminate

@@ -54,6 +54,7 @@ spec:
                   - renovate
                   - security
                   - silo
+                  - social
       tls:
         mode: Terminate
         certificateRefs:

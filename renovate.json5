@@ -101,6 +101,12 @@
       automerge: false,
     },
     {
+      // An update can migrate the database, and there is no way back to the older version.
+      description: ['No automerge for GoToSocial'],
+      matchPackageNames: ['docker.io/superseriousbusiness/gotosocial'],
+      automerge: false,
+    },
+    {
       // A new satellite image restarts the LINSTOR satellites of all nodes at the
       // same time. The user picks the time.
       description: ['No automerge for Piraeus, LINSTOR and DRBD'],

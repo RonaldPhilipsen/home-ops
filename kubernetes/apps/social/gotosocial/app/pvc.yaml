@@ -1,0 +1,14 @@
+---
+# Uploads and copies of media from other servers. No backup: posts and follows
+# are in the database, which has its own backup.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gotosocial
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+  storageClassName: linstor-replicated

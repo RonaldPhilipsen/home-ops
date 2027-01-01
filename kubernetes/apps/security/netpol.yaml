@@ -135,6 +135,16 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
+    # GoToSocial's OIDC calls (discovery, keys, token) to Authelia via the
+    # external gateway; Cilium checks them with GoToSocial's own identity
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: social
+            k8s:app.kubernetes.io/name: gotosocial
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
     # Turnstone's OIDC calls (discovery, token, JWKS) to Authelia via the
     # external gateway; Cilium checks them with Turnstone's own identity
     - fromEndpoints:

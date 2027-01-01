@@ -165,6 +165,7 @@ spec:
                 - renovate
                 - security
                 - silo
+                - social
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -332,6 +333,14 @@ spec:
             - port: "8080"
               protocol: TCP
             - port: "8096"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: social
+            app.kubernetes.io/name: gotosocial
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP
     # Public dashboards
     - toEndpoints:

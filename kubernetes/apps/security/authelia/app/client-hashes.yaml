@@ -22,6 +22,7 @@ spec:
       data:
         CONTINUWUITY_OAUTH_CLIENT_SECRET_HASH: "{{ .CONTINUWUITY_OAUTH_CLIENT_SECRET | bcrypt }}"
         FORGEJO_OAUTH_CLIENT_SECRET_HASH: "{{ .FORGEJO_OAUTH_CLIENT_SECRET | bcrypt }}"
+        GOTOSOCIAL_OAUTH_CLIENT_SECRET_HASH: "{{ .GTS_OIDC_CLIENT_SECRET | bcrypt }}"
         MIRU_OAUTH_CLIENT_SECRET_HASH: "{{ .MIRU_OAUTH_CLIENT_SECRET | bcrypt }}"
         PGADMIN_OAUTH_CLIENT_SECRET_HASH: "{{ .PGADMIN_OAUTH_CLIENT_SECRET | bcrypt }}"
         RADARR_OAUTH_CLIENT_SECRET_HASH: "{{ .RADARR_OAUTH_CLIENT_SECRET | bcrypt }}"
@@ -102,6 +103,13 @@ spec:
         storeRef:
           kind: SecretStore
           name: silo-silo
+    # GTS_OIDC_CLIENT_SECRET, generated next to GoToSocial in social
+    - extract:
+        key: gotosocial-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: gotosocial-social
     # FORGEJO_OAUTH_CLIENT_SECRET, generated next to Forgejo in forgejo
     - extract:
         key: forgejo-oidc
