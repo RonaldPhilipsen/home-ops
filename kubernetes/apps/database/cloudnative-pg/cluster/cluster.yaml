@@ -83,6 +83,8 @@ spec:
       - host all forgejo all reject
       - hostssl silo silo all cert
       - host all silo all reject
+      - hostssl gotosocial gotosocial all cert
+      - host all gotosocial all reject
       - hostssl all pgadmin all cert
       - host all pgadmin all reject
 
@@ -140,6 +142,11 @@ spec:
         createdb: false
         disablePassword: true
       - name: silo
+        login: true
+        superuser: false
+        createdb: false
+        disablePassword: true
+      - name: gotosocial
         login: true
         superuser: false
         createdb: false

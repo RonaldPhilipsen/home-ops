@@ -22,3 +22,4 @@ resources:
   - ./databases/authelia.yaml
   - ./databases/forgejo.yaml
   - ./databases/silo.yaml
+  - ./databases/gotosocial.yaml

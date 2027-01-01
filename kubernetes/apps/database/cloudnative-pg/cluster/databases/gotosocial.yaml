@@ -1,0 +1,13 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: gotosocial-db
+spec:
+  name: gotosocial
+  owner: gotosocial
+  cluster:
+    name: postgres
+  # GoToSocial needs the locale C.UTF-8. Only template0 allows another locale.
+  template: template0
+  encoding: UTF8
+  locale: C.UTF-8
