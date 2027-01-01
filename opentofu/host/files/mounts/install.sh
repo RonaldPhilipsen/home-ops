@@ -18,7 +18,8 @@ exec </dev/null
 
 [[ ${EUID} -eq 0 ]] || { echo "run this script as root" >&2; exit 1; }
 
-# /exports/home-assistant is not in this list. It has these options already.
+# /exports/home-assistant and /exports/git are not in this list. They have these
+# options already.
 mounts=(/mnt/storage /exports/Media /exports/Photos /exports/Volsync /exports/config /exports/data)
 wanted=(nosuid nodev)
 

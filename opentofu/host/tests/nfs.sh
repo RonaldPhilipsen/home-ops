@@ -52,9 +52,9 @@ RUN systemctl disable nfs-server.service nfs-blkmap.service \
     && printf '[mountd]\nport = 20048\n' >/etc/nfs.conf.d/10-home-ops-ports.conf \
     && printf 'options lockd nlm_tcpport=4045 nlm_udpport=4045\n' >/etc/modprobe.d/lockd-ports.conf
 RUN mkdir -p /exports/Media /exports/Photos /exports/Volsync /exports/config /exports/data \
-        /exports/home-assistant /mnt/storage /disk
+        /exports/home-assistant /exports/git /mnt/storage /disk
 # The same spaces, tabs and spelling as on the NAS. A bind mount stands in for the
-# btrfs disk, and a tmpfs for the image of Home Assistant.
+# btrfs disk, and a tmpfs for the images of Home Assistant and Git.
 RUN printf '%s\n' \
     '/disk	/mnt/storage		none	defaults,bind	0	0' \
     '/mnt/storage/config				/exports/config		none	defaults,bind	0	0' \
@@ -62,7 +62,8 @@ RUN printf '%s\n' \
     '/mnt/storage/Photos				/exports/Photos		none	default,bind	0	0	' \
     '/mnt/storage/data				/exports/data		none	defaults,bind	0	0' \
     '/mnt/storage/Volsync				/exports/Volsync	none	defaults,bind	0	0' \
-    'tmpfs /exports/home-assistant tmpfs nofail,nosuid,nodev,noexec,noatime 0 0' >/fstab.nas
+    'tmpfs /exports/home-assistant tmpfs nofail,nosuid,nodev,noexec,noatime 0 0' \
+    'tmpfs /exports/git tmpfs nofail,nosuid,nodev,noatime 0 0' >/fstab.nas
 CMD ["/sbin/init"]
 EOF
 
@@ -157,6 +158,7 @@ ok "a second run changes nothing"
 restart
 all_have rw,nosuid,nodev,relatime
 [[ $(options /exports/home-assistant) == *noexec* ]] || fail "/exports/home-assistant is not mounted"
+[[ $(options /exports/git) == *nosuid,nodev* ]] || fail "/exports/git is not mounted"
 ok "the options stay after a restart"
 
 # --- The exports, and NFSv3 ---------------------------------------------------------

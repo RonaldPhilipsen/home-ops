@@ -29,3 +29,6 @@
 # Home Assistant then sees an empty, read-only folder, so it cannot fill the eMMC.
 # All writes get the user ha-backup.
 /exports/home-assistant 172.16.10.24(rw,sync,sec=sys,all_squash,anonuid=989,anongid=989,no_subtree_check,mountpoint)
+# The Git repositories of Arbinel: also an image with its own file system. Only the
+# Kubernetes nodes can mount it, and the pods write as the user 2000.
+/exports/git 172.16.20.4(rw,sync,root_squash,no_subtree_check,mountpoint) 172.16.20.5(rw,sync,root_squash,no_subtree_check,mountpoint) 172.16.20.6(rw,sync,root_squash,no_subtree_check,mountpoint)

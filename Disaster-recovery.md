@@ -110,7 +110,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
     scp opentofu/host/files/nfs/exports 172.16.20.7:/tmp/exports
     ```
 
-    Then install it on the NAS. You load it in step 5.
+    Then install it on the NAS. You load it in step 6.
 
     ```sh
     sudo install -m 0644 -o root -g root /tmp/exports /etc/exports
@@ -145,7 +145,7 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo mkfs.ext4 -m 0 -T largefile -L ha-backups /mnt/storage/home-assistant/backups.img
     ```
 
-5. Mount the image, and load the shares.
+5. Mount the image.
 
     ```sh
     echo "/mnt/storage/home-assistant/backups.img /exports/home-assistant ext4 loop,nofail,nosuid,nodev,noexec,noatime,discard,x-systemd.requires-mounts-for=/mnt/storage,x-systemd.before=nfs-server.service 0 0" | sudo tee -a /etc/fstab
@@ -153,11 +153,25 @@ Do not create a new array or a new file system. Both commands destroy the data.
     sudo mount /exports/home-assistant
     sudo chown -R ha-backup:ha-backup /exports/home-assistant
     sudo chmod 0700 /exports/home-assistant
+    ```
+
+6. Create and mount the image for the Git repositories of Arbinel, and load the shares. If `/mnt/storage/git/repositories.img` exists, skip the commands `truncate` and `mkfs.ext4`, because they destroy it.
+
+    ```sh
+    sudo install -d -m 0700 /mnt/storage/git
+    sudo install -d -m 0000 /exports/git
+    sudo truncate -s 100G /mnt/storage/git/repositories.img
+    sudo mkfs.ext4 -m 0 -L git /mnt/storage/git/repositories.img
+    echo "/mnt/storage/git/repositories.img /exports/git ext4 loop,nofail,nosuid,nodev,noatime,discard,x-systemd.requires-mounts-for=/mnt/storage,x-systemd.before=nfs-server.service 0 0" | sudo tee -a /etc/fstab
+    sudo systemctl daemon-reload
+    sudo mount /exports/git
+    sudo chown 2000:2000 /exports/git
+    sudo chmod 0700 /exports/git
     sudo exportfs -ra
     ```
 
-6. On the NAS, run `sudo exportfs -s`. The list must show `/exports`, the five shares and `/exports/home-assistant`.
-7. On your workstation, mount the NFSv4 root and look at it. The list must show the names of the shares. `showmount` does not work, because the NAS offers only NFSv4 after the next steps.
+7. On the NAS, run `sudo exportfs -s`. The list must show `/exports`, the five shares, `/exports/home-assistant` and `/exports/git`.
+8. On your workstation, mount the NFSv4 root and look at it. The list must show the names of the shares. `showmount` does not work, because the NAS offers only NFSv4 after the next steps.
 
     ```sh
     sudo mount -t nfs4 -o ro 172.16.20.7:/ /mnt

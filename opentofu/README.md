@@ -799,6 +799,12 @@ sudo losetup -c "$(findmnt -no SOURCE /exports/home-assistant)"
 sudo resize2fs "$(findmnt -no SOURCE /exports/home-assistant)"
 ```
 
+## The Git repositories
+
+Arbinel keeps its Git repositories on the NFS export `/exports/git`, because its replicas must share them. The export is an ext4 image of 100 GiB in `/mnt/storage/git/repositories.img`, for the same reason as the Home Assistant backups. Only the three Kubernetes nodes can mount it. If the NAS is down, Git is down too.
+
+OpenTofu manages the export, but not the image and its line in `/etc/fstab`. Create these by hand before you apply `host`, see "Share the files with NFS" in [Disaster-recovery.md](../Disaster-recovery.md). If `/exports/git` does not exist, `host` stops and keeps the previous exports.
+
 ## Repair manual changes
 
 OpenTofu does not detect manual changes to the files on the NAS. To install the files of a service again, replace its resource. This example installs Zot:
