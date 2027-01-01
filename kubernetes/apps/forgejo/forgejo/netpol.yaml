@@ -121,6 +121,15 @@ spec:
             - port: "2222"
               protocol: TCP
   egress:
+    # The bucket for attachments, LFS and the files of Actions
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: storage
+            k8s:app.kubernetes.io/name: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: forgejo

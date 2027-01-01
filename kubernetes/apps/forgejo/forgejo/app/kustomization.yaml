@@ -6,6 +6,7 @@ resources:
   - ./externalsecret.yaml
   - ./gateway-l4.yaml
   - ./helmrelease.yaml
+  - ./pvc.yaml
   - ./spiffeid.yaml
   - ./tls.yaml
   - ./ratelimit.yaml

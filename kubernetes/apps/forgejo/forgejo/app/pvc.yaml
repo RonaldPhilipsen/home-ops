@@ -1,0 +1,40 @@
+---
+# The Git repositories, on the NAS (opentofu/host/files/nfs/exports). All
+# Arbinel pods share this volume. Retain: a deleted claim keeps the data.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: forgejo-git
+spec:
+  storageClassName: ""
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: forgejo
+    name: forgejo-git
+  nfs:
+    server: 172.16.20.7
+    path: /git
+  mountOptions:
+    - nfsvers=4.2
+    - nconnect=8
+    - noatime
+    - hard
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: forgejo-git
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  storageClassName: ""
+  volumeName: forgejo-git
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 100Gi

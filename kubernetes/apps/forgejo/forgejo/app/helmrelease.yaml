@@ -143,6 +143,8 @@ spec:
               - secretRef:
                   name: forgejo-secret
             env:
+              # Public CAs and the internal CA, for Discus
+              SSL_CERT_FILE: &caFile /etc/internal-ca-bundle/ca-certificates.crt
               OIDC_CLIENT_SECRET:
                 valueFrom:
                   secretKeyRef:
@@ -167,6 +169,8 @@ spec:
           app:
             image: *image
             envFrom: *envFrom
+            env:
+              SSL_CERT_FILE: *caFile
             probes:
               startup:
                 enabled: true
@@ -255,6 +259,22 @@ spec:
             setup: &data
               - path: /var/lib/gitea
             app: *data
+      git:
+        existingClaim: forgejo-git
+        advancedMounts:
+          forgejo:
+            setup: &git
+              - path: /git
+            app: *git
+      internal-ca-bundle:
+        type: configMap
+        name: internal-ca-bundle
+        advancedMounts:
+          forgejo:
+            setup: &ca
+              - path: /etc/internal-ca-bundle
+                readOnly: true
+            app: *ca
       tmp:
         type: emptyDir
         advancedMounts:
