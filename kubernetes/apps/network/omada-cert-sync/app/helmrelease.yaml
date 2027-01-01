@@ -37,7 +37,7 @@ spec:
           app:
             image:
               repository: ghcr.io/ronaldphilipsen/omada-cert-sync
-              tag: 0.1.0@sha256:1bfc9fbc912e79b69aa67ec9ad063d4685ac3a8ab6a8b20718f76de13fb0e116
+              tag: 0.1.1@sha256:e42f5a9b147e82fba3c056807bf7c71646381ed8321a8a43db5e2bef7bd5f541
             env:
               OMADA_URL: https://omada.rphilipsen.nl
             envFrom:
