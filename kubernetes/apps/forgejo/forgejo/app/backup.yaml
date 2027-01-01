@@ -1,0 +1,133 @@
+---
+# Copies the uploads from the Garage bucket to the NFS share each hour, so that
+# the backup below also holds them. It skips the logs and artifacts of Actions
+# and the archives of repositories.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/cronjob.json
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: forgejo-bucket-copy
+spec:
+  schedule: "50 * * * *"
+  timeZone: Europe/Amsterdam
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 2400
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: forgejo-bucket-copy
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 2000
+            runAsGroup: 2000
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: rclone
+              image: docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+              args:
+                - sync
+                - garage:arbinel
+                - /git/bucket
+                - --include=/attachments/**
+                - --include=/avatars/**
+                - --include=/lfs/**
+                - --include=/repo-avatars/**
+              env:
+                # No config file: these variables define the remote "garage"
+                - name: RCLONE_CONFIG
+                  value: /dev/null
+                - name: RCLONE_CONFIG_GARAGE_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_GARAGE_PROVIDER
+                  value: Other
+                - name: RCLONE_CONFIG_GARAGE_ENDPOINT
+                  value: https://s3.rphilipsen.nl
+                - name: RCLONE_CONFIG_GARAGE_REGION
+                  value: us-east-1
+                - name: RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: forgejo-secret
+                      key: FORGEJO__storage__MINIO_ACCESS_KEY_ID
+                - name: RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: forgejo-secret
+                      key: FORGEJO__storage__MINIO_SECRET_ACCESS_KEY
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              volumeMounts:
+                - name: git
+                  mountPath: /git
+          volumes:
+            - name: git
+              persistentVolumeClaim:
+                claimName: forgejo-git
+---
+# The hourly backup of the NFS share, in the same kopia repository as the
+# backup of the volume "forgejo"
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kopiur.home-operations.com/snapshotpolicy_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: forgejo-git
+spec:
+  repository:
+    kind: Repository
+    name: forgejo
+  identity:
+    username: forgejo-git
+    hostname: forgejo
+  sources:
+    - pvc:
+        name: forgejo-git
+  copyMethod: Direct
+  files:
+    ignoreRules:
+      - /lost+found
+      - /uploads
+      - /repositories.new
+  compression:
+    compressor: zstd-fastest
+  upload:
+    maxParallelFileReads: 2
+  retention:
+    keepHourly: 6
+    keepDaily: 1
+    keepWeekly: 4
+  mover:
+    podSecurityContext:
+      runAsUser: 2000
+      runAsGroup: 2000
+      fsGroup: 2000
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kopiur.home-operations.com/snapshotschedule_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: forgejo-git
+spec:
+  policyRef:
+    name: forgejo-git
+  schedule:
+    cron: "0 * * * *"
+    jitter: 30m
+    runOnCreate: false

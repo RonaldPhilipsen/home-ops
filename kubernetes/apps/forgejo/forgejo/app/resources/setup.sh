@@ -21,6 +21,49 @@ if [ "$(cat "$GITEA_CUSTOM/theme.sha256" 2>/dev/null)" != "$THEME_SHA256" ]; the
   install_theme || echo "warning: theme not installed"
 fi
 
+# Once: copy the repositories to the NAS and the other files to Garage. The old
+# volume keeps its copy. If a step fails, the next start tries again.
+if [ ! -e /git/.moved ]; then
+  if [ ! -e /git/repositories ]; then
+    rm -rf /git/repositories.new
+    cp -a /var/lib/gitea/git/repositories /git/repositories.new
+    mv /git/repositories.new /git/repositories
+  fi
+  # The same settings, but with the old local storage as the source
+  sed 's/^STORAGE_TYPE *=.*/STORAGE_TYPE = local/' "$GITEA_APP_INI" >/tmp/old.ini
+  move() {
+    forgejo --config /tmp/old.ini migrate-storage --type "$1" --storage minio \
+      --minio-base-path "$2/" \
+      --minio-endpoint "$FORGEJO__storage__MINIO_ENDPOINT" \
+      --minio-use-ssl="$FORGEJO__storage__MINIO_USE_SSL" \
+      --minio-location "$FORGEJO__storage__MINIO_LOCATION" \
+      --minio-bucket "$FORGEJO__storage__MINIO_BUCKET" \
+      --minio-access-key-id "$FORGEJO__storage__MINIO_ACCESS_KEY_ID" \
+      --minio-secret-access-key "$FORGEJO__storage__MINIO_SECRET_ACCESS_KEY"
+  }
+  # Not with migrate-storage: it stops at a job that has no log
+  move_logs() {
+    (
+      cd /var/lib/gitea/actions_log
+      echo "user = \"$FORGEJO__storage__MINIO_ACCESS_KEY_ID:$FORGEJO__storage__MINIO_SECRET_ACCESS_KEY\""
+      find . -type f | sed 's#^\./##' | while read -r file; do
+        echo "upload-file = \"/var/lib/gitea/actions_log/$file\""
+        echo "url = \"https://$FORGEJO__storage__MINIO_ENDPOINT/$FORGEJO__storage__MINIO_BUCKET/actions_log/$file\""
+      done
+    ) | curl -sS --fail --fail-early --retry 3 --parallel --parallel-max 20 \
+      --aws-sigv4 "aws:amz:$FORGEJO__storage__MINIO_LOCATION:s3" --config -
+  }
+  move attachments attachments
+  move lfs lfs
+  move avatars avatars
+  move repo-avatars repo-avatars
+  move repo-archivers repo-archive
+  move_logs
+  move actions-artifacts actions_artifacts
+  rm /tmp/old.ini
+  touch /git/.moved
+fi
+
 forgejo migrate
 
 # The runners, with the secrets that the runner pods use. A scope limits the

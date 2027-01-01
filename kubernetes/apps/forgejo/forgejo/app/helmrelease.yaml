@@ -145,6 +145,15 @@ spec:
             env:
               # Public CAs and the internal CA, for Discus
               SSL_CERT_FILE: &caFile /etc/internal-ca-bundle/ca-certificates.crt
+              # Kubernetes fills in only variables that are above in the list,
+              # and the chart sorts the list by name
+              DISCUS_PASSWORD: &discusPassword
+                valueFrom:
+                  secretKeyRef:
+                    name: forgejo-discus-token
+                    key: token
+              FORGEJO__cache__HOST: &cacheHost "rediss://:$(DISCUS_PASSWORD)@forgejo-discus.forgejo.svc.cluster.local:6379/0?prefix=cache:"
+              FORGEJO__queue__CONN_STR: &queueHost "rediss://:$(DISCUS_PASSWORD)@forgejo-discus.forgejo.svc.cluster.local:6379/0?prefix=queue:"
               OIDC_CLIENT_SECRET:
                 valueFrom:
                   secretKeyRef:
@@ -171,6 +180,9 @@ spec:
             envFrom: *envFrom
             env:
               SSL_CERT_FILE: *caFile
+              DISCUS_PASSWORD: *discusPassword
+              FORGEJO__cache__HOST: *cacheHost
+              FORGEJO__queue__CONN_STR: *queueHost
             probes:
               startup:
                 enabled: true
