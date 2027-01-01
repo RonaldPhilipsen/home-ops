@@ -154,6 +154,12 @@ spec:
               DISABLE_ACCOUNT_VERIFICATION_GATE: "true"
               # The gateway handles the certificates
               ENABLE_CADDY_ON_DEMAND_TLS: "false"
+              # In the cluster, pds.rphilipsen.nl resolves to the private address of
+              # the gateway. The server refuses requests to private addresses, so
+              # it cannot read its own login client file, and the web pages stay
+              # empty. The network policy limits which private addresses the pod
+              # can reach: the gateway, Authelia and the database.
+              ALLOW_PRIVATE_FETCH: "true"
               BLOB_STORAGE_PATH: &blobs /var/lib/tranquil-pds/blobs
               # 100 MiB for each file. The default is 10 GiB, and the volume is 5Gi.
               MAX_BLOB_SIZE: "104857600"
