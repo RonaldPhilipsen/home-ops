@@ -123,6 +123,14 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: forgejo
+            k8s:app.kubernetes.io/instance: forgejo-discus
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: database
       toPorts:
         - ports:
@@ -237,8 +245,8 @@ spec:
             - port: "22"
               protocol: TCP
 ---
-# The kopiur backup jobs (service account kopiur-mover) report their status
-# through the Kubernetes API, on port 6443 only.
+# The kopiur backup jobs (service account kopiur-mover) and Discus use the
+# Kubernetes API, on port 6443 only.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -250,6 +258,8 @@ spec:
         operator: In
         values:
           - kopiur-mover
+          # Discus keeps its leader lease in the Kubernetes API
+          - forgejo-discus
   egress:
     - toEntities:
         - kube-apiserver
@@ -271,6 +281,53 @@ spec:
         operator: NotIn
         values:
           - kopiur-mover
+          - forgejo-discus
   egressDeny:
     - toEntities:
         - kube-apiserver
+---
+# The Discus cluster of Arbinel: clients on 6379 and the traffic between the nodes
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-discus
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/instance: forgejo-discus
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:app.kubernetes.io/name: forgejo
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:app.kubernetes.io/instance: forgejo-discus
+      toPorts:
+        - ports:
+            - port: "7379"
+              protocol: UDP
+            - port: "7380"
+              protocol: UDP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:app.kubernetes.io/instance: forgejo-discus
+      toPorts:
+        - ports:
+            - port: "7379"
+              protocol: UDP
+            - port: "7380"
+              protocol: UDP
+    # Metrics and traces to the gateway collector
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/name: opentelemetry-collector
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP

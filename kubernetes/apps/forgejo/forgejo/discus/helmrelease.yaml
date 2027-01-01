@@ -1,0 +1,74 @@
+---
+# Discus cluster for the cache and the queues of Arbinel: three nodes, every key on
+# three owners. The data is in memory only. A restart of all three nodes loses
+# the queues, for example pushes that Arbinel did not process yet. Before you stop
+# the cluster, run "forgejo manager flush-queues" in the pod of Arbinel.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo-discus
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 0.10.1
+        digest: sha256:52bd1d72fb630e8992cf3b34cc06c930711ead451fdac91333a4226fe6831b96
+      url: oci://ghcr.io/ronaldphilipsen/charts/discus
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 5
+  values:
+    # The chart default is the appVersion tag without a digest, so the tag could be moved.
+    image:
+      repository: ghcr.io/ronaldphilipsen/discus
+      # renovate: datasource=docker depName=ghcr.io/ronaldphilipsen/discus
+      tag: 0.10.1@sha256:58faaf2ec459b2bfbcfc5f660b5f89bbbb27c43211d17de9672b3b83459e1db0
+    replicaCount: 3
+    # Arbinel uses the Service on 6379 and needs no cluster client port.
+    clusterClients:
+      enabled: false
+    cluster:
+      tls:
+        secretName: forgejo-discus-cluster
+      san:
+        enabled: true
+    clientTls:
+      secretName: forgejo-discus-client
+    # One password for every client: the user "default" of the ACL file
+    # (token.yaml). The node reads the file again after the Secret changes.
+    authPolicy: all:password
+    aclFile:
+      secretName: forgejo-discus-token
+      key: users.acl
+    settings:
+      replication:
+        # A queue entry is on two nodes before Arbinel gets the reply, so the loss
+        # of one node does not lose it. With one node down, a write still works.
+        writeAcks: 1
+      reads:
+        # A queue must see the latest write, which only the primary always has
+        fromReplicas: false
+    # Metrics and traces go to the gateway collector, which forwards them to
+    # VictoriaMetrics. The dashboard of the renovate-discus release has a
+    # namespace variable, so it also shows this cluster.
+    otel:
+      enabled: true
+      endpoint: http://gateway-collector.observability.svc.cluster.local:4317
+    # The store budget is 75% of the memory limit. When it is full, Discus evicts
+    # entries, also from the queues, so the limit is far above the need.
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: "1"
+        memory: 512Mi

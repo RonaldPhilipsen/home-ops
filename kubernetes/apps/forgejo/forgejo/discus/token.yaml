@@ -1,0 +1,43 @@
+---
+# The password of the Discus cluster (helmrelease.yaml). Generated in-cluster
+# (a new one only after a change of this file), so it is not in git or
+# 1Password. The Discus nodes read the users.acl key: an ACL file that gives the
+# user "default" this password, as a SHA-256 hash, and every right.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/generators.external-secrets.io/password_v1alpha1.json
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: forgejo-discus-token
+spec:
+  length: 40
+  digits: 8
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-discus-token
+spec:
+  # External Secrets renders the Secret again after this manifest changes,
+  # and only then. Each render makes a new password. With the default policy
+  # and refreshInterval "0", a new key in the template never reaches the
+  # Secret.
+  refreshPolicy: OnChange
+  refreshInterval: "0"
+  target:
+    name: forgejo-discus-token
+    template:
+      engineVersion: v2
+      data:
+        token: "{{ .password }}"
+        users.acl: |
+          user default on allkeys +@all #{{ .password | sha256sum }}
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: forgejo-discus-token
