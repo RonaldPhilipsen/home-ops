@@ -165,7 +165,7 @@ spec:
           client:
             image:
               repository: ghcr.io/ronaldphilipsen/grayjay-desktop
-              tag: 29.1@sha256:c29978baf673916161173ccf532c59f5d8e4580eb3ab26cde837538e6c0d255c
+              tag: 29.2@sha256:cef4d84feea36dfd3748ac6bc305269530e8f199985f3bcb772ceb90c358d8d9
             # The image's launcher (PID 1) runs Grayjay fullscreen as its
             # child. Before every start it waits for a connected display
             # (with the TV off it waits instead of restarting the client)
