@@ -182,6 +182,18 @@ module "disks" {
   depends_on = [module.kernel]
 }
 
+# Moves the package lists and the cache of apt to the RAID, so they do not wear out
+# the eMMC
+module "apt" {
+  source = "./service"
+
+  host          = var.nas_host
+  files         = "${path.module}/files/apt"
+  sudo_password = ephemeral.onepassword_item.nas.password
+
+  depends_on = [module.disks]
+}
+
 # Last, because a mistake here stops the SSH login of the other modules
 module "sshd" {
   source = "./service"
@@ -190,5 +202,5 @@ module "sshd" {
   files         = "${path.module}/files/sshd"
   sudo_password = ephemeral.onepassword_item.nas.password
 
-  depends_on = [module.disks]
+  depends_on = [module.apt]
 }

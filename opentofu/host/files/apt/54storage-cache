@@ -1,0 +1,4 @@
+// Keep the package lists, the package cache and the downloaded packages on the
+// RAID. apt writes them again each day, and frequent writes wear out the eMMC.
+Dir::Cache "/mnt/storage/apt/cache";
+Dir::State::lists "/mnt/storage/apt/lists";

@@ -4,7 +4,7 @@ This directory holds the OpenTofu configuration for the NAS, 172.16.20.7, for th
 
 | Directory | Content | Access |
 | --- | --- | --- |
-| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database, the SSH server, the mount options of the shares, the NFS exports, the firewall, the IPv6 router | Your SSH user and your sudo password |
+| `host` | Users, sudo rules, systemd units, `nginx.conf`, directories, log2ram, the place of the Pi-hole query database and of the apt cache, the SSH server, the mount options of the shares, the NFS exports, the firewall, the IPv6 router | Your SSH user and your sudo password |
 | `services` | Zot and Garage with their configuration, the certificates, the nginx sites, updates of Pi-hole | SSH user `tofu` |
 | `pihole` | The Pi-hole settings | The Pi-hole API |
 | `lldap` | The LLDAP groups and their members | The LLDAP API, as the user `admin` |
@@ -227,6 +227,21 @@ sudo truncate -s 0 /var/log/syslog
 ```
 
 logrotate notes a failed log as rotated, so it waits for the next day or week. To rotate the logs of one service immediately, name its file, for example `sudo logrotate -f /etc/logrotate.d/nginx`.
+
+## Package cache
+
+apt keeps its package lists, its cache and the downloaded packages in `/mnt/storage/apt` on the RAID, because it writes them again each day and frequent writes wear out the eMMC. The module `apt` in `host` installs the configuration `/etc/apt/apt.conf.d/54storage-cache`. The installed programs and the database of dpkg stay on the eMMC.
+
+If the RAID is not mounted and you need apt for the repair, go back to the folders on the eMMC:
+
+```sh
+sudo rm /etc/apt/apt.conf.d/54storage-cache
+sudo apt update
+```
+
+After the repair, run `./workstation.sh host apply -replace=module.apt.terraform_data.install` on your workstation.
+
+To test the module without the NAS, run `opentofu/host/tests/apt.sh`. It needs podman, but not root.
 
 ## Garage
 
