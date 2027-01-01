@@ -1,0 +1,47 @@
+---
+# The AT Protocol handle of the account on the PDS is the bare domain
+# rphilipsen.nl. Other servers, and the PDS itself, read the identifier of the
+# account from this path to make sure that the domain owns the account. The DNS
+# record _atproto.rphilipsen.nl is the same proof, but the resolver of the LAN
+# does not answer it, so the PDS in the cluster needs this path.
+# See kubernetes/apps/social/tranquil-pds.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: atproto-did
+  labels:
+    expose: public
+spec:
+  hostnames: ["rphilipsen.nl"]
+  parentRefs:
+    - name: envoy-external
+      namespace: envoy-gateway
+      sectionName: https-apex
+    - name: public
+      namespace: envoy-gateway
+      sectionName: https-apex
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /.well-known/atproto-did
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: atproto-did
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/httproutefilter_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: atproto-did
+spec:
+  directResponse:
+    statusCode: 200
+    contentType: text/plain
+    body:
+      type: Inline
+      inline: did:plc:2qrhc3mpqgj5zxgbwviymcbj

@@ -5,6 +5,7 @@ kind: Kustomization
 namespace: default
 resources:
   - helmrelease.yaml
+  - httproute-atproto.yaml
   - httproute-fediverse.yaml
   - nginx-configmap.yaml
   - tls.yaml
