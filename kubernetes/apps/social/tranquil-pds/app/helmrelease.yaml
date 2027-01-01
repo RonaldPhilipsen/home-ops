@@ -157,8 +157,12 @@ spec:
               # In the cluster, pds.rphilipsen.nl resolves to the private address of
               # the gateway. The server refuses requests to private addresses, so
               # it cannot read its own login client file, and the web pages stay
-              # empty. The network policy limits which private addresses the pod
-              # can reach: the gateway, Authelia and the database.
+              # empty. The network policy limits which other private addresses the
+              # pod can reach: the gateway, Authelia and the database. The setting
+              # also allows requests to the loopback address of the pod: its own
+              # port 3000 and the database sidecar on 5432. No network policy
+              # covers these. Such requests are GET only, and the caller does not
+              # get the answers.
               ALLOW_PRIVATE_FETCH: "true"
               BLOB_STORAGE_PATH: &blobs /var/lib/tranquil-pds/blobs
               # 100 MiB for each file. The default is 10 GiB, and the volume is 5Gi.

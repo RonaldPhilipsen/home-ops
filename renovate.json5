@@ -113,6 +113,9 @@
       description: ['No automerge for Tranquil PDS'],
       matchPackageNames: ['registry.cove.town/tranquil.farm/tranquil-pds'],
       automerge: false,
+      prBodyNotes: [
+        '**This update can change the database in a way that cannot be undone.** Make sure that a current backup of the database `tranquil_pds` exists, and read the release notes.',
+      ],
     },
     {
       // A new satellite image restarts the LINSTOR satellites of all nodes at the

@@ -439,6 +439,10 @@ Each cluster has its own bucket and its own key: `pg-backup-memini`, `pg-backup-
 
 The old shared bucket `pg-backup` is gone. A restore to a time before 2026-12-17 is not possible from Garage. The daily dumps of kopiur do not use Garage, so they are a second source.
 
+#### Restore Tranquil PDS
+
+After a rebuild, create no new PDS account, because `ron.rphilipsen.nl` lives in the restored database and the 1Password items `tranquil-pds` and `tranquil-pds-recovery-key`. Follow [RESTORE.md of Tranquil PDS](kubernetes/apps/social/tranquil-pds/RESTORE.md).
+
 ### Restore the volumes
 
 kopiur, the backup operator, makes a backup of the application volumes each hour. It writes them to the NAS with NFS, so it does not need Garage. Each application has its own repository and its own password. The cluster gets the passwords from 1Password.

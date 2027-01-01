@@ -37,9 +37,34 @@ Do the steps in this order. If the server starts with an empty database, it offe
    kubectl -n social scale deployment tranquil-pds --replicas=0
    ```
 
-2. Restore the database. Follow "Restore the databases" in [Disaster-recovery.md](../../../../Disaster-recovery.md#restore-the-databases). The cluster `postgres` holds the databases of many apps, and a restore of it changes all of them.
+2. Restore the database. The method depends on what you lost.
 
-   If only this database is damaged, use the nightly dump of kopiur, the backup operator. The dump is one file, `dump.sql`, with all databases of the cluster `postgres`. Take only the section of the database `tranquil_pds` from it. If you run the whole file, you change the databases of the other apps too.
+   If you rebuild the cluster, follow "Restore the databases" in [Disaster-recovery.md](../../../../Disaster-recovery.md#restore-the-databases). The cluster `postgres` then restores the databases of all apps from its last backup.
+
+   If the cluster runs and only the database `tranquil_pds` is damaged, do not restore the cluster `postgres`. That changes the databases of the other apps too. Before you replace the database, make sure that step 1 is done. The HelmRelease must be suspended and the PDS must be scaled to zero.
+
+   There are two sources. Use one that is older than the damage.
+
+   - **The backup of CloudNativePG.** It is in the Garage bucket `pg-backup-postgres`, in the folder of the `serverName`, now `postgres-pg19`. It has the whole cluster `postgres`, for any time in the last 17 days. See [Find the correct bucket](../../../../Disaster-recovery.md#find-the-correct-bucket).
+   - **The nightly dump of kopiur, the backup operator.** The file `dump.sql` is the output of `pg_dumpall`. It is in the kopiur repository `postgres-dump` in the namespace `database`. On the NAS, that is `/mnt/storage/Volsync/kopiur/database-postgres-dump`. The repository has an offsite copy in the `ClusterRepository` `offsite`.
+
+   To use the backup of CloudNativePG:
+
+   1. Restore it into a second, temporary cluster. Use the `bootstrap` and `externalClusters` parts of `kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml` as the example. For a time before the damage, set `recoveryTarget.targetTime`.
+   2. Do not give the temporary cluster the `plugins` part. With that part, it writes into the backup folder of `postgres`.
+   3. Copy the database `tranquil_pds` from the temporary cluster into an empty database in `postgres`.
+
+   This path is not tested. The repository has no manifest for the temporary cluster and no command for the copy.
+
+   To use the dump of kopiur:
+
+   1. Get `dump.sql` into a new, empty volume. Use the `Restore` resource from [Restore the volumes](../../../../Disaster-recovery.md#restore-the-volumes). Set these values: namespace `database`, repository `postgres-dump` and policy `postgres-dump`. Replace `target.pvcRef` with `target.pvc`, which creates a volume. Give it a `name` and a `capacity`. For an older dump, set `asOf`.
+   2. Take only the section of the database `tranquil_pds` from the file. The section starts at the line `\connect tranquil_pds`.
+   3. Load the section into an empty database `tranquil_pds`. The dump does not remove old data.
+
+   This path is not tested. The repository has no command to read the file from the volume or to load the section.
+
+   Do not run the whole file. If you run it, you change the databases of the other apps too.
 
 3. Make sure that the secrets are back. You do not create them by hand. In a new cluster, External Secrets creates the Secret once from the 1Password item. The status must be `SecretSynced`:
 
@@ -76,6 +101,13 @@ Do the steps in this order. If the server starts with an empty database, it offe
 
    ```fish
    kubectl -n security delete secret authelia-client-hashes
+   kubectl -n security wait --for=create secret/authelia-client-hashes --timeout=2m
+   ```
+
+   The ExternalSecret `authelia-config` copies the hashes only once each hour. Until then, the login can still fail. Force the copy now, and Reloader restarts Authelia:
+
+   ```fish
+   kubectl -n security annotate externalsecret authelia-config "force-sync=$(date +%s)" --overwrite
    ```
 
 Uploaded files have no backup. If the volume is lost, pictures in old posts are lost too. The account and the text of the posts are not affected.
