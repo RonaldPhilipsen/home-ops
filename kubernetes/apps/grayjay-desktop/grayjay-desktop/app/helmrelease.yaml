@@ -80,7 +80,7 @@ spec:
           seatd:
             image: &weston
               repository: ghcr.io/ronaldphilipsen/weston
-              tag: 14.0.2.1@sha256:110bfb3d22dd9a09fe80866ab70283d2759f1b4c5188a14fe0e39dac48a58480
+              tag: 14.0.2.2@sha256:d3f720a927144ff8cb469aef66dd983c5984a8bd1790019f575f0315eced136c
             # The entrypoint of the image is for weston, so name seatd here
             command: ["/usr/sbin/seatd"]
             # -g only: seatd gives the socket to group app (103, the
