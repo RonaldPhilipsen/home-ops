@@ -31,6 +31,15 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # The metrics have no login
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            k8s:app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9464"
+              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:

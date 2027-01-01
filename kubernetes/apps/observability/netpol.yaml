@@ -274,6 +274,8 @@ spec:
               protocol: TCP
             - port: "9402" # cert-manager
               protocol: TCP
+            - port: "9464" # GoToSocial
+              protocol: TCP
             - port: "10250" # metrics-server
               protocol: TCP
             - port: "10258" # descheduler

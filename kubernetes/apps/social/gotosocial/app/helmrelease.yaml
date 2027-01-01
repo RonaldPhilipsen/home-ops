@@ -170,6 +170,12 @@ spec:
                     key: GTS_OIDC_CLIENT_SECRET
               GTS_OIDC_ALLOWED_GROUPS: lldap_admin
               GTS_OIDC_ADMIN_GROUPS: lldap_admin
+              # Prometheus metrics on their own port, without a login. Port 8080
+              # does not serve them. The network policy lets only vmagent in.
+              GTS_METRICS_ENABLED: "true"
+              # The default is localhost, which vmagent cannot reach
+              OTEL_EXPORTER_PROMETHEUS_HOST: 0.0.0.0
+              OTEL_EXPORTER_PROMETHEUS_PORT: "9464"
             probes:
               startup:
                 enabled: true
@@ -218,6 +224,8 @@ spec:
         ports:
           http:
             port: *port
+          metrics:
+            port: 9464
     # The LAN and the internet use the same route. Behind the gateway, the hop to
     # the pod is HTTP.
     route:
