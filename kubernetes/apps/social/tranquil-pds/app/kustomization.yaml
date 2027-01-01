@@ -10,3 +10,4 @@ resources:
   - ./oidc.yaml
   - ./pvc.yaml
   - ./spiffeid.yaml
+  - ./vmservicescrape.yaml

@@ -244,6 +244,8 @@ spec:
                 - trivy-system
       toPorts:
         - ports:
+            - port: "3000" # Tranquil PDS
+              protocol: TCP
             - port: "3370" # LINSTOR controller without TLS
               protocol: TCP
             - port: "3371" # LINSTOR controller
