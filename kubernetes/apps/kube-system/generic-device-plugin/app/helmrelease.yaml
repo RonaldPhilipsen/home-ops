@@ -11,8 +11,8 @@ spec:
     spec:
       interval: 5m
       ref:
-        tag: 0.2.1
-        digest: sha256:2d6b8a17520eacbbdf3f51173522f490bbd9f0fd9b29f1effc8ac82187c0c245
+        tag: 0.2.2
+        digest: sha256:d44d48c90572e8d55f4989df10a7a3500bec58f5079d2a7a4f97136d7d297e59
       url: oci://ghcr.io/squat/charts/generic-device-plugin
   install:
     remediation:
