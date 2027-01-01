@@ -241,6 +241,25 @@ spec:
             namespace: envoy-gateway
             sectionName: https
         rules:
+          # GoToSocial lets the browser keep its login redirects for two
+          # minutes. Each redirect holds a value for one login only, so a
+          # second login in that time fails. Tell the browser to keep nothing.
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /auth
+              - path:
+                  type: PathPrefix
+                  value: /oauth
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Cache-Control
+                      value: no-store
+            backendRefs:
+              - name: *app
+                port: *port
           - backendRefs:
               - name: *app
                 port: *port
