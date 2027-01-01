@@ -134,6 +134,13 @@ spec:
       recordTTL: 3600
       targets:
         - "v=DMARC1; p=quarantine; rua=mailto:webmaster@rphilipsen.nl"
+    # The proof for the AT Protocol handle rphilipsen.nl. The value is the
+    # identifier of the account on the PDS (kubernetes/apps/social/tranquil-pds).
+    - dnsName: "_atproto.rphilipsen.nl"
+      recordType: TXT
+      recordTTL: 3600
+      targets:
+        - "did=did:plc:2qrhc3mpqgj5zxgbwviymcbj"
     - dnsName: "protonmail._domainkey.rphilipsen.nl"
       recordType: CNAME
       recordTTL: 3600
