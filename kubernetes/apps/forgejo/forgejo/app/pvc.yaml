@@ -23,6 +23,13 @@ spec:
     - nconnect=8
     - noatime
     - hard
+    # Three pods write to the same repositories. With the default cache, a pod
+    # does not see a Git object that another pod wrote moments ago, and Git
+    # reports a missing tree. Ask the NAS again for names that were missing,
+    # and do not keep the state of a directory.
+    - lookupcache=positive
+    - acdirmin=0
+    - acdirmax=0
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
