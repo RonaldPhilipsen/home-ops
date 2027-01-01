@@ -85,6 +85,8 @@ spec:
       - host all silo all reject
       - hostssl gotosocial gotosocial all cert
       - host all gotosocial all reject
+      - hostssl tranquil_pds tranquil_pds all cert
+      - host all tranquil_pds all reject
       - hostssl all pgadmin all cert
       - host all pgadmin all reject
 
@@ -147,6 +149,11 @@ spec:
         createdb: false
         disablePassword: true
       - name: gotosocial
+        login: true
+        superuser: false
+        createdb: false
+        disablePassword: true
+      - name: tranquil_pds
         login: true
         superuser: false
         createdb: false

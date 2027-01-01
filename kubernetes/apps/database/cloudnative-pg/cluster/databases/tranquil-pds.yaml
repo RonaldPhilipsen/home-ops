@@ -1,0 +1,13 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: tranquil-pds-db
+spec:
+  name: tranquil_pds
+  owner: tranquil_pds
+  cluster:
+    name: postgres
+  # The database uses the locale C.UTF-8. Only template0 allows another locale.
+  template: template0
+  encoding: UTF8
+  locale: C.UTF-8

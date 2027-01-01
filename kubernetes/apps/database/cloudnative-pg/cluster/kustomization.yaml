@@ -23,3 +23,4 @@ resources:
   - ./databases/forgejo.yaml
   - ./databases/silo.yaml
   - ./databases/gotosocial.yaml
+  - ./databases/tranquil-pds.yaml

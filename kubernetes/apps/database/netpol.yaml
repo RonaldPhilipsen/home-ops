@@ -59,6 +59,14 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: social
+            k8s:app.kubernetes.io/name: tranquil-pds
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
     - fromEntities:
         - ingress
       toPorts:
