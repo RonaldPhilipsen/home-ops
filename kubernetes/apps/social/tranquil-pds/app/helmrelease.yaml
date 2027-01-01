@@ -1,0 +1,291 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app tranquil-pds
+spec:
+  interval: 1h
+  # The first start and some updates migrate the database
+  timeout: 15m
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.5.2
+        digest: sha256:81aab42275a1cbb1f627d1eda582c76a9f156437868876db83bef20b6d857c70
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  # app-template's schema allows neither pod.volumes nor container
+  # volumeMounts, so the db-bridge volumes and their mounts are added here
+  # (strategic merge: containers merge by name, volumes by name).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: tranquil-pds
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: tranquil-pds
+              spec:
+                template:
+                  spec:
+                    volumes:
+                      # SPIRE agent Workload API socket
+                      - name: spiffe
+                        csi:
+                          driver: csi.spiffe.io
+                          readOnly: true
+                      # SVID files written by spiffe-helper, read by the bridge
+                      - name: svid
+                        emptyDir: {}
+                      # CNPG server CA bundle (trust-manager Bundle postgres-server-ca)
+                      - name: cnpg-ca
+                        configMap:
+                          name: postgres-server-ca
+                    initContainers:
+                      - name: db-bridge
+                        volumeMounts:
+                          - name: spiffe
+                            mountPath: /run/spiffe
+                            readOnly: true
+                          - name: svid
+                            mountPath: /spiffe
+                          - name: cnpg-ca
+                            mountPath: /cnpg-ca
+                            readOnly: true
+  values:
+    defaultPodOptions:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      tranquil-pds:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # The volume is ReadWriteOnce
+        strategy: Recreate
+        initContainers:
+          # SPIFFE-aware Postgres bridge: spiffe-helper fetches/rotates the
+          # SVID (CN=tranquil_pds); the bridge serves Tranquil PDS on loopback and
+          # presents the SVID to the CNPG rw service (pg_hba "cert").
+          # (volumeMounts are added by the postRenderer: the chart schema does
+          # not allow them in values)
+          db-bridge:
+            # native sidecar: the kubelet starts it before the app and
+            # starts the app only after the startup probe passes (the
+            # bridge listens only once it has the SVID), then keeps it
+            # running next to the app
+            restartPolicy: Always
+            image:
+              repository: ghcr.io/ronaldphilipsen/db-bridge
+              tag: 1.4.2@sha256:15c514eafcd0ff158e987a08177054510f1a2bbb2f432a963768c9ec901e2858
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  periodSeconds: 2
+                  timeoutSeconds: 3
+                  failureThreshold: 45
+              # the bridge listens on loopback only, so a kubelet tcpSocket
+              # probe (which dials the pod IP) can never work; ask the binary
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - db-bridge
+                      - -health
+                  initialDelaySeconds: 15
+                  periodSeconds: 15
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                cpu: 500m
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image:
+              repository: registry.cove.town/tranquil.farm/tranquil-pds
+              tag: v0.10.0@sha256:bfb4ae99a76e0b2f71c3e4bb6650410a752f70e533f564a53ce516c84b01a24f
+            env:
+              TZ: Europe/Amsterdam
+              # The host name is in the public directory entry of the account.
+              # Do not change it after the first account exists.
+              PDS_HOSTNAME: pds.rphilipsen.nl
+              # New accounts get a name below this domain, such as ron.rphilipsen.nl.
+              # Each name needs its own host in the route "handle" below.
+              PDS_USER_HANDLE_DOMAINS: rphilipsen.nl
+              SERVER_HOST: "0.0.0.0"
+              # Postgres through the local db-bridge sidecar, which presents the
+              # pod's SPIFFE SVID (CN=tranquil_pds) to CNPG (pg_hba "cert"). The
+              # bridge encrypts the connection. Nothing checks the password.
+              DATABASE_URL: postgres://tranquil_pds:unused-spiffe-cert-auth@127.0.0.1:5432/tranquil_pds?sslmode=disable
+              # The defaults are 100 and 10, too many for the shared cluster
+              DATABASE_MAX_CONNECTIONS: "10"
+              DATABASE_MIN_CONNECTIONS: "1"
+              INVITE_CODE_REQUIRED: "true"
+              # The server sends no mail, so it cannot check an address
+              DISABLE_ACCOUNT_VERIFICATION_GATE: "true"
+              # The gateway handles the certificates
+              ENABLE_CADDY_ON_DEMAND_TLS: "false"
+              BLOB_STORAGE_PATH: &blobs /var/lib/tranquil-pds/blobs
+              # 100 MiB for each file. The default is 10 GiB, and the volume is 5Gi.
+              MAX_BLOB_SIZE: "104857600"
+              # The public half of the recovery key. It works only for accounts that
+              # are made after it is set. ../RESTORE.md tells where the private half is.
+              # It is public, but the secret scan takes it for an API key.
+              PLC_ROTATION_KEY: did:key:zQ3shTP899SLgsQBxM45EQhnGoGmVGyfMwfGCGiMwTj46ac11 # gitleaks:allow
+              SSO_OIDC_ENABLED: "true"
+              SSO_OIDC_CLIENT_ID: tranquil-pds
+              SSO_OIDC_ISSUER: https://auth.rphilipsen.nl
+              SSO_OIDC_DISPLAY_NAME: Authelia
+              SSO_OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: tranquil-pds-oidc
+                    key: SSO_OIDC_CLIENT_SECRET
+              # These three must never change. See externalsecret.yaml.
+              JWT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: tranquil-pds
+                    key: JWT_SECRET
+              DPOP_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: tranquil-pds
+                    key: DPOP_SECRET
+              MASTER_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: tranquil-pds
+                    key: MASTER_KEY
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  # This path also checks the database
+                  httpGet: &health
+                    path: /xrpc/_health
+                    port: &port 3000
+                  periodSeconds: 5
+                  timeoutSeconds: 3
+                  # 10 minutes for database migrations
+                  failureThreshold: 120
+              # Only the port, so a database outage does not restart the pod
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *port
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: *health
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 96Mi
+              limits:
+                memory: 512Mi
+    service:
+      app:
+        controller: tranquil-pds
+        ports:
+          http:
+            port: *port
+    # The LAN and the internet use the same routes. Behind the gateway, the hop to
+    # the pod is HTTP.
+    route:
+      app:
+        labels:
+          expose: public
+        hostnames: ["pds.rphilipsen.nl"]
+        parentRefs: &gateways
+          - name: envoy-external
+            namespace: envoy-gateway
+            sectionName: https
+          - name: public
+            namespace: envoy-gateway
+            sectionName: https
+        rules:
+          # See metrics-not-found.yaml
+          - matches:
+              - path: { type: Exact, value: /metrics }
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: gateway.envoyproxy.io
+                  kind: HTTPRouteFilter
+                  name: tranquil-pds-not-found
+          - backendRefs:
+              - name: *app
+                port: *port
+      # Other servers read this path to check that the name belongs to the account.
+      # The answer depends on the host name, so the route must not change it.
+      handle:
+        labels:
+          expose: public
+        hostnames: ["ron.rphilipsen.nl"]
+        parentRefs: *gateways
+        rules:
+          - matches:
+              - path: { type: Exact, value: /.well-known/atproto-did }
+            backendRefs:
+              - name: *app
+                port: *port
+    # advancedMounts keep everything out of the db-bridge sidecar
+    persistence:
+      # Only this folder. The web pages of the image are in the folder above it,
+      # and a volume there hides them.
+      blobs:
+        existingClaim: *app
+        advancedMounts:
+          tranquil-pds:
+            app:
+              - path: *blobs
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          tranquil-pds:
+            app:
+              - path: /tmp

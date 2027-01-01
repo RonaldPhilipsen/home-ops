@@ -107,6 +107,14 @@
       automerge: false,
     },
     {
+      // An update can migrate the database, and there is no way back to the older version.
+      // The signing keys of the account are in that database. Make a backup of it before
+      // each update.
+      description: ['No automerge for Tranquil PDS'],
+      matchPackageNames: ['registry.cove.town/tranquil.farm/tranquil-pds'],
+      automerge: false,
+    },
+    {
       // A new satellite image restarts the LINSTOR satellites of all nodes at the
       // same time. The user picks the time.
       description: ['No automerge for Piraeus, LINSTOR and DRBD'],

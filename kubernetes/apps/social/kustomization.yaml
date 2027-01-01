@@ -11,3 +11,4 @@ resources:
   - ./netpol.yaml
   - ./gotosocial/ks.yaml
   - ./phanpy/ks.yaml
+  - ./tranquil-pds/ks.yaml

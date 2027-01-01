@@ -1,0 +1,11 @@
+---
+# Tranquil PDS serves its metrics without a login, on the same port as the rest.
+# The gateways answer /metrics with this 404. See the route in helmrelease.yaml.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/httproutefilter_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: tranquil-pds-not-found
+spec:
+  directResponse:
+    statusCode: 404

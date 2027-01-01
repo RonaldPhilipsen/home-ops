@@ -24,6 +24,7 @@ resources:
   - ./sonarr-secretstore.yaml
   - ./tdarr-secretstore.yaml
   - ./toolhive-secretstore.yaml
+  - ./tranquil-pds-secretstore.yaml
   - ./turnstone-secretstore.yaml
   - ./ratelimit.yaml
 configMapGenerator:

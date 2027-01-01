@@ -1,0 +1,14 @@
+---
+# Uploaded files, such as pictures. No backup: the account, its posts and its
+# signing keys are in the database, which has its own backup.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tranquil-pds
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: linstor-replicated

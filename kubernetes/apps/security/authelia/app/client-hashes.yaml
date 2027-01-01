@@ -31,6 +31,7 @@ spec:
         SONARR_OAUTH_CLIENT_SECRET_HASH: "{{ .SONARR_OAUTH_CLIENT_SECRET | bcrypt }}"
         TDARR_OAUTH_CLIENT_SECRET_HASH: "{{ .TDARR_OAUTH_CLIENT_SECRET | bcrypt }}"
         TOOLHIVE_OIDC_CLIENT_SECRET_HASH: "{{ .TOOLHIVE_OIDC_CLIENT_SECRET | bcrypt }}"
+        TRANQUIL_PDS_OAUTH_CLIENT_SECRET_HASH: "{{ .SSO_OIDC_CLIENT_SECRET | bcrypt }}"
         TURNSTONE_OIDC_CLIENT_SECRET_HASH: "{{ .TURNSTONE_OIDC_CLIENT_SECRET | bcrypt }}"
   dataFrom:
     # PGADMIN_OAUTH_CLIENT_SECRET, generated next to pgAdmin in database
@@ -110,6 +111,13 @@ spec:
         storeRef:
           kind: SecretStore
           name: gotosocial-social
+    # SSO_OIDC_CLIENT_SECRET, generated next to Tranquil PDS in social
+    - extract:
+        key: tranquil-pds-oidc
+      sourceRef:
+        storeRef:
+          kind: SecretStore
+          name: tranquil-pds-social
     # FORGEJO_OAUTH_CLIENT_SECRET, generated next to Forgejo in forgejo
     - extract:
         key: forgejo-oidc

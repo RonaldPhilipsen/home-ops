@@ -1,0 +1,21 @@
+---
+# SPIFFE identity for the Tranquil PDS pod: SVID with CN=tranquil_pds (the Postgres
+# role) and URI SAN spiffe://spiffe.rphilipsen.nl/ns/social/sa/tranquil-pds.
+# Cluster-scoped: the hardened chart only ships the ClusterSPIFFEID CRD.
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: tranquil-pds
+spec:
+  # the controller manager only watches its own class (watchClassless: false)
+  className: spiffe-spire
+  spiffeIDTemplate: "spiffe://spiffe.rphilipsen.nl/ns/social/sa/tranquil-pds"
+  dnsNameTemplates:
+    # The first name becomes the CN. The Postgres role has an underscore.
+    - tranquil_pds
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: social
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tranquil-pds

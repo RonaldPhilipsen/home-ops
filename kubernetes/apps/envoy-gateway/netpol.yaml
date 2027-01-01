@@ -351,6 +351,14 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: social
+            app.kubernetes.io/name: tranquil-pds
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
     # Public dashboards
     - toEndpoints:
         - matchLabels:
