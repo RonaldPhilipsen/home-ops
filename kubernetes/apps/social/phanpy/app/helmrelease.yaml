@@ -1,0 +1,87 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app phanpy
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      interval: 5m
+      ref:
+        tag: 5.5.2
+        digest: sha256:81aab42275a1cbb1f627d1eda582c76a9f156437868876db83bef20b6d857c70
+      url: oci://ghcr.io/bjw-s-labs/helm/app-template
+  values:
+    defaultPodOptions:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    # The web client is only files, served by Caddy. The browser talks to
+    # GoToSocial itself, so this pod makes no connections.
+    controllers:
+      phanpy:
+        containers:
+          app:
+            image:
+              repository: ghcr.io/jjgadgets/phanpy
+              tag: 2026.11.30.d173716@sha256:79bf54af45d3a4550aa5c08f0cd239346ae7f80167d031576adb6e2794ad40ec
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: &port 8080
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              # The caddy file in the image has the file capability
+              # NET_BIND_SERVICE. Without it in this list, the kernel refuses
+              # to start the file ("operation not permitted").
+              capabilities:
+                drop: ["ALL"]
+                add: ["NET_BIND_SERVICE"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+    service:
+      app:
+        controller: phanpy
+        ports:
+          http:
+            port: *port
+    # LAN only. Behind the gateway, the hop to the pod is HTTP.
+    route:
+      app:
+        hostnames: ["phanpy.rphilipsen.nl"]
+        parentRefs:
+          - name: envoy-internal
+            namespace: envoy-gateway
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
+    persistence:
+      # Caddy writes its storage files here (XDG_DATA_HOME of the image)
+      data:
+        type: emptyDir
+        globalMounts:
+          - path: /config/data

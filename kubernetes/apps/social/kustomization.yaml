@@ -10,3 +10,4 @@ resources:
   - ./namespace.yaml
   - ./netpol.yaml
   - ./gotosocial/ks.yaml
+  - ./phanpy/ks.yaml

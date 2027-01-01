@@ -219,6 +219,14 @@
       versioning: 'regex:^(?<major>\\d{4})(?<minor>\\d{2})(?<patch>\\d{4})$',
     },
     {
+      // Tags are the build date and a commit hash, such as 2026.11.30.d173716.
+      // Docker versioning reads the hash as a fixed suffix, so it never offers an update.
+      description: ['Phanpy tags: build date and commit hash'],
+      matchDatasources: ['docker'],
+      matchPackageNames: ['ghcr.io/jjgadgets/phanpy'],
+      versioning: 'regex:^(?<major>\\d{4})\\.(?<minor>\\d{2})\\.(?<patch>\\d{2})\\.[0-9a-f]+$',
+    },
+    {
       // The controllers run the image of the same release as the chart. The chart
       // and its images have no pin to each other, so one branch moves them together.
       description: ['Group cert-manager images with the chart'],

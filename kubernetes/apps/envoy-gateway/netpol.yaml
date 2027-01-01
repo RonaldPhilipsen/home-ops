@@ -244,6 +244,15 @@ spec:
                 - security
                 - silo
                 - storage
+    # Phanpy, the only app of social on this gateway
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: social
+            app.kubernetes.io/name: phanpy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
 ---
 # This gateway trusts the PROXY protocol header, so only the tunnel agent can
 # reach it.
