@@ -90,7 +90,7 @@ spec:
             restartPolicy: Always
             image:
               repository: ghcr.io/ronaldphilipsen/db-bridge
-              tag: 1.4.2@sha256:15c514eafcd0ff158e987a08177054510f1a2bbb2f432a963768c9ec901e2858
+              tag: 1.4.3@sha256:2584cbaf16fac6a6d9974613f9e789bbed24b15066ce12351fb5e7e9f3e4df69
             probes:
               startup:
                 enabled: true
