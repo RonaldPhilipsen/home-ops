@@ -40,9 +40,11 @@ spec:
               limits:
                 memory: 1Gi
       runner:
-        # The nodes must have memory for one of these jobs and one heavy job
-        # at a time. A job without a node waits at most poll_timeout.
-        capacity: 1
+        # Each job reserves 6Gi of memory, so the nodes must have room for
+        # two of these jobs and one heavy job at a time. k8s-neo-beta is too
+        # small for a job next to its other pods, so the jobs run on alpha and
+        # charlie. A job without a node waits at most poll_timeout.
+        capacity: 2
         labels:
           - docker:k8s:///config/podspec-docker.yaml
         timeout: 3h
