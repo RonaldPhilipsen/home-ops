@@ -57,7 +57,7 @@ My cluster runs [Talos](https://talos.dev/) on bare metal. The nodes boot the in
 - [Spegel](https://spegel.dev/): shares container images between the nodes.
 - [tofu-controller](https://github.com/flux-iac/tofu-controller): applies the [OpenTofu](./opentofu/) configuration of the NAS, the LLDAP groups and the domains.
 - [tuppr](https://tuppr.home-operations.com/): upgrades Talos and Kubernetes on the nodes.
-- [Forgejo](https://forgejo.org/): hosts my Git repositories and runs their workflows. GitHub has a mirror.
+- [Arbinel](https://codefloe.com/arbinel/arbinel), a soft fork of Forgejo: hosts my Git repositories and runs their workflows. GitHub has a mirror.
 - [actions-runner-controller](https://github.com/actions/actions-runner-controller): GitHub runners for this repository only.
 
 ### GitOps

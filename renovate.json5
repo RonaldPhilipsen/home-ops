@@ -95,6 +95,12 @@
       automerge: false,
     },
     {
+      // An upgrade can migrate the database, and an older version then refuses to start.
+      description: ['No automerge for Arbinel'],
+      matchPackageNames: ['codefloe.com/arbinel/arbinel'],
+      automerge: false,
+    },
+    {
       // A new satellite image restarts the LINSTOR satellites of all nodes at the
       // same time. The user picks the time.
       description: ['No automerge for Piraeus, LINSTOR and DRBD'],
