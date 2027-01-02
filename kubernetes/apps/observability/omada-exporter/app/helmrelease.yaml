@@ -37,7 +37,7 @@ spec:
           app:
             image:
               repository: ghcr.io/ronaldphilipsen/omada-exporter
-              tag: v0.4.2@sha256:c212ae2a2920735bf4941e4fda12fddee70259e75b1ac6b9777636d92dc01bcd
+              tag: v0.4.3@sha256:d660961f9b072196f1e6055ddfe8995330968cb1b73e019ceb09df2c4eaee43e
             env:
               OTEL_EXPORTER_OTLP_ENDPOINT: http://gateway-collector.observability.svc.cluster.local:4318
               OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
