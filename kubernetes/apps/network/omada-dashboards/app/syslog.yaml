@@ -18,7 +18,7 @@ spec:
       "annotations": {
         "list": []
       },
-      "description": "Interpret Omada gateway, AP, switch and controller syslog records stored in VictoriaLogs. All panels select the syslog stream, the only one with just a cluster name, so VictoriaLogs does not read the Kubernetes logs. Most panels also filter on facility_text, which is only set for syslog data.",
+      "description": "Interpret Omada gateway, AP, switch and controller syslog records stored in VictoriaLogs. All panels select the stream that has just a cluster name, so VictoriaLogs does not read the Kubernetes logs. Syslog records have facility_text. AP traffic records that arrive many to a packet only have ap_mac.",
       "editable": true,
       "fiscalYearStartMonth": 0,
       "graphTooltip": 1,
@@ -60,7 +60,8 @@ spec:
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "thresholds"
+                "mode": "fixed",
+                "fixedColor": "text"
               },
               "mappings": [],
               "thresholds": {
@@ -72,13 +73,14 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "noValue": "0"
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 4,
-            "w": 3,
+            "h": 3,
+            "w": 6,
             "x": 0,
             "y": 1
           },
@@ -107,7 +109,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | stats sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} (facility_text:* OR ap_mac:*) | stats sum(dedup_count) as events",
               "queryType": "stats",
               "refId": "A"
             }
@@ -144,14 +146,15 @@ spec:
                   }
                 ]
               },
-              "unit": "s"
+              "unit": "s",
+              "decimals": 0
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 4,
-            "w": 3,
-            "x": 3,
+            "h": 3,
+            "w": 6,
+            "x": 6,
             "y": 1
           },
           "id": 3,
@@ -179,7 +182,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | first 1 by (_time desc) | math (now() - _time) / 1000000000 as lag_s | stats max(lag_s) as lag_s",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} (facility_text:* OR ap_mac:*) | first 1 by (_time desc) | math (now() - _time) / 1000000000 as lag_s | stats max(lag_s) as lag_s",
               "queryType": "stats",
               "refId": "A"
             }
@@ -196,7 +199,8 @@ spec:
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "thresholds"
+                "mode": "fixed",
+                "fixedColor": "text"
               },
               "mappings": [],
               "thresholds": {
@@ -208,14 +212,15 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "noValue": "0"
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 4,
-            "w": 3,
-            "x": 6,
+            "h": 3,
+            "w": 6,
+            "x": 12,
             "y": 1
           },
           "id": 4,
@@ -256,11 +261,12 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Distinct LAN client IPs with at least one denied connection in the range.",
+          "description": "Distinct source IPs with at least one blocked connection in the range. This includes Kubernetes pods.",
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "thresholds"
+                "mode": "fixed",
+                "fixedColor": "text"
               },
               "mappings": [],
               "thresholds": {
@@ -272,14 +278,15 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "noValue": "0"
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 4,
-            "w": 3,
-            "x": 9,
+            "h": 3,
+            "w": 6,
+            "x": 18,
             "y": 1
           },
           "id": 5,
@@ -324,7 +331,8 @@ spec:
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "thresholds"
+                "mode": "fixed",
+                "fixedColor": "text"
               },
               "mappings": [],
               "thresholds": {
@@ -336,15 +344,16 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "noValue": "0"
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 4,
-            "w": 3,
-            "x": 12,
-            "y": 1
+            "h": 3,
+            "w": 6,
+            "x": 0,
+            "y": 4
           },
           "id": 6,
           "options": {
@@ -384,11 +393,12 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "IP address conflicts reported by the gateway, counting both 'used conflicted ip' and 'conflicted ip resolved' lines.",
+          "description": "IP address conflicts that the gateway reported, counting both the \"used conflicted ip\" and the \"conflicted ip resolved\" lines.",
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "thresholds"
+                "mode": "fixed",
+                "fixedColor": "text"
               },
               "mappings": [],
               "thresholds": {
@@ -400,15 +410,16 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "noValue": "0"
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 4,
-            "w": 3,
-            "x": 15,
-            "y": 1
+            "h": 3,
+            "w": 6,
+            "x": 6,
+            "y": 4
           },
           "id": 7,
           "options": {
@@ -448,11 +459,12 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Events emitted by the Omada access points, such as admission control, load balancing and roaming decisions.",
+          "description": "Controller events that name an access point: clients that went offline, channel changes and radar detection.",
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "thresholds"
+                "mode": "fixed",
+                "fixedColor": "text"
               },
               "mappings": [],
               "thresholds": {
@@ -464,15 +476,16 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "noValue": "0"
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 4,
-            "w": 3,
-            "x": 18,
-            "y": 1
+            "h": 3,
+            "w": 6,
+            "x": 12,
+            "y": 4
           },
           "id": 8,
           "options": {
@@ -504,7 +517,7 @@ spec:
               "refId": "A"
             }
           ],
-          "title": "Wireless AP events",
+          "title": "Wi-Fi events",
           "type": "stat"
         },
         {
@@ -512,11 +525,12 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Controller configuration audit records plus syslog auth records. Low volume, but usually the first place to look after an unexpected change.",
+          "description": "Controller audit records, such as logins and configuration edits, without the hourly upgrade check.",
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "thresholds"
+                "mode": "fixed",
+                "fixedColor": "text"
               },
               "mappings": [],
               "thresholds": {
@@ -528,15 +542,16 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "noValue": "0"
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 4,
-            "w": 3,
-            "x": 21,
-            "y": 1
+            "h": 3,
+            "w": 6,
+            "x": 18,
+            "y": 4
           },
           "id": 9,
           "options": {
@@ -563,12 +578,12 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:(local3 OR auth) | stats sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:local3 !_msg:\"Succeeded to check for upgrade\" | stats sum(dedup_count) as events",
               "queryType": "stats",
               "refId": "A"
             }
           ],
-          "title": "Config & auth events",
+          "title": "Controller events",
           "type": "stat"
         },
         {
@@ -577,7 +592,7 @@ spec:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 5
+            "y": 7
           },
           "id": 10,
           "panels": [],
@@ -589,7 +604,7 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Stacked event count per payload type. Use this to see which device class is responsible for a change in syslog volume.",
+          "description": "Event count by source, stacked. Use this to see which device class is responsible for a change in syslog volume.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -602,18 +617,18 @@ spec:
                 "axisLabel": "",
                 "axisPlacement": "auto",
                 "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 20,
-                "gradientMode": "opacity",
+                "barWidthFactor": 0.8,
+                "drawStyle": "bars",
+                "fillOpacity": 85,
+                "gradientMode": "none",
                 "hideFrom": {
                   "legend": false,
                   "tooltip": false,
                   "viz": false
                 },
                 "insertNulls": false,
-                "lineInterpolation": "smooth",
-                "lineWidth": 1,
+                "lineInterpolation": "linear",
+                "lineWidth": 0,
                 "pointSize": 5,
                 "scaleDistribution": {
                   "type": "linear"
@@ -638,15 +653,137 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "min": 0
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Firewall allowed"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#338ced"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Firewall blocked"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#e76624"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "AP traffic"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#00a888"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "DHCP"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d28e05"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Switch"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#e24d8b"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Client sessions"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0aac23"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Controller"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#9887ef"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Gateway"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#eb6263"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
             "h": 9,
             "w": 12,
             "x": 0,
-            "y": 6
+            "y": 8
           },
           "id": 11,
           "options": {
@@ -670,21 +807,22 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | format \"Syslog\" as source | format if (_msg:\"[ACL]\") \"Firewall ACL\" as source | format if (hostname:dhcp_server) \"DHCP\" as source | format if (_msg:\"[ap:\") \"Wireless AP\" as source | format if (_msg:\"conflicted ip\") \"IP conflict\" as source | format if (switch_model:*) \"Switch\" as source | format if (facility_text:local3) \"Controller audit\" as source | format if (facility_text:auth) \"Auth\" as source | stats by (source) sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} (facility_text:* OR ap_mac:*) | format \"Gateway\" as source | format if (action:Allow OR _msg:\"ACTION=Allow\") \"Firewall allowed\" as source | format if (action:Block OR _msg:\"ACTION=Block\") \"Firewall blocked\" as source | format if (hostname:dhcp_server) \"DHCP\" as source | format if (ap_mac:*) \"AP traffic\" as source | format if (facility_text:local0) \"Switch\" as source | format if (facility_text:local1) \"Client sessions\" as source | format if (facility_text:in(local2,local3)) \"Controller\" as source | stats by (source) sum(dedup_count) as events",
               "legendFormat": "{{source}}",
               "queryType": "statsRange",
               "refId": "A"
             }
           ],
           "title": "Syslog volume by source",
-          "type": "timeseries"
+          "type": "timeseries",
+          "interval": "10m"
         },
         {
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Syslog severity split. Most gateway traffic is notice; warning, err and crit are the lines worth reading.",
+          "description": "Syslog severity split. Most gateway traffic is notice. Warning, err and crit are the lines worth reading. AP traffic records that arrive many to a packet have the severity Unspecified.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -697,18 +835,18 @@ spec:
                 "axisLabel": "",
                 "axisPlacement": "auto",
                 "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 20,
-                "gradientMode": "opacity",
+                "barWidthFactor": 0.8,
+                "drawStyle": "bars",
+                "fillOpacity": 85,
+                "gradientMode": "none",
                 "hideFrom": {
                   "legend": false,
                   "tooltip": false,
                   "viz": false
                 },
                 "insertNulls": false,
-                "lineInterpolation": "smooth",
-                "lineWidth": 1,
+                "lineInterpolation": "linear",
+                "lineWidth": 0,
                 "pointSize": 5,
                 "scaleDistribution": {
                   "type": "linear"
@@ -733,15 +871,107 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "min": 0
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "notice"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#338ced"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "info"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#00a888"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Unspecified"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#8e8e8e"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "warning"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d28e05"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "err"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#e76624"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "crit"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#eb6263"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
             "h": 9,
             "w": 6,
             "x": 12,
-            "y": 6
+            "y": 8
           },
           "id": 12,
           "options": {
@@ -765,60 +995,193 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | stats by (severity_text) sum(dedup_count) as events",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} (facility_text:* OR ap_mac:*) | stats by (severity_text) sum(dedup_count) as events",
               "legendFormat": "{{severity_text}}",
               "queryType": "statsRange",
               "refId": "A"
             }
           ],
           "title": "Events by severity",
-          "type": "timeseries"
+          "type": "timeseries",
+          "interval": "10m"
         },
         {
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Share of syslog records by payload type. A sudden jump in Wireless AP or Auth can point at a client or configuration problem.",
+          "description": "Syslog records by source in the selected range. Firewall records are split by action, because allowed traffic is most of the volume.",
           "fieldConfig": {
             "defaults": {
               "color": {
                 "mode": "palette-classic"
               },
               "mappings": [],
-              "unit": "short"
+              "unit": "locale",
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Firewall allowed"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#338ced"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Firewall blocked"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#e76624"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "AP traffic"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#00a888"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "DHCP"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d28e05"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Switch"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#e24d8b"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Client sessions"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0aac23"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Controller"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#9887ef"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Gateway"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#eb6263"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
             "h": 9,
             "w": 6,
             "x": 18,
-            "y": 6
+            "y": 8
           },
           "id": 13,
           "options": {
-            "displayLabels": [
-              "name",
-              "percent"
-            ],
+            "displayMode": "basic",
             "legend": {
+              "calcs": [],
               "displayMode": "list",
-              "placement": "right",
-              "showLegend": true
+              "placement": "bottom",
+              "showLegend": false
             },
-            "pieType": "donut",
+            "maxVizHeight": 300,
+            "minVizHeight": 16,
+            "minVizWidth": 8,
+            "namePlacement": "left",
+            "orientation": "horizontal",
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
               ],
               "fields": "",
-              "values": true
+              "values": false
             },
-            "tooltip": {
-              "mode": "single",
-              "sort": "none"
-            }
+            "showUnfilled": false,
+            "sizing": "auto",
+            "valueMode": "text"
           },
           "pluginVersion": "13.1.3",
           "targets": [
@@ -828,14 +1191,14 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* | format \"Syslog\" as source | format if (_msg:\"[ACL]\") \"Firewall ACL\" as source | format if (hostname:dhcp_server) \"DHCP\" as source | format if (_msg:\"[ap:\") \"Wireless AP\" as source | format if (_msg:\"conflicted ip\") \"IP conflict\" as source | format if (switch_model:*) \"Switch\" as source | format if (facility_text:local3) \"Controller audit\" as source | format if (facility_text:auth) \"Auth\" as source | stats by (source) sum(dedup_count) as events | sort by (events desc)",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} (facility_text:* OR ap_mac:*) | format \"Gateway\" as source | format if (action:Allow OR _msg:\"ACTION=Allow\") \"Firewall allowed\" as source | format if (action:Block OR _msg:\"ACTION=Block\") \"Firewall blocked\" as source | format if (hostname:dhcp_server) \"DHCP\" as source | format if (ap_mac:*) \"AP traffic\" as source | format if (facility_text:local0) \"Switch\" as source | format if (facility_text:local1) \"Client sessions\" as source | format if (facility_text:in(local2,local3)) \"Controller\" as source | stats by (source) sum(dedup_count) as events | sort by (events desc)",
               "legendFormat": "{{source}}",
               "queryType": "stats",
               "refId": "A"
             }
           ],
           "title": "Events by source",
-          "type": "piechart"
+          "type": "bargauge"
         },
         {
           "collapsed": false,
@@ -843,7 +1206,7 @@ spec:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 15
+            "y": 17
           },
           "id": 14,
           "panels": [],
@@ -859,7 +1222,8 @@ spec:
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "palette-classic"
+                "mode": "fixed",
+                "fixedColor": "#e76624"
               },
               "custom": {
                 "axisBorderShow": false,
@@ -868,18 +1232,18 @@ spec:
                 "axisLabel": "",
                 "axisPlacement": "auto",
                 "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 20,
-                "gradientMode": "opacity",
+                "barWidthFactor": 0.8,
+                "drawStyle": "bars",
+                "fillOpacity": 85,
+                "gradientMode": "none",
                 "hideFrom": {
                   "legend": false,
                   "tooltip": false,
                   "viz": false
                 },
                 "insertNulls": false,
-                "lineInterpolation": "smooth",
-                "lineWidth": 1,
+                "lineInterpolation": "linear",
+                "lineWidth": 0,
                 "pointSize": 5,
                 "scaleDistribution": {
                   "type": "linear"
@@ -904,15 +1268,16 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "min": 0
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 9,
+            "h": 12,
             "w": 8,
             "x": 0,
-            "y": 16
+            "y": 18
           },
           "id": 15,
           "options": {
@@ -920,7 +1285,7 @@ spec:
               "calcs": [],
               "displayMode": "list",
               "placement": "bottom",
-              "showLegend": true
+              "showLegend": false
             },
             "tooltip": {
               "hideZeros": false,
@@ -943,14 +1308,15 @@ spec:
             }
           ],
           "title": "Firewall blocks over time",
-          "type": "timeseries"
+          "type": "timeseries",
+          "interval": "10m"
         },
         {
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "LAN clients with the most denied outbound attempts. Cross-check the MAC against DHCP leases to identify the device.",
+          "description": "Source IPs with the most blocked connections. Cross-check the MAC against the DHCP leases to identify the device. For a Kubernetes pod, the MAC is the one of its node.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -974,15 +1340,32 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "none"
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Blocks"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "locale"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
-            "h": 9,
+            "h": 12,
             "w": 8,
             "x": 8,
-            "y": 16
+            "y": 18
           },
           "id": 16,
           "options": {
@@ -1031,6 +1414,11 @@ spec:
                   "Value": "Blocks",
                   "src_ip": "Client IP",
                   "src_mac": "Client MAC"
+                },
+                "indexByName": {
+                  "src_ip": 0,
+                  "src_mac": 1,
+                  "Value": 2
                 }
               }
             }
@@ -1066,15 +1454,56 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "none"
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Port"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 80
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Protocol"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Blocks"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "locale"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
-            "h": 9,
+            "h": 12,
             "w": 8,
             "x": 16,
-            "y": 16
+            "y": 18
           },
           "id": 17,
           "options": {
@@ -1124,6 +1553,12 @@ spec:
                   "dst_ip": "Destination",
                   "dst_port": "Port",
                   "proto": "Protocol"
+                },
+                "indexByName": {
+                  "dst_ip": 0,
+                  "dst_port": 1,
+                  "proto": 2,
+                  "Value": 3
                 }
               }
             }
@@ -1159,15 +1594,65 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "none",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Events"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "locale"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Action"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "Block": {
+                            "color": "#e76624",
+                            "index": 0,
+                            "text": "Block"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
-            "h": 9,
+            "h": 12,
             "w": 8,
             "x": 0,
-            "y": 25
+            "y": 30
           },
           "id": 18,
           "options": {
@@ -1216,6 +1701,11 @@ spec:
                   "Value": "Events",
                   "rule_id": "Rule ID",
                   "action": "Action"
+                },
+                "indexByName": {
+                  "rule_id": 0,
+                  "action": 1,
+                  "Value": 2
                 }
               }
             }
@@ -1234,26 +1724,73 @@ spec:
                 "mode": "palette-classic"
               },
               "mappings": [],
-              "unit": "short"
+              "unit": "locale"
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "TCP"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#338ced"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "UDP"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#e76624"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "ICMP"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#00a888"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
-            "h": 9,
+            "h": 12,
             "w": 8,
             "x": 8,
-            "y": 25
+            "y": 30
           },
           "id": 19,
           "options": {
-            "displayLabels": [
-              "name",
-              "percent"
-            ],
+            "displayLabels": [],
             "legend": {
-              "displayMode": "list",
+              "displayMode": "table",
               "placement": "right",
-              "showLegend": true
+              "showLegend": true,
+              "values": [
+                "percent",
+                "value"
+              ]
             },
             "pieType": "donut",
             "reduceOptions": {
@@ -1314,15 +1851,32 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "none"
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Events"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "locale"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
-            "h": 9,
+            "h": 12,
             "w": 8,
             "x": 16,
-            "y": 25
+            "y": 30
           },
           "id": 20,
           "options": {
@@ -1371,6 +1925,11 @@ spec:
                   "Value": "Events",
                   "dst_port": "Port",
                   "proto": "Protocol"
+                },
+                "indexByName": {
+                  "dst_port": 0,
+                  "proto": 1,
+                  "Value": 2
                 }
               }
             }
@@ -1383,7 +1942,7 @@ spec:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 34
+            "y": 42
           },
           "id": 21,
           "panels": [],
@@ -1399,7 +1958,8 @@ spec:
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "palette-classic"
+                "mode": "fixed",
+                "fixedColor": "#d28e05"
               },
               "custom": {
                 "axisBorderShow": false,
@@ -1408,18 +1968,18 @@ spec:
                 "axisLabel": "",
                 "axisPlacement": "auto",
                 "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 20,
-                "gradientMode": "opacity",
+                "barWidthFactor": 0.8,
+                "drawStyle": "bars",
+                "fillOpacity": 85,
+                "gradientMode": "none",
                 "hideFrom": {
                   "legend": false,
                   "tooltip": false,
                   "viz": false
                 },
                 "insertNulls": false,
-                "lineInterpolation": "smooth",
-                "lineWidth": 1,
+                "lineInterpolation": "linear",
+                "lineWidth": 0,
                 "pointSize": 5,
                 "scaleDistribution": {
                   "type": "linear"
@@ -1444,15 +2004,16 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "min": 0
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 9,
+            "h": 8,
             "w": 8,
             "x": 0,
-            "y": 35
+            "y": 43
           },
           "id": 22,
           "options": {
@@ -1460,7 +2021,7 @@ spec:
               "calcs": [],
               "displayMode": "list",
               "placement": "bottom",
-              "showLegend": true
+              "showLegend": false
             },
             "tooltip": {
               "hideZeros": false,
@@ -1483,7 +2044,8 @@ spec:
             }
           ],
           "title": "DHCP leases over time",
-          "type": "timeseries"
+          "type": "timeseries",
+          "interval": "15m"
         },
         {
           "datasource": {
@@ -1494,7 +2056,8 @@ spec:
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "thresholds"
+                "mode": "fixed",
+                "fixedColor": "text"
               },
               "mappings": [],
               "thresholds": {
@@ -1506,7 +2069,8 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "noValue": "0"
             },
             "overrides": []
           },
@@ -1514,7 +2078,7 @@ spec:
             "h": 4,
             "w": 4,
             "x": 8,
-            "y": 35
+            "y": 43
           },
           "id": 23,
           "options": {
@@ -1546,7 +2110,7 @@ spec:
               "refId": "A"
             }
           ],
-          "title": "Unique DHCP clients",
+          "title": "DHCP clients",
           "type": "stat"
         },
         {
@@ -1558,7 +2122,8 @@ spec:
           "fieldConfig": {
             "defaults": {
               "color": {
-                "mode": "thresholds"
+                "mode": "fixed",
+                "fixedColor": "text"
               },
               "mappings": [],
               "thresholds": {
@@ -1570,7 +2135,8 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "noValue": "0"
             },
             "overrides": []
           },
@@ -1578,7 +2144,7 @@ spec:
             "h": 4,
             "w": 4,
             "x": 8,
-            "y": 39
+            "y": 47
           },
           "id": 24,
           "options": {
@@ -1610,7 +2176,7 @@ spec:
               "refId": "A"
             }
           ],
-          "title": "Unique DHCP addresses",
+          "title": "DHCP addresses",
           "type": "stat"
         },
         {
@@ -1643,13 +2209,26 @@ spec:
                 ]
               }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 180
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
-            "h": 9,
+            "h": 8,
             "w": 12,
             "x": 12,
-            "y": 35
+            "y": 43
           },
           "id": 25,
           "options": {
@@ -1676,12 +2255,17 @@ spec:
               "options": {
                 "source": "labels",
                 "format": "json",
-                "replace": true
+                "replace": false
               }
             },
             {
               "id": "organize",
               "options": {
+                "indexByName": {
+                  "Time": 0,
+                  "lease_ip": 1,
+                  "client_mac": 2
+                },
                 "includeByName": {
                   "Time": true,
                   "lease_ip": true,
@@ -1703,203 +2287,11 @@ spec:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 44
-          },
-          "id": 26,
-          "panels": [],
-          "title": "IP conflicts",
-          "type": "row"
-        },
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "${DS_VLOGS}"
-          },
-          "description": "IP address conflicts over time. A burst means a device is reusing an address already assigned to another client.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 20,
-                "gradientMode": "opacity",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "smooth",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  }
-                ]
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 9,
-            "w": 8,
-            "x": 0,
-            "y": 45
-          },
-          "id": 27,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "hideZeros": false,
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.1.3",
-          "targets": [
-            {
-              "datasource": {
-                "type": "victoriametrics-logs-datasource",
-                "uid": "${DS_VLOGS}"
-              },
-              "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* _msg:\"conflicted ip\" | stats sum(dedup_count) as conflicts",
-              "legendFormat": "Conflicts",
-              "queryType": "statsRange",
-              "refId": "A"
-            }
-          ],
-          "title": "IP conflicts over time",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "${DS_VLOGS}"
-          },
-          "description": "Latest IP conflict records. Both the 'used conflicted ip' and 'conflicted ip resolved' lines are shown, with the offending address extracted.",
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "align": "auto",
-                "cellOptions": {
-                  "type": "auto"
-                },
-                "footer": {
-                  "reducers": []
-                },
-                "inspect": false,
-                "wrapText": true
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 9,
-            "w": 16,
-            "x": 8,
-            "y": 45
-          },
-          "id": 28,
-          "options": {
-            "cellHeight": "sm",
-            "showHeader": true
-          },
-          "pluginVersion": "13.1.3",
-          "targets": [
-            {
-              "datasource": {
-                "type": "victoriametrics-logs-datasource",
-                "uid": "${DS_VLOGS}"
-              },
-              "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* _msg:\"conflicted ip\" | extract \"conflicted ip: <conflict_ip>\" | fields _time, conflict_ip, _msg | sort by (_time desc) | limit 100",
-              "queryType": "instant",
-              "refId": "A"
-            }
-          ],
-          "title": "Recent IP conflicts",
-          "transformations": [
-            {
-              "id": "extractFields",
-              "options": {
-                "source": "labels",
-                "format": "json",
-                "replace": true
-              }
-            },
-            {
-              "id": "organize",
-              "options": {
-                "includeByName": {
-                  "Time": true,
-                  "conflict_ip": true,
-                  "Line": true
-                },
-                "renameByName": {
-                  "Time": "Time",
-                  "conflict_ip": "Conflicted IP",
-                  "Line": "Details"
-                }
-              }
-            }
-          ],
-          "type": "table"
-        },
-        {
-          "collapsed": false,
-          "gridPos": {
-            "h": 1,
-            "w": 24,
-            "x": 0,
-            "y": 54
+            "y": 51
           },
           "id": 29,
           "panels": [],
-          "title": "Wireless APs & controller",
+          "title": "Wi-Fi, controller & switch",
           "type": "row"
         },
         {
@@ -1907,7 +2299,7 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Wireless events grouped by AP name. One AP dominating the chart usually means client steering, interference or a configuration mismatch on that AP.",
+          "description": "Controller events by access point, per hour. The records only hold the AP MAC, so the query sets the names. A new AP shows its MAC until you add it there.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1920,18 +2312,18 @@ spec:
                 "axisLabel": "",
                 "axisPlacement": "auto",
                 "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 20,
-                "gradientMode": "opacity",
+                "barWidthFactor": 0.8,
+                "drawStyle": "bars",
+                "fillOpacity": 85,
+                "gradientMode": "none",
                 "hideFrom": {
                   "legend": false,
                   "tooltip": false,
                   "viz": false
                 },
                 "insertNulls": false,
-                "lineInterpolation": "smooth",
-                "lineWidth": 1,
+                "lineInterpolation": "linear",
+                "lineWidth": 0,
                 "pointSize": 5,
                 "scaleDistribution": {
                   "type": "linear"
@@ -1940,7 +2332,7 @@ spec:
                 "spanNulls": false,
                 "stacking": {
                   "group": "A",
-                  "mode": "none"
+                  "mode": "normal"
                 },
                 "thresholdsStyle": {
                   "mode": "off"
@@ -1956,15 +2348,62 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "locale",
+              "min": 0
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Ap Zolder"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#338ced"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Ap Meterkast"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#e76624"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "AP Living"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#00a888"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
             "h": 9,
             "w": 8,
             "x": 0,
-            "y": 55
+            "y": 52
           },
           "id": 30,
           "options": {
@@ -1988,21 +2427,22 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} _msg:\"[ap:\" | extract \"[ap:<ap_name>:<ap_mac>]\" | stats by (ap_name) sum(dedup_count) as events",
-              "legendFormat": "{{ap_name}}",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} _msg:\"[ap:\" | extract \"[ap:<ap_id>]\" | format \"<ap_id>\" as ap | format if (ap_id:\"20-36-26-D4-B3-F0\") \"Ap Zolder\" as ap | format if (ap_id:\"20-36-26-D4-AE-A0\") \"Ap Meterkast\" as ap | format if (ap_id:\"3C-6A-D2-67-3F-74\") \"AP Living\" as ap | stats by (ap) sum(dedup_count) as events",
+              "legendFormat": "{{ap}}",
               "queryType": "statsRange",
               "refId": "A"
             }
           ],
-          "title": "AP events per AP",
-          "type": "timeseries"
+          "title": "Wi-Fi events per AP",
+          "type": "timeseries",
+          "interval": "1h"
         },
         {
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Latest AP messages with the AP name and the human-readable event text extracted from the raw syslog line.",
+          "description": "Latest controller events that name an access point, without the syslog header.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -2027,13 +2467,38 @@ spec:
                 ]
               }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 180
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "AP"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 120
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
             "h": 9,
             "w": 16,
             "x": 8,
-            "y": 55
+            "y": 52
           },
           "id": 31,
           "options": {
@@ -2048,35 +2513,38 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} _msg:\"[ap:\" | extract \"[ap:<ap_name>:<ap_mac>] <ap_event>\" | fields _time, ap_name, ap_mac, ap_event | sort by (_time desc) | limit 100",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} _msg:\"[ap:\" | extract \"[ap:<ap_id>]\" | format \"<ap_id>\" as ap | format if (ap_id:\"20-36-26-D4-B3-F0\") \"Ap Zolder\" as ap | format if (ap_id:\"20-36-26-D4-AE-A0\") \"Ap Meterkast\" as ap | format if (ap_id:\"3C-6A-D2-67-3F-74\") \"AP Living\" as ap | format \"<_msg>\" as event | replace_regexp (\"^<[0-9]+>1 .*? - - (- - )?\", \"\") at event | fields _time, ap, event | sort by (_time desc) | limit 100",
               "queryType": "instant",
               "refId": "A"
             }
           ],
-          "title": "Recent AP events",
+          "title": "Recent Wi-Fi events",
           "transformations": [
             {
               "id": "extractFields",
               "options": {
                 "source": "labels",
                 "format": "json",
-                "replace": true
+                "replace": false
               }
             },
             {
               "id": "organize",
               "options": {
+                "indexByName": {
+                  "Time": 0,
+                  "ap": 1,
+                  "event": 2
+                },
                 "includeByName": {
                   "Time": true,
-                  "ap_name": true,
-                  "ap_mac": true,
-                  "ap_event": true
+                  "ap": true,
+                  "event": true
                 },
                 "renameByName": {
                   "Time": "Time",
-                  "ap_name": "AP",
-                  "ap_mac": "AP MAC",
-                  "ap_event": "Event"
+                  "ap": "AP",
+                  "event": "Event"
                 }
               }
             }
@@ -2088,7 +2556,7 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Controller audit operations such as configuration edits, logins and export failures.",
+          "description": "Controller audit operations, such as configuration edits and logins, without the hourly upgrade check.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -2112,15 +2580,32 @@ spec:
                   }
                 ]
               },
-              "unit": "short"
+              "unit": "none"
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Events"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "locale"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
             "h": 9,
             "w": 8,
             "x": 0,
-            "y": 64
+            "y": 61
           },
           "id": 32,
           "options": {
@@ -2141,7 +2626,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:local3 | extract '\"operation\":\"<operation>\"' | stats by (operation) sum(dedup_count) as events | sort by (events desc) | limit 20",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:local3 !_msg:\"Succeeded to check for upgrade\" | extract '\"operation\":\"<operation>\"' | stats by (operation) sum(dedup_count) as events | sort by (events desc) | limit 20",
               "queryType": "stats",
               "refId": "A"
             }
@@ -2168,6 +2653,10 @@ spec:
                 "renameByName": {
                   "Value": "Events",
                   "operation": "Operation"
+                },
+                "indexByName": {
+                  "operation": 0,
+                  "Value": 1
                 }
               }
             }
@@ -2179,7 +2668,7 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Raw controller audit entries with the operation extracted. Read this after an unexpected network change.",
+          "description": "Latest controller audit records, without the hourly upgrade check. Read this after an unexpected network change.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -2204,13 +2693,26 @@ spec:
                 ]
               }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 180
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
             "h": 9,
-            "w": 8,
+            "w": 16,
             "x": 8,
-            "y": 64
+            "y": 61
           },
           "id": 33,
           "options": {
@@ -2225,7 +2727,7 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:local3 | extract '\"operation\":\"<operation>\"' | fields _time, operation, _msg | sort by (_time desc) | limit 100",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:local3 !_msg:\"Succeeded to check for upgrade\" | extract '\"operation\":\"<operation>\"' | fields _time, operation | sort by (_time desc) | limit 100",
               "queryType": "instant",
               "refId": "A"
             }
@@ -2237,21 +2739,23 @@ spec:
               "options": {
                 "source": "labels",
                 "format": "json",
-                "replace": true
+                "replace": false
               }
             },
             {
               "id": "organize",
               "options": {
+                "indexByName": {
+                  "Time": 0,
+                  "operation": 1
+                },
                 "includeByName": {
                   "Time": true,
-                  "operation": true,
-                  "Line": true
+                  "operation": true
                 },
                 "renameByName": {
                   "Time": "Time",
-                  "operation": "Operation",
-                  "Line": "Details"
+                  "operation": "Operation"
                 }
               }
             }
@@ -2263,29 +2767,56 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Syslog records with facility auth. These are usually device logins or failed authentication attempts.",
+          "description": "Latest port state and port configuration records of the switch and the gateway, without the DHCP snooping entries.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "auto",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "footer": {
+                  "reducers": []
+                },
+                "inspect": false,
+                "wrapText": true
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 180
+                  }
+                ]
+              }
+            ]
+          },
           "gridPos": {
             "h": 9,
-            "w": 8,
-            "x": 16,
-            "y": 64
+            "w": 24,
+            "x": 0,
+            "y": 70
           },
           "id": 34,
           "options": {
-            "dedupStrategy": "none",
-            "enableLogDetails": true,
-            "fontSize": 10,
-            "hideZeros": false,
-            "prependRowLabels": false,
-            "showFullLogMessage": false,
-            "showLabels": false,
-            "showLiveTail": true,
-            "showRealTimeLogCount": false,
-            "showRowType": false,
-            "showTime": true,
-            "showType": false,
-            "sortOrder": "Descending",
-            "wrapLogMessage": true
+            "cellHeight": "sm",
+            "showHeader": true
           },
           "pluginVersion": "13.1.3",
           "targets": [
@@ -2295,13 +2826,40 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:auth | fields _time, _msg | sort by (_time desc) | limit 200",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:local0 !_msg:\"IMPB entry\" !_msg:\"[ap:\" !_msg:\"[switch:\" | format \"<_msg>\" as event | replace_regexp (\"^<[0-9]+>1 .*? - - (- - )?\", \"\") at event | fields _time, event | sort by (_time desc) | limit 100",
               "queryType": "instant",
               "refId": "A"
             }
           ],
-          "title": "Auth events",
-          "type": "logs"
+          "title": "Recent switch & gateway events",
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "source": "labels",
+                "format": "json",
+                "replace": false
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "indexByName": {
+                  "Time": 0,
+                  "event": 1
+                },
+                "includeByName": {
+                  "Time": true,
+                  "event": true
+                },
+                "renameByName": {
+                  "Time": "Time",
+                  "event": "Event"
+                }
+              }
+            }
+          ],
+          "type": "table"
         },
         {
           "collapsed": false,
@@ -2309,7 +2867,7 @@ spec:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 73
+            "y": 79
           },
           "id": 35,
           "panels": [],
@@ -2321,12 +2879,12 @@ spec:
             "type": "victoriametrics-logs-datasource",
             "uid": "${DS_VLOGS}"
           },
-          "description": "Unfiltered syslog tail. Use the source, severity and search controls at the top to narrow it down.",
+          "description": "Raw syslog records. Use the source, severity and search controls at the top to filter this panel. They do not change the other panels.",
           "gridPos": {
             "h": 12,
             "w": 24,
             "x": 0,
-            "y": 74
+            "y": 80
           },
           "id": 36,
           "options": {
@@ -2353,13 +2911,238 @@ spec:
                 "uid": "${DS_VLOGS}"
               },
               "editorMode": "code",
-              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:$facility severity_text:$severity  host.name: syslog-collector $search",
+              "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} (facility_text:* OR ap_mac:*) $search | format if (facility_text:\"\") \"kern\" as facility_text | filter facility_text:$facility severity_text:$severity | fields _time, _msg, severity_text | rename severity_text as level",
               "queryType": "instant",
               "refId": "A"
             }
           ],
           "title": "Live syslog",
           "type": "logs"
+        },
+        {
+          "collapsed": true,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 92
+          },
+          "id": 26,
+          "panels": [
+            {
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "${DS_VLOGS}"
+              },
+              "description": "IP address conflicts over time. A burst means a device is reusing an address already assigned to another client.",
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.8,
+                    "drawStyle": "bars",
+                    "fillOpacity": 85,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 0,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "mappings": [],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "unit": "locale",
+                  "min": 0
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 9,
+                "w": 8,
+                "x": 0,
+                "y": 93
+              },
+              "id": 27,
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": false
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "pluginVersion": "13.1.3",
+              "targets": [
+                {
+                  "datasource": {
+                    "type": "victoriametrics-logs-datasource",
+                    "uid": "${DS_VLOGS}"
+                  },
+                  "editorMode": "code",
+                  "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* _msg:\"conflicted ip\" | stats sum(dedup_count) as conflicts",
+                  "legendFormat": "Conflicts",
+                  "queryType": "statsRange",
+                  "refId": "A"
+                }
+              ],
+              "title": "IP conflicts over time",
+              "type": "timeseries",
+              "interval": "1h"
+            },
+            {
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "${DS_VLOGS}"
+              },
+              "description": "Latest IP conflict records. Both the 'used conflicted ip' and 'conflicted ip resolved' lines are shown, with the offending address extracted.",
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "footer": {
+                      "reducers": []
+                    },
+                    "inspect": false,
+                    "wrapText": true
+                  },
+                  "mappings": [],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Time"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 180
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Conflicted IP"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 150
+                      }
+                    ]
+                  }
+                ]
+              },
+              "gridPos": {
+                "h": 9,
+                "w": 16,
+                "x": 8,
+                "y": 93
+              },
+              "id": 28,
+              "options": {
+                "cellHeight": "sm",
+                "showHeader": true
+              },
+              "pluginVersion": "13.1.3",
+              "targets": [
+                {
+                  "datasource": {
+                    "type": "victoriametrics-logs-datasource",
+                    "uid": "${DS_VLOGS}"
+                  },
+                  "editorMode": "code",
+                  "expr": "{k8s.cluster.name=\"k8s-neo-alpha\",k8s.namespace.name=\"\",service.name=\"\",service.namespace=\"\",log_type=\"\"} facility_text:* _msg:\"conflicted ip\" | extract \"conflicted ip: <conflict_ip>\" | fields _time, conflict_ip, _msg | sort by (_time desc) | limit 100",
+                  "queryType": "instant",
+                  "refId": "A"
+                }
+              ],
+              "title": "Recent IP conflicts",
+              "transformations": [
+                {
+                  "id": "extractFields",
+                  "options": {
+                    "source": "labels",
+                    "format": "json",
+                    "replace": false
+                  }
+                },
+                {
+                  "id": "organize",
+                  "options": {
+                    "indexByName": {
+                      "Time": 0,
+                      "conflict_ip": 1,
+                      "Line": 2
+                    },
+                    "includeByName": {
+                      "Time": true,
+                      "conflict_ip": true,
+                      "Line": true
+                    },
+                    "renameByName": {
+                      "Time": "Time",
+                      "conflict_ip": "Conflicted IP",
+                      "Line": "Details"
+                    }
+                  }
+                }
+              ],
+              "type": "table"
+            }
+          ],
+          "title": "IP conflicts",
+          "type": "row"
         }
       ],
       "preload": false,
@@ -2381,7 +3164,7 @@ spec:
               "value": "$__all"
             },
             "includeAll": true,
-            "label": "Syslog source",
+            "label": "Live log: source",
             "multi": false,
             "name": "facility",
             "options": [
@@ -2392,26 +3175,36 @@ spec:
               },
               {
                 "selected": false,
-                "text": "Gateway (firewall/DHCP)",
+                "text": "Gateway",
                 "value": "user"
               },
               {
                 "selected": false,
-                "text": "Wireless APs",
+                "text": "AP traffic",
+                "value": "kern"
+              },
+              {
+                "selected": false,
+                "text": "Switch",
                 "value": "local0"
+              },
+              {
+                "selected": false,
+                "text": "Client sessions",
+                "value": "local1"
+              },
+              {
+                "selected": false,
+                "text": "Controller system",
+                "value": "local2"
               },
               {
                 "selected": false,
                 "text": "Controller audit",
                 "value": "local3"
-              },
-              {
-                "selected": false,
-                "text": "Auth",
-                "value": "auth"
               }
             ],
-            "query": "user : Gateway (firewall/DHCP),local0 : Wireless APs,local3 : Controller audit,auth : Auth",
+            "query": "Gateway : user,AP traffic : kern,Switch : local0,Client sessions : local1,Controller system : local2,Controller audit : local3",
             "type": "custom"
           },
           {
@@ -2455,9 +3248,14 @@ spec:
                 "selected": false,
                 "text": "Info",
                 "value": "info"
+              },
+              {
+                "selected": false,
+                "text": "Unspecified",
+                "value": "Unspecified"
               }
             ],
-            "query": "crit : Critical,err : Error,warning : Warning,notice : Notice,info : Info",
+            "query": "Critical : crit,Error : err,Warning : warning,Notice : notice,Info : info,Unspecified : Unspecified",
             "type": "custom"
           },
           {
